@@ -142,6 +142,11 @@ Installs the latest tagged release into `$(go env GOBIN)` (or
 
 ## One-line install
 
+For managed deployments, review `docs/install.sh` at an approved commit and
+run that local copy with `SLICK_VERSION` pinned to the approved release. The
+signature covers the release checksums. Piping the installer into a shell
+executes the downloaded script before it can verify anything.
+
 For Linux (amd64/arm64) and Apple Silicon macOS, a POSIX-sh installer hosted
 on this site does the download, verify, and install in one step:
 
@@ -150,9 +155,9 @@ curl -fsSL https://matcra587.github.io/slack-cli/install.sh | sh
 ```
 
 It auto-detects OS and architecture, resolves the latest release, verifies the
-SHA-256 against the published `checksums.txt`, optionally verifies the cosign
-signature when `cosign` is on `PATH`, and installs the binary to
-`$HOME/.local/bin`. The script prints a PATH-fix hint if that directory isn't
+SHA-256 against the published `checksums.txt`, verifies the release workflow
+signature with `cosign`, and installs the binary to
+`$HOME/.local/bin`. Install `cosign` before running the script. The script prints a PATH-fix hint if that directory isn't
 already on your shell's `PATH`.
 
 !!! tip "Prefer Homebrew for managed upgrades"
@@ -165,7 +170,7 @@ already on your shell's `PATH`.
     | Variable | Effect |
     |---|---|
     | `SLICK_VERSION` | Pin a specific release tag (e.g. `v0.5.9`). Default: latest. |
-    | `SLICK_INSTALL_DIR` | Install directory. Default: `$HOME/.local/bin`. Use `/usr/local/bin` with `curl … \| sudo sh` for a system-wide install. |
+    | `SLICK_INSTALL_DIR` | Install directory. Default: `$HOME/.local/bin`. Choose a trusted, writable directory. |
     | `SLICK_NO_VERIFY` | Set to `1` to skip cosign verification when cosign is unavailable. SHA-256 still runs. |
 
     Examples:
@@ -235,7 +240,7 @@ to pipe `curl` into `sh` — the manual recipe is below.
     `checksums.txt` is signed with [cosign](https://github.com/sigstore/cosign)
     keyless signing — a `checksums.txt.sigstore.json` bundle ships next to
     the release artifacts. The [one-line installer](#one-line-install)
-    verifies it automatically when `cosign` is on `PATH`. To verify by hand:
+    requires cosign and a valid bundle by default. To verify by hand:
 
     === "bash · zsh"
 
@@ -243,7 +248,7 @@ to pipe `curl` into `sh` — the manual recipe is below.
         curl -fsSLO "https://github.com/matcra587/slack-cli/releases/download/${VERSION}/checksums.txt.sigstore.json"
         cosign verify-blob \
             --bundle checksums.txt.sigstore.json \
-            --certificate-identity-regexp "https://github.com/matcra587/slack-cli/" \
+            --certificate-identity "https://github.com/matcra587/slack-cli/.github/workflows/release.yml@refs/tags/$VERSION" \
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
             checksums.txt
         ```
@@ -254,7 +259,7 @@ to pipe `curl` into `sh` — the manual recipe is below.
         curl -fsSLO "https://github.com/matcra587/slack-cli/releases/download/$VERSION/checksums.txt.sigstore.json"
         cosign verify-blob \
             --bundle checksums.txt.sigstore.json \
-            --certificate-identity-regexp "https://github.com/matcra587/slack-cli/" \
+            --certificate-identity "https://github.com/matcra587/slack-cli/.github/workflows/release.yml@refs/tags/$VERSION" \
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
             checksums.txt
         ```

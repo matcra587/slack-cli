@@ -49,12 +49,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          if gh release view "${TAG_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            echo "exists=true" >>"${GITHUB_OUTPUT}"
-            echo "release ${TAG_NAME} already exists; skipping GoReleaser publish"
-          else
-            echo "exists=false" >>"${GITHUB_OUTPUT}"
-          fi
+          tags="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name')"
+          exists=false
+          while IFS= read -r tag; do
+            if [[ "$tag" == "$TAG_NAME" ]]; then
+              exists=true
+              break
+            fi
+          done <<<"$tags"
+          echo "exists=$exists" >>"$GITHUB_OUTPUT"
 
       - name: Await CI gate for tagged commit
         if: steps.release-state.outputs.exists != 'true'

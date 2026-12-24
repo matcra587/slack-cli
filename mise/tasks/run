@@ -8,6 +8,6 @@ set -euo pipefail
 # shellcheck source=mise/lib/build-env.sh
 source mise/lib/build-env.sh
 
-binary_path="$(slack_binary_path)"
+binary_path="$(set -e; slack_binary_path)"
 
 exec "$binary_path" "$@"

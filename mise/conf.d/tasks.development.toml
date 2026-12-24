@@ -60,7 +60,7 @@ run = "go test -v -tags=integration ./tests/integration -count=1 -timeout 300s"
 
 [tasks."test:workflows"]
 description = "Test release CI gates without GitHub access"
-run = "bash tests/workflows/await-ci.sh"
+run = ["bash tests/workflows/await-ci.sh", "bash tests/workflows/installer.sh"]
 
 [tasks."test:live"]
 description = "Run explicitly approved isolated Slack fixtures with identity checks and exact cleanup (no everyday defaults)"

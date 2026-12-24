@@ -16,6 +16,10 @@ set -eu
 REPO="matcra587/slack-cli"
 BIN="slick"
 INSTALL_DIR="${SLICK_INSTALL_DIR:-$HOME/.local/bin}"
+case "$INSTALL_DIR" in
+    /*) ;;
+    *) INSTALL_DIR="$PWD/$INSTALL_DIR" ;;
+esac
 
 # --- output helpers -------------------------------------------------------
 
@@ -39,7 +43,11 @@ need() { command -v "$1" >/dev/null 2>&1 || die "missing required tool: $1"; }
 need curl
 need tar
 need uname
-need grep
+need awk
+need install
+if [ "${SLICK_NO_VERIFY:-0}" != 1 ]; then
+    need cosign
+fi
 
 # Pick the right sha256 implementation; GNU on Linux, BSD on macOS.
 if command -v sha256sum >/dev/null 2>&1; then
@@ -81,13 +89,15 @@ if [ -n "${SLICK_VERSION:-}" ]; then
     case "$VERSION" in v*) ;; *) VERSION="v$VERSION" ;; esac
 else
     info "Resolving latest version from GitHub"
-    # GitHub redirects /releases/latest -> /releases/tag/vX.Y.Z; capture the
-    # effective URL and strip everything up to the tag.
-    VERSION="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
-        "https://github.com/$REPO/releases/latest" | sed 's#.*/tag/##')"
-    [ -n "$VERSION" ] || die "could not resolve latest version"
+    release_url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+        "https://github.com/$REPO/releases/latest")" || die "could not resolve latest version"
+    VERSION="${release_url##*/tag/}"
+    [ -n "$VERSION" ] && [ "$VERSION" != "$release_url" ] || die "missing release tag"
 fi
 NUM="${VERSION#v}"
+case "$NUM" in
+    ''|*[!0-9.]*|.*|*.|*..*) die "invalid release version" ;;
+esac
 
 TARBALL="${BIN}_${NUM}_${OS}_${ARCH}.tar.gz"
 BASE_URL="https://github.com/$REPO/releases/download/$VERSION"
@@ -107,41 +117,32 @@ info "Downloading checksums.txt"
 curl -fsSLO "$BASE_URL/checksums.txt" || die "failed to download checksums.txt"
 
 info "Verifying SHA-256"
-grep " $TARBALL\$" checksums.txt | $SHA_CMD -c >/dev/null \
+awk -v file="$TARBALL" 'NF == 2 && $2 == file { print $1 "  " file }' checksums.txt > selected-checksum.txt
+$SHA_CMD -c selected-checksum.txt >/dev/null \
     || die "checksum verification failed for $TARBALL"
 ok "sha256 verified"
 
-# Optional cosign verification — best-effort. Skipped silently when
-# SLICK_NO_VERIFY=1; warned about when cosign is missing.
-if [ "${SLICK_NO_VERIFY:-0}" != "1" ]; then
-    if command -v cosign >/dev/null 2>&1; then
-        info "Verifying cosign signature"
-        if curl -fsSLO "$BASE_URL/checksums.txt.sigstore.json" 2>/dev/null; then
-            cosign verify-blob \
-                --bundle checksums.txt.sigstore.json \
-                --certificate-identity-regexp "https://github.com/$REPO/" \
-                --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-                checksums.txt >/dev/null 2>&1 \
-                || die "cosign verification failed"
-            ok "cosign verified"
-        else
-            warn "no sigstore bundle published for $VERSION; skipping cosign"
-        fi
-    else
-        warn "cosign not installed; skipping signature verification (set SLICK_NO_VERIFY=1 to silence)"
-    fi
+if [ "${SLICK_NO_VERIFY:-0}" != 1 ]; then
+    info "Verifying cosign signature"
+    curl -fsSLO "$BASE_URL/checksums.txt.sigstore.json" \
+        || die "could not download signature bundle for $VERSION"
+    cosign verify-blob \
+        --bundle checksums.txt.sigstore.json \
+        --certificate-identity "https://github.com/$REPO/.github/workflows/release.yml@refs/tags/$VERSION" \
+        --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+        checksums.txt >/dev/null 2>&1 \
+        || die "cosign verification failed"
+    ok "cosign verified"
 fi
 
 # --- extract + install ----------------------------------------------------
 
-tar xzf "$TARBALL"
+tar xzf "$TARBALL" "$BIN"
+[ -f "$BIN" ] && [ ! -L "$BIN" ] || die "expected a regular $BIN executable"
 
 mkdir -p "$INSTALL_DIR" || die "cannot create $INSTALL_DIR"
-if ! install -m 0755 "$BIN" "$INSTALL_DIR/$BIN" 2>/dev/null; then
-    cp "$BIN" "$INSTALL_DIR/$BIN" \
-        || die "cannot write to $INSTALL_DIR — set SLICK_INSTALL_DIR or rerun with sudo"
-    chmod 0755 "$INSTALL_DIR/$BIN"
-fi
+[ ! -d "$INSTALL_DIR/$BIN" ] && [ ! -L "$INSTALL_DIR/$BIN" ] || die "unsafe install destination"
+install -m 0755 "$BIN" "$INSTALL_DIR/$BIN" || die "cannot install $BIN — set SLICK_INSTALL_DIR to a writable directory"
 ok "Installed $BIN to $INSTALL_DIR/$BIN"
 
 # --- PATH hint ------------------------------------------------------------

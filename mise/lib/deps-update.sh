@@ -12,37 +12,26 @@ patch | latest) ;;
 	;;
 esac
 
+# An unavailable tool of a dependency must not block direct module updates.
 modules="$(
-	go list -m -f \
-		'{{ if and (not .Main) (not .Indirect) }}{{ .Path }} {{ .Version }}{{ end }}' \
+	go list -m -e -f \
+		'{{if not .Indirect}}{{if .Error}}! {{.Path}}{{else if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}' \
 		all
 )"
 
 updates=()
 while read -r module current; do
+	if [[ "$module" == "!" ]]; then
+		echo "cannot load module: $current" >&2
+		exit 1
+	fi
 	if [[ -z "$module" || -z "$current" ]]; then
 		continue
 	fi
 	update=""
 	case "$query" in
 	patch)
-		current_core="${current%%-*}"
-		if [[ ! "$current_core" =~ ^(v[0-9]+\.[0-9]+\.)[0-9]+$ ]]; then
-			continue
-		fi
-		patch_prefix="${BASH_REMATCH[1]}"
-		versions="$(
-			go list -m -versions -f \
-				'{{ range .Versions }}{{ . }}{{ "\n" }}{{ end }}' \
-				"$module"
-		)"
-
-		while read -r version; do
-			version_core="${version%%-*}"
-			if [[ "$version_core" == "$patch_prefix"* ]]; then
-				update="$version"
-			fi
-		done <<< "$versions"
+		update="$(go list -m -f '{{.Version}}' "$module@patch")"
 		;;
 	latest)
 		update="$(
@@ -54,12 +43,26 @@ while read -r module current; do
 	esac
 
 	if [[ -n "$update" && "$update" != "$current" ]]; then
-		updates+=("${module}@${update}")
+		updates+=("-require=${module}@${update}")
 	fi
 done <<< "$modules"
 
-if ((${#updates[@]} > 0)); then
-	go get "${updates[@]}"
+if ((${#updates[@]} == 0)); then
+	exec go mod tidy
 fi
 
-go mod tidy
+# Treat updates as minimums. A patch can require a newer version of
+# another direct dependency than its own patch query selected.
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+cp go.mod "$stage/go.mod"
+if [[ -f go.sum ]]; then
+	cp go.sum "$stage/go.sum"
+fi
+go mod edit -modfile="$stage/go.mod" "${updates[@]}"
+go mod tidy -modfile="$stage/go.mod"
+go mod verify -modfile="$stage/go.mod"
+cp "$stage/go.mod" go.mod
+if [[ -f "$stage/go.sum" ]]; then
+	cp "$stage/go.sum" go.sum
+fi

@@ -6,11 +6,11 @@ set -euo pipefail
 # shellcheck source=mise/lib/build-env.sh
 source mise/lib/build-env.sh
 
-version="$(slack_version)"
-commit="$(slack_commit)"
-branch="$(slack_branch)"
-build_time="$(slack_build_time)"
-build_by="$(slack_build_by)"
+version="$(set -e; slack_version)"
+commit="$(set -e; slack_commit)"
+branch="$(set -e; slack_branch)"
+build_time="$(set -e; slack_build_time)"
+build_by="$(set -e; slack_build_by)"
 go_version="$(go version)"
 
 cat <<EOF

@@ -31,18 +31,15 @@ if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 	fail "version must match vMAJOR.MINOR.PATCH"
 fi
 
-# Check local state before contacting the remote.
-branch="$(git branch --show-current)"
-if [[ "$branch" != "main" ]]; then
-	fail "must release from main, currently on ${branch:-detached HEAD}"
-fi
+check_tree() {
+	local branch working_tree
+	branch="$(git branch --show-current)" || fail "cannot inspect the current branch"
+	[[ "$branch" == main ]] || fail "must release from main, currently on ${branch:-detached HEAD}"
+	working_tree="$(git status --porcelain)" || fail "cannot inspect the working tree"
+	[[ -z "$working_tree" ]] || fail "working tree must be clean"
+}
 
-if ! working_tree="$(git status --porcelain)"; then
-	fail "cannot inspect the working tree"
-fi
-if [[ -n "$working_tree" ]]; then
-	fail "working tree must be clean"
-fi
+check_tree
 
 # A failed fetch and an expired timeout need different diagnostics.
 fetch_status=0
@@ -84,6 +81,9 @@ esac
 # All checks must succeed before either release action below.
 mise run ci
 mise run release:check
+check_tree
+verified_sha="$(git rev-parse HEAD)"
+[[ "$verified_sha" == "$head_sha" ]] || fail "HEAD changed during release checks"
 
 if ((dry_run)); then
 	echo "dry run: would create annotated tag ${tag} at ${head_sha}"
@@ -91,7 +91,7 @@ if ((dry_run)); then
 	exit 0
 fi
 
-git tag -a "$tag" -m "$tag"
+git tag -a "$tag" -m "$tag" "$head_sha"
 git push origin "$tag"
 
 echo "release tag pushed: ${tag}"

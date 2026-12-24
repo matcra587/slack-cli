@@ -2,21 +2,29 @@
 package cache
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	xfilepath "github.com/gechr/x/filepath"
-	xos "github.com/gechr/x/os"
 )
 
 const DefaultTTL = 24 * time.Hour
 
+type Scope struct {
+	Name  string
+	Owner string
+}
+
 type Entry struct {
+	Owner     string          `json:"owner,omitempty"`
 	Profile   string          `json:"profile"`
 	Resource  string          `json:"resource"`
 	FetchedAt time.Time       `json:"fetched_at"`
@@ -48,12 +56,25 @@ func Root() (string, error) {
 	return filepath.Join(dir, "slick"), nil
 }
 
-func Read(profile, resource string, ttl time.Duration) (entry Entry, ok, stale bool, err error) {
+func Read(profile, resource string, ttl time.Duration) (Entry, bool, bool, error) {
+	return Scope{Name: profile}.Read(resource, ttl)
+}
+
+func (scope Scope) Read(resource string, ttl time.Duration) (entry Entry, ok, stale bool, err error) {
+	profile := scope.Name
 	path, err := Path(profile, resource)
 	if err != nil {
 		return Entry{}, false, false, err
 	}
-	body, err := os.ReadFile(path) //nolint:gosec // Path builds a sanitized path constrained under the XDG cache root.
+	dir, err := openProfile(profile, false)
+	if errors.Is(err, os.ErrNotExist) {
+		return Entry{}, false, false, nil
+	}
+	if err != nil {
+		return Entry{}, false, false, err
+	}
+	defer func() { _ = dir.Close() }()
+	body, err := dir.ReadFile(filepath.Base(path))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return Entry{}, false, false, nil
@@ -62,6 +83,9 @@ func Read(profile, resource string, ttl time.Duration) (entry Entry, ok, stale b
 	}
 	if err := json.Unmarshal(body, &entry); err != nil {
 		return Entry{}, false, false, fmt.Errorf("decode cache %s: %w", path, err)
+	}
+	if entry.Owner != scope.Owner {
+		return Entry{}, false, false, nil
 	}
 	if entry.Profile != profile || entry.Resource != resource || !validMetadataPayload(resource, entry.Data) {
 		return Entry{}, false, false, fmt.Errorf("cache entry does not match the requested metadata resource")
@@ -93,14 +117,22 @@ func validMetadataPayload(resource string, data json.RawMessage) bool {
 }
 
 func Write(profile, resource string, data json.RawMessage) (Entry, error) {
+	return Scope{Name: profile}.Write(resource, data)
+}
+
+func (scope Scope) Write(resource string, data json.RawMessage) (Entry, error) {
+	profile := scope.Name
 	path, err := Path(profile, resource)
 	if err != nil {
 		return Entry{}, err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	dir, err := openProfile(profile, true)
+	if err != nil {
 		return Entry{}, err
 	}
+	defer func() { _ = dir.Close() }()
 	entry := Entry{
+		Owner:     scope.Owner,
 		Profile:   profile,
 		Resource:  resource,
 		FetchedAt: time.Now().UTC(),
@@ -110,12 +142,61 @@ func Write(profile, resource string, data json.RawMessage) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	// Cache data is reconstructible. Keep atomic replacement and private modes
-	// without syncing, and replace a leaf symlink rather than its target.
-	if err := xos.AtomicWrite(path, body, 0o600, xos.WithNoFollow(), xos.WithNoSync()); err != nil {
+	tmp := ".cache-" + rand.Text()
+	f, err := dir.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return Entry{}, err
+	}
+	defer func() { _ = dir.Remove(tmp) }()
+	_, writeErr := f.Write(body)
+	if err := errors.Join(writeErr, f.Close()); err != nil {
+		return Entry{}, err
+	}
+	if err := dir.Rename(tmp, filepath.Base(path)); err != nil {
 		return Entry{}, err
 	}
 	return entry, nil
+}
+
+// Pin the directory during cache operations, including bulk removal.
+func openProfile(profile string, create bool) (*os.Root, error) {
+	path, err := Root()
+	if err != nil {
+		return nil, err
+	}
+	if create {
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			return nil, err
+		}
+	}
+	root, err := os.OpenRoot(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	name := sanitize(profile)
+	if create {
+		if err := root.Mkdir(name, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+	}
+	info, err := root.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, errors.New("expected a cache directory for the selected profile")
+	}
+	dir, err := root.OpenRoot(name)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := dir.Stat(".")
+	if err != nil || !os.SameFile(info, opened) {
+		_ = dir.Close()
+		return nil, errors.New("cache directory changed while opening")
+	}
+	return dir, nil
 }
 
 func Clear(profile, resource string) (bool, error) {
@@ -123,7 +204,15 @@ func Clear(profile, resource string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err := os.Remove(path); err != nil {
+	dir, err := openProfile(profile, false)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = dir.Close() }()
+	if err := dir.Remove(filepath.Base(path)); err != nil {
 		if os.IsNotExist(err) {
 			return false, nil
 		}
@@ -136,16 +225,16 @@ func Clear(profile, resource string) (bool, error) {
 // the resource names that were removed (file basenames sans .json), in the
 // order the directory listed them.
 func ClearProfile(profile string) ([]string, error) {
-	root, err := Root()
+	dir, err := openProfile(profile, false)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(root, sanitize(profile))
-	entries, err := os.ReadDir(dir)
+	defer func() { _ = dir.Close() }()
+	entries, err := fs.ReadDir(dir.FS(), ".")
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	var removed []string
@@ -154,7 +243,7 @@ func ClearProfile(profile string) ([]string, error) {
 			continue
 		}
 		name := entry.Name()
-		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+		if err := dir.Remove(name); err != nil {
 			return removed, err
 		}
 		removed = append(removed, strings.TrimSuffix(name, ".json"))

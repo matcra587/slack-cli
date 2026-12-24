@@ -49,13 +49,13 @@ type channelsPayload struct {
 
 // LoadCachedUsers returns the cached user list for the profile, or
 // (nil, false) if the cache is missing, stale, or fails to decode.
-func LoadCachedUsers(profile string) ([]clioutput.User, bool) {
+func LoadCachedUsers(profile slackcache.Scope) ([]clioutput.User, bool) {
 	return slackmeta.LoadCachedUsers(profile)
 }
 
 // LoadCachedChannels returns the cached channel list for the profile, or
 // (nil, false) if the cache is missing, stale, or fails to decode.
-func LoadCachedChannels(profile string) ([]clioutput.Channel, bool) {
+func LoadCachedChannels(profile slackcache.Scope) ([]clioutput.Channel, bool) {
 	return slackmeta.LoadCachedChannels(profile)
 }
 
@@ -302,7 +302,7 @@ func runUsers(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts Options)
 			ctx.FinishProgramStatus(resultErr)
 		}
 	}()
-	data, fromCache, fetchedAt, err := readOrFetch(profile.Name, "users", opts.TTL(), opts.Refresh, func() (json.RawMessage, error) {
+	data, fromCache, fetchedAt, err := readOrFetch(runtime.CacheScope(profile), "users", opts.TTL(), opts.Refresh, func() (json.RawMessage, error) {
 		started = true
 		ctx.ReportProgramStatus(clog.ProgramStateWorking, "", "Fetching user metadata")
 		data, err := fetchUsers(cmd, runtime, profile, opts, func(page int) {
@@ -347,7 +347,7 @@ func runChannels(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts Optio
 			ctx.FinishProgramStatus(resultErr)
 		}
 	}()
-	data, fromCache, fetchedAt, err := readOrFetch(profile.Name, "channels", opts.TTL(), opts.Refresh, func() (json.RawMessage, error) {
+	data, fromCache, fetchedAt, err := readOrFetch(runtime.CacheScope(profile), "channels", opts.TTL(), opts.Refresh, func() (json.RawMessage, error) {
 		started = true
 		ctx.ReportProgramStatus(clog.ProgramStateWorking, "", "Fetching channel metadata")
 		data, err := fetchChannels(cmd, runtime, profile, opts, func(page int) {
@@ -409,9 +409,9 @@ func runClear(cmd *cobra.Command, runtime *cliruntime.RootRuntime, args []string
 	return ctx.WriteResult("cache.clear", ClearResourceData{Profile: profile.Name, Resource: resource, Cleared: cleared})
 }
 
-func readOrFetch(profile, resource string, ttl time.Duration, refresh bool, fetch func() (json.RawMessage, error)) (json.RawMessage, bool, time.Time, error) {
+func readOrFetch(profile slackcache.Scope, resource string, ttl time.Duration, refresh bool, fetch func() (json.RawMessage, error)) (json.RawMessage, bool, time.Time, error) {
 	if !refresh {
-		if entry, ok, stale, err := slackcache.Read(profile, resource, ttl); err == nil && ok && !stale && validCachedPayload(resource, entry.Data) {
+		if entry, ok, stale, err := profile.Read(resource, ttl); err == nil && ok && !stale && validCachedPayload(resource, entry.Data) {
 			return entry.Data, true, entry.FetchedAt, nil
 		}
 	}
@@ -419,7 +419,7 @@ func readOrFetch(profile, resource string, ttl time.Duration, refresh bool, fetc
 	if err != nil {
 		return nil, false, time.Time{}, err
 	}
-	entry, err := slackcache.Write(profile, resource, data)
+	entry, err := profile.Write(resource, data)
 	if err != nil {
 		return nil, false, time.Time{}, err
 	}

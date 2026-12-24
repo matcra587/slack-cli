@@ -90,7 +90,7 @@ func TestDynamicCompletionWriteFailuresReturnIOWithoutReplay(t *testing.T) {
 					var cachePath string
 					var cacheBefore []byte
 					if resource != "" {
-						if _, err := slackcache.Write("default", resource, json.RawMessage(payload)); err != nil {
+						if _, err := (&RootRuntime{ConfigPath: defaultConfigPath()}).CacheScope(cfg.Workspaces["default"]).Write(resource, json.RawMessage(payload)); err != nil {
 							t.Fatal(err)
 						}
 						cachePath, err = slackcache.Path("default", resource)

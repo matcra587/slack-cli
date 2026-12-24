@@ -119,7 +119,7 @@ func TestRuntimeCompletionFreshCachesNeverResolveCredentials(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			_, err := slackcache.Write(tc.profile, tc.resource, json.RawMessage(tc.payload))
+			_, err := (&RootRuntime{ConfigPath: defaultConfigPath()}).CacheScope(completionProfileConfig().Workspaces[tc.profile]).Write(tc.resource, json.RawMessage(tc.payload))
 			if err != nil {
 				t.Fatal(err)
 			}

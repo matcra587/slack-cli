@@ -68,3 +68,38 @@ func TestCacheWritePublicationFailureCleansTemporaryFileAndPreservesNeighbors(t 
 		t.Fatalf("failed cache write left temporary files: %v", err)
 	}
 }
+
+func TestCacheRejectsLinkedProfile(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	path, err := cache.Path("fixture", "users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(filepath.Dir(path)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	target := t.TempDir()
+	other := filepath.Join(target, filepath.Base(path))
+	if err := os.WriteFile(other, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Dir(path)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if _, _, _, err := cache.Read("fixture", "users", time.Hour); err == nil {
+		t.Error("read accepted linked profile")
+	}
+	if _, err := cache.Write("fixture", "users", json.RawMessage(`{"users":[]}`)); err == nil {
+		t.Error("write accepted linked profile")
+	}
+	if _, err := cache.Clear("fixture", "users"); err == nil {
+		t.Error("clear accepted linked profile")
+	}
+	if _, err := cache.ClearProfile("fixture"); err == nil {
+		t.Error("clear profile accepted linked profile")
+	}
+	body, err := os.ReadFile(other)
+	if err != nil || string(body) != "original" {
+		t.Fatal("cache changed linked profile")
+	}
+}

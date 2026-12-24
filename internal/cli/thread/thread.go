@@ -83,7 +83,7 @@ func runThreadReply(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src cli
 			result.Message.Blocks = &slackgo.Blocks{BlockSet: blocks}
 		}
 		result.DryRun = true
-		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, profile.Name, channel)
+		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, runtime.CacheScope(profile), channel)
 	} else {
 		client, err := slackclient.Client(cmd, profile, runtime)
 		if err != nil {
@@ -101,7 +101,7 @@ func runThreadReply(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src cli
 		sent.Timestamp = cliutil.FirstNonEmpty(sent.Timestamp, ts)
 		result.Message = clioutput.MessageFromSlack(sent, respChannel)
 		result.Permalink = climessage.Permalink(cmd.Context(), client, respChannel, ts)
-		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, respChannel)
+		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), respChannel)
 	}
 
 	return ctx.WriteResult("reply", result)

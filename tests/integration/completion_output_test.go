@@ -5,13 +5,11 @@ package integration_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -42,21 +40,7 @@ func TestBinaryDynamicCompletionWriteFailuresAndRecovery(t *testing.T) {
 				t.Fatal(err)
 			}
 			cache := t.TempDir()
-			var cachePath string
-			var cached []byte
-			if tc.resource != "" {
-				cachePath = filepath.Join(cache, "slick", "default", tc.resource+".json")
-				if err := os.MkdirAll(filepath.Dir(cachePath), 0o700); err != nil {
-					t.Fatal(err)
-				}
-				cached, err = json.Marshal(map[string]any{"profile": "default", "resource": tc.resource, "fetched_at": time.Now().UTC(), "data": json.RawMessage(tc.payload)})
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(cachePath, cached, 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
+			cachePath, cached := seedCompletionCache(t, path, cache, tc.resource, tc.payload)
 			var requests atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				requests.Add(1)

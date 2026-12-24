@@ -51,7 +51,7 @@ func newReactionWatchCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 			if err != nil {
 				return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 			}
-			target.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, target.Channel)
+			target.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), target.Channel)
 			return ctx.WriteResult("react.watch", Data{
 				Target: target, Reactions: []clioutput.ReactionSummary{{Name: match.Emoji, Count: match.Count, Users: match.Users}},
 			})

@@ -413,7 +413,7 @@ A profile with no remaining preferences is removed. Removing the default
 selects the first remaining profile in name order; removing the last
 profile removes the config file.
 
-For a profile using its
+After saving, slick clears cached users and channels. For a profile using its
 own managed keychain entry, slick tries to revoke the saved token and delete
 that entry. Temporary token overrides, environment references, 1Password
 secrets and keychain entries owned by another profile are left alone.

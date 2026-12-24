@@ -270,7 +270,7 @@ func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 			result.Message.Blocks = &slackgo.Blocks{BlockSet: blocks}
 		}
 		result.DryRun = true
-		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, profile.Name, target.previewChannel())
+		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, runtime.CacheScope(profile), target.previewChannel())
 	} else {
 		client, err := slackclient.Client(cmd, profile, runtime)
 		if err != nil {
@@ -292,7 +292,7 @@ func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 		sent.Timestamp = cliutil.FirstNonEmpty(sent.Timestamp, ts)
 		result.Message = clioutput.MessageFromSlack(sent, channel)
 		result.Permalink = Permalink(cmd.Context(), client, channel, ts)
-		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, channel)
+		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), channel)
 	}
 
 	return ctx.WriteResult("message.send", result)
@@ -333,7 +333,7 @@ func runMessageEdit(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 			result.Message.Blocks = &slackgo.Blocks{BlockSet: blocks}
 		}
 		result.DryRun = true
-		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, profile.Name, channel)
+		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, runtime.CacheScope(profile), channel)
 	} else {
 		client, err := slackclient.Client(cmd, profile, runtime)
 		if err != nil {
@@ -352,7 +352,7 @@ func runMessageEdit(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 			Channel: cliutil.StringPtr(cliutil.FirstNonEmpty(respChannel, channel)),
 			Text:    &respText,
 		}
-		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, *result.Message.Channel)
+		result.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), *result.Message.Channel)
 	}
 	return ctx.WriteResult("message.edit", result)
 }
@@ -377,7 +377,7 @@ func runMessageDelete(cmd *cobra.Command, runtime *cliruntime.RootRuntime, dryRu
 	}
 	if dryRun {
 		data := DeleteData{Channel: channel, TS: timestamp, DryRun: true}
-		data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, profile.Name, channel)
+		data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, runtime.CacheScope(profile), channel)
 		return ctx.WriteResult("message.delete", data)
 	}
 	client, err := slackclient.Client(cmd, profile, runtime)
@@ -395,7 +395,7 @@ func runMessageDelete(cmd *cobra.Command, runtime *cliruntime.RootRuntime, dryRu
 		Channel: cliutil.FirstNonEmpty(respChannel, channel),
 		TS:      cliutil.FirstNonEmpty(respTS, timestamp),
 	}
-	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, data.Channel)
+	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), data.Channel)
 	return ctx.WriteResult("message.delete", data)
 }
 

@@ -16,6 +16,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
+	"github.com/matcra587/slack-cli/internal/config"
 )
 
 func completionProviderFixture(t *testing.T) (string, string, string, string) {
@@ -93,21 +96,7 @@ func TestBinaryLocalAndCachedCompletionsSkipCredentialProvider(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var cachePath string
-			var cached []byte
-			if tc.resource != "" {
-				cachePath = filepath.Join(cache, "slick", "default", tc.resource+".json")
-				if err := os.MkdirAll(filepath.Dir(cachePath), 0o700); err != nil {
-					t.Fatal(err)
-				}
-				cached, err = json.Marshal(map[string]any{"profile": "default", "resource": tc.resource, "fetched_at": time.Now().UTC(), "data": json.RawMessage(tc.payload)})
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(cachePath, cached, 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
+			cachePath, cached := seedCompletionCache(t, path, cache, tc.resource, tc.payload)
 			out, diagnostic, err := runProviderCompletion(t, binary, path, provider, trace, cache, "http://127.0.0.1:1", "normal", tc.args...)
 			if err != nil || diagnostic != "" {
 				t.Fatalf("local completion failed: %v", err)
@@ -204,4 +193,29 @@ func TestBinaryCompletionProviderFallbackDeadlineAndRecovery(t *testing.T) {
 			}
 		})
 	}
+}
+
+func seedCompletionCache(t *testing.T, path, cache, resource, payload string) (string, []byte) {
+	t.Helper()
+	if resource == "" {
+		return "", nil
+	}
+	t.Setenv("XDG_CACHE_HOME", cache)
+	t.Setenv("SLACK_CLI_TOKEN", "")
+	t.Setenv("SLACK_CLI_TOKEN_DEFAULT", "")
+	t.Setenv("SLACK_TEST_TOKEN", "xoxb-test")
+	cfg, err := config.LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := (&cliruntime.RootRuntime{ConfigPath: path}).CacheScope(cfg.Workspaces["default"])
+	if _, err := scope.Write(resource, json.RawMessage(payload)); err != nil {
+		t.Fatal(err)
+	}
+	filename := filepath.Join(cache, "slick", "default", resource+".json")
+	body, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filename, body
 }

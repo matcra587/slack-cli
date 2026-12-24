@@ -2,18 +2,23 @@ package runtime
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/gechr/clib/help"
 	"github.com/gechr/clib/theme"
 	"github.com/gechr/clog"
 	"github.com/gechr/x/human"
+	"github.com/matcra587/slack-cli/internal/cache"
 	"github.com/matcra587/slack-cli/internal/config"
+	"github.com/matcra587/slack-cli/internal/credentials"
 )
 
 type RootRuntime struct {
@@ -155,4 +160,20 @@ func LoadDefaultConfig(path string) (*config.Config, error) {
 
 func missingConfigError(path string) error {
 	return fmt.Errorf("config file not found at %s; run `slick config init`", human.ContractHome(path))
+}
+
+// CacheScope separates same-named profiles without contacting credential providers.
+func (r *RootRuntime) CacheScope(profile config.WorkspaceProfile) cache.Scope {
+	path := r.ConfigPath
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
+	}
+	override, ok := credentials.RuntimeEnvToken(profile.Name)
+	if !ok {
+		if name, configured := strings.CutPrefix(profile.TokenRef, "env:"); configured {
+			override = os.Getenv(name)
+		}
+	}
+	key := strings.Join([]string{path, profile.Name, profile.TeamID, profile.TokenRef, override}, "\x00")
+	return cache.Scope{Name: profile.Name, Owner: fmt.Sprintf("%x", sha256.Sum256([]byte(key)))}
 }

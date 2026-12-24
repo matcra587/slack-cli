@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gechr/clog"
+	slackcache "github.com/matcra587/slack-cli/internal/cache"
 	"github.com/matcra587/slack-cli/internal/cli/cliutil"
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
@@ -219,7 +220,7 @@ func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 		data.Text = ""
 		data.Blocks = &slackgo.Blocks{BlockSet: blocks}
 	}
-	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, profile.Name, data.Channel)
+	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, runtime.CacheScope(profile), data.Channel)
 	if dryRun {
 		return ctx.WriteResult("message.send", data)
 	}
@@ -242,7 +243,7 @@ func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 	}
 	data.Channel = cliutil.FirstNonEmpty(respChannel, target.Channel)
 	data.ScheduledMessageID = scheduledID
-	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, data.Channel)
+	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), data.Channel)
 	return ctx.WriteResult("message.send", data)
 }
 
@@ -270,7 +271,7 @@ func runScheduledList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts 
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), fmt.Errorf("list scheduled messages: %w", err), ""))
 	}
 
-	rows := enrichScheduledRows(cmd, client, profile.Name, scheduledRowsFromSlack(messages))
+	rows := enrichScheduledRows(cmd, client, runtime.CacheScope(profile), scheduledRowsFromSlack(messages))
 	pagination := &clioutput.Pagination{
 		Cursor:        cliutil.StringPtr(opts.Cursor),
 		NextCursor:    cliutil.StringPtr(nextCursor),
@@ -302,7 +303,7 @@ func runScheduledDelete(cmd *cobra.Command, runtime *cliruntime.RootRuntime, cha
 		Deleted:            true,
 		DryRun:             dryRun,
 	}
-	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, profile.Name, data.Channel)
+	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, runtime.CacheScope(profile), data.Channel)
 	if dryRun {
 		return ctx.WriteResult("message.scheduled.delete", data)
 	}
@@ -323,7 +324,7 @@ func runScheduledDelete(cmd *cobra.Command, runtime *cliruntime.RootRuntime, cha
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), fmt.Errorf("delete scheduled message: %w", err), ""))
 	}
 	data.Deleted = ok
-	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, data.Channel)
+	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), data.Channel)
 	return ctx.WriteResult("message.scheduled.delete", data)
 }
 
@@ -341,7 +342,7 @@ func scheduledRowsFromSlack(messages []slackgo.ScheduledMessage) []clioutput.Sch
 	return rows
 }
 
-func enrichScheduledRows(cmd *cobra.Command, client *slackgo.Client, profile string, rows []clioutput.ScheduledMessage) []clioutput.ScheduledMessage {
+func enrichScheduledRows(cmd *cobra.Command, client *slackgo.Client, profile slackcache.Scope, rows []clioutput.ScheduledMessage) []clioutput.ScheduledMessage {
 	if len(rows) == 0 {
 		return rows
 	}

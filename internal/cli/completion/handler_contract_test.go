@@ -6,7 +6,6 @@ import (
 	"slices"
 	"testing"
 
-	slackcache "github.com/matcra587/slack-cli/internal/cache"
 	clicompletion "github.com/matcra587/slack-cli/internal/cli/completion"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
 	"github.com/matcra587/slack-cli/internal/config"
@@ -91,7 +90,8 @@ func TestCompletionCacheBranchCharacterization(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			entry, err := slackcache.Write("default", tc.resource, json.RawMessage(tc.payload))
+			scope := (&cliruntime.RootRuntime{}).CacheScope(workspaceConfig(config.TokenTypeBot).Workspaces["default"])
+			entry, err := scope.Write(tc.resource, json.RawMessage(tc.payload))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -107,7 +107,7 @@ func TestCompletionCacheBranchCharacterization(t *testing.T) {
 			if !slices.Equal(got, tc.want) || len(server.Requests("users.list")) != tc.remote || len(server.Requests("conversations.list")) != 0 {
 				t.Fatal("cache fallback/output behavior changed")
 			}
-			after, ok, _, err := slackcache.Read("default", tc.resource, 0)
+			after, ok, _, err := scope.Read(tc.resource, 0)
 			if err != nil || !ok {
 				t.Fatal("completion lost cache entry")
 			}

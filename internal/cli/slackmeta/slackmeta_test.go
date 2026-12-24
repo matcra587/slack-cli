@@ -24,7 +24,7 @@ func TestResolveConversationUsesFreshCacheBeforeSlack(t *testing.T) {
 	server := testutil.NewSlackServer(t, nil)
 	client := slackgo.New("xoxb-test", slackgo.OptionAPIURL(server.BaseURL()+"/api/"))
 
-	ref := slackmeta.ResolveConversation(context.Background(), client, "default", "C123")
+	ref := slackmeta.ResolveConversation(context.Background(), client, slackcache.Scope{Name: "default"}, "C123")
 
 	if ref.ID != "C123" || ref.Name != "slack_test" || ref.Type != "channel" {
 		t.Fatalf("ref = %#v, want cached channel metadata", ref)
@@ -53,7 +53,7 @@ func TestResolveConversationFallsBackToSlackAndResolvesDMUserName(t *testing.T) 
 	})
 	client := slackgo.New("xoxb-test", slackgo.OptionAPIURL(server.BaseURL()+"/api/"))
 
-	ref := slackmeta.ResolveConversation(context.Background(), client, "default", "D123")
+	ref := slackmeta.ResolveConversation(context.Background(), client, slackcache.Scope{Name: "default"}, "D123")
 
 	if ref.ID != "D123" || ref.Name != "matcra587" || ref.User != "U123" || ref.IsDM == nil || !*ref.IsDM {
 		t.Fatalf("ref = %#v, want Slack-resolved DM metadata", ref)

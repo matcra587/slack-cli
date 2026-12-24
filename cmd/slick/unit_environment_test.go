@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	slackcache "github.com/matcra587/slack-cli/internal/cache"
 	clicache "github.com/matcra587/slack-cli/internal/cli/cache"
 	clitoken "github.com/matcra587/slack-cli/internal/cli/token"
 )
@@ -32,10 +33,10 @@ func TestUnitRuntimeStartsWithoutAmbientConfigTokensOrCache(t *testing.T) {
 	if _, ok := clitoken.RuntimeEnvToken("default"); ok {
 		t.Fatal("unit runtime inherited an ambient credential override")
 	}
-	if _, ok := clicache.LoadCachedChannels("default"); ok {
+	if _, ok := clicache.LoadCachedChannels(slackcache.Scope{Name: "default"}); ok {
 		t.Fatal("unit runtime inherited ambient channel metadata")
 	}
-	if _, ok := clicache.LoadCachedUsers("default"); ok {
+	if _, ok := clicache.LoadCachedUsers(slackcache.Scope{Name: "default"}); ok {
 		t.Fatal("unit runtime inherited ambient user metadata")
 	}
 }

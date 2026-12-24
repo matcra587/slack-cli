@@ -12,7 +12,6 @@ import (
 
 	"github.com/gechr/clib/complete"
 	"github.com/matcra587/slack-cli/internal/agent"
-	slackcache "github.com/matcra587/slack-cli/internal/cache"
 	clicompletion "github.com/matcra587/slack-cli/internal/cli/completion"
 	cliconfig "github.com/matcra587/slack-cli/internal/cli/config"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
@@ -123,15 +122,16 @@ func TestClibConfigValueCompletionsCompletesSecondArg(t *testing.T) {
 
 func TestCompletionUsesCachedUsersAndChannelsBeforeSlackRequests(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	if _, err := slackcache.Write("default", "users", json.RawMessage(`{"users":[{"id":"UCACHED","name":"cached-user","deleted":false},{"id":"UDELETED","name":"gone","deleted":true}]}`)); err != nil {
+	cfg := workspaceConfig(config.TokenTypeBot)
+	scope := (&cliruntime.RootRuntime{}).CacheScope(cfg.Workspaces["default"])
+	if _, err := scope.Write("users", json.RawMessage(`{"users":[{"id":"UCACHED","name":"cached-user","deleted":false},{"id":"UDELETED","name":"gone","deleted":true}]}`)); err != nil {
 		t.Fatalf("write users cache: %v", err)
 	}
-	if _, err := slackcache.Write("default", "channels", json.RawMessage(`{"channels":[{"id":"CCACHED","name":"cached-channel"}]}`)); err != nil {
+	if _, err := scope.Write("channels", json.RawMessage(`{"channels":[{"id":"CCACHED","name":"cached-channel"}]}`)); err != nil {
 		t.Fatalf("write channels cache: %v", err)
 	}
 	server := testutil.NewSlackServer(t, nil)
 
-	cfg := workspaceConfig(config.TokenTypeBot)
 	handler := clicompletion.Handler("xox-test", cfg, &cliruntime.RootRuntime{SlackBaseURL: server.BaseURL()})
 
 	userCandidates := captureSlackCompletion(t, handler, "zsh", "user", nil)

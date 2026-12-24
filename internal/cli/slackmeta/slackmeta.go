@@ -25,7 +25,7 @@ type channelsPayload struct {
 
 // LoadCachedUsers returns the cached user list for the profile, or
 // (nil, false) if the cache is missing, stale, or fails to decode.
-func LoadCachedUsers(profile string) ([]clioutput.User, bool) {
+func LoadCachedUsers(profile slackcache.Scope) ([]clioutput.User, bool) {
 	var payload usersPayload
 	if !readCache(profile, "users", &payload) {
 		return nil, false
@@ -35,7 +35,7 @@ func LoadCachedUsers(profile string) ([]clioutput.User, bool) {
 
 // LoadCachedChannels returns the cached channel list for the profile, or
 // (nil, false) if the cache is missing, stale, or fails to decode.
-func LoadCachedChannels(profile string) ([]clioutput.Channel, bool) {
+func LoadCachedChannels(profile slackcache.Scope) ([]clioutput.Channel, bool) {
 	var payload channelsPayload
 	if !readCache(profile, "channels", &payload) {
 		return nil, false
@@ -43,8 +43,8 @@ func LoadCachedChannels(profile string) ([]clioutput.Channel, bool) {
 	return payload.Channels, true
 }
 
-func readCache(profile, resource string, target any) bool {
-	entry, ok, stale, err := slackcache.Read(profile, resource, time.Duration(metadataTTLMinutes)*time.Minute)
+func readCache(profile slackcache.Scope, resource string, target any) bool {
+	entry, ok, stale, err := profile.Read(resource, time.Duration(metadataTTLMinutes)*time.Minute)
 	if err != nil || !ok || stale {
 		return false
 	}
@@ -54,7 +54,7 @@ func readCache(profile, resource string, target any) bool {
 // ResolveConversation returns best-effort metadata for a conversation ID or
 // cached channel name. It checks the local cache first and falls back to
 // conversations.info when a Slack client is available.
-func ResolveConversation(ctx context.Context, client *slackgo.Client, profile, value string) clioutput.SlackConversationRef {
+func ResolveConversation(ctx context.Context, client *slackgo.Client, profile slackcache.Scope, value string) clioutput.SlackConversationRef {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return clioutput.SlackConversationRef{}
@@ -74,7 +74,7 @@ func ResolveConversation(ctx context.Context, client *slackgo.Client, profile, v
 	return conversationRefFromSlack(ctx, client, profile, *info)
 }
 
-func cachedConversation(profile, value string) (clioutput.SlackConversationRef, bool) {
+func cachedConversation(profile slackcache.Scope, value string) (clioutput.SlackConversationRef, bool) {
 	channels, ok := LoadCachedChannels(profile)
 	if !ok {
 		return clioutput.SlackConversationRef{}, false
@@ -98,7 +98,7 @@ func normalizeConversationLookup(value string) string {
 	return value
 }
 
-func cachedUserName(profile, userID string) string {
+func cachedUserName(profile slackcache.Scope, userID string) string {
 	if userID == "" {
 		return ""
 	}
@@ -124,7 +124,7 @@ func fallbackConversationRef(value string) clioutput.SlackConversationRef {
 	return ref
 }
 
-func conversationRefFromSlack(ctx context.Context, client *slackgo.Client, profile string, channel slackgo.Channel) clioutput.SlackConversationRef {
+func conversationRefFromSlack(ctx context.Context, client *slackgo.Client, profile slackcache.Scope, channel slackgo.Channel) clioutput.SlackConversationRef {
 	ref := clioutput.SlackConversationRef{
 		ID:   channel.ID,
 		Name: channel.Name,

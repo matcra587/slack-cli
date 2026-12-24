@@ -28,6 +28,7 @@ import (
 	"github.com/gechr/clog/fx"
 	xfilepath "github.com/gechr/x/filepath"
 	"github.com/gechr/x/shell"
+	"github.com/matcra587/slack-cli/internal/cache"
 	clitheme "github.com/matcra587/slack-cli/internal/cli/clitheme"
 	climanifest "github.com/matcra587/slack-cli/internal/cli/manifest"
 	clioauth "github.com/matcra587/slack-cli/internal/cli/oauth"
@@ -405,6 +406,7 @@ func runAuthLogin(cmd *cobra.Command, runtime *cliruntime.RootRuntime, input log
 		if err := config.SaveFile(runtime.ConfigPath, cfg); err != nil {
 			failure := clioutput.ConfigSaveCLIError(err, "could not save login configuration")
 			if config.SaveWasPublished(err) {
+				clearAuthCache(ctx, profileName)
 				if runtime.Config == nil {
 					runtime.Config = cfg
 				} else {
@@ -420,6 +422,7 @@ func runAuthLogin(cmd *cobra.Command, runtime *cliruntime.RootRuntime, input log
 	} else {
 		*runtime.Config = *cfg
 	}
+	clearAuthCache(ctx, profileName)
 	return ctx.WriteResult("auth.login", WorkspaceData{Workspace: profileName, Authenticated: true, TokenType: input.resolvedTokenType(), TeamID: input.TeamID, TeamName: input.TeamName})
 }
 
@@ -1260,6 +1263,7 @@ func runAuthLogout(cmd *cobra.Command, runtime *cliruntime.RootRuntime, workspac
 				failure := clioutput.ConfigSaveCLIError(err, "could not save logout configuration")
 				if config.SaveWasPublished(err) {
 					*runtime.Config = *updated
+					clearAuthCache(ctx, workspace)
 					failure = failure.WithDetails(map[string]any{"credential_cleanup_attempted": false})
 				}
 				return clioutput.WriteCommandError(ctx, failure)
@@ -1267,6 +1271,11 @@ func runAuthLogout(cmd *cobra.Command, runtime *cliruntime.RootRuntime, workspac
 		}
 	}
 
+	if runtime.Config != nil {
+		if _, exists := runtime.Config.Workspaces[workspace]; exists {
+			clearAuthCache(ctx, workspace)
+		}
+	}
 	result := WorkspaceData{Workspace: workspace, Revoked: new(false), CredentialDeleted: new(false)}
 	owned := runtime.Config != nil && runtime.Config.Workspaces[workspace].TokenRef == "keychain:slack-cli/"+workspace
 	if keepToken {
@@ -1296,6 +1305,14 @@ func runAuthLogout(cmd *cobra.Command, runtime *cliruntime.RootRuntime, workspac
 		*runtime.Config = *updated
 	}
 	return ctx.WriteResult("auth.logout", result)
+}
+
+func clearAuthCache(ctx *clioutput.CommandContext, workspace string) {
+	for _, resource := range []string{"users", "channels"} {
+		if _, err := cache.Clear(workspace, resource); err != nil {
+			ctx.StderrLogger().Warn().Str("resource", resource).Msg("could not clear cached workspace metadata")
+		}
+	}
 }
 
 func resolveTokenForRevoke(ctx context.Context, runtime *cliruntime.RootRuntime, workspace string) (string, error) {

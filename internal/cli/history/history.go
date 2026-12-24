@@ -163,7 +163,7 @@ func runHistoryList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts Li
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 
-	channelRef := slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, channel)
+	channelRef := slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), channel)
 	return ctx.WriteResultWithPagination("history.list", Data{Messages: res.Messages, ChannelRef: channelRef}, res.Pagination)
 }
 

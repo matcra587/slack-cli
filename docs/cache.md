@@ -56,6 +56,11 @@ different profiles in one folder. Slick now fetches a new cache for affected
 names. It does not move or clear a former shared folder when serving an
 affected profile.
 
+The cache records a fingerprint of the config path, profile, team ID, credential
+reference and any effective environment token. Changing one of these causes a
+cache miss, as do older entries without a fingerprint. The token itself is never
+written to the cache. Login and logout clear cached users and channels.
+
 A cache hit must match the selected profile and resource and contain a valid
 user or channel list. An explicit empty list is valid. Missing or null lists,
 items without IDs, invalid field types, mismatched metadata, and malformed JSON

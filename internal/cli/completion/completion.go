@@ -13,6 +13,7 @@ import (
 	"github.com/gechr/clib/complete"
 	"github.com/gechr/x/shell"
 	"github.com/matcra587/slack-cli/internal/agenthelp"
+	slackcache "github.com/matcra587/slack-cli/internal/cache"
 	clicache "github.com/matcra587/slack-cli/internal/cli/cache"
 	cliconfig "github.com/matcra587/slack-cli/internal/cli/config"
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
@@ -200,10 +201,16 @@ func completionHandler(
 		if !profileOK {
 			return
 		}
-		if kind == "channel" && completeCachedChannels(shell, profileName, output.print) {
+		var profile config.WorkspaceProfile
+		if cfg != nil {
+			profile = cfg.Workspaces[profileName]
+		}
+		profile.Name = profileName
+		scope := runtime.CacheScope(profile)
+		if kind == "channel" && completeCachedChannels(shell, scope, output.print) {
 			return
 		}
-		if kind == "user" && completeCachedUsers(shell, profileName, output.print) {
+		if kind == "user" && completeCachedUsers(shell, scope, output.print) {
 			return
 		}
 
@@ -277,7 +284,7 @@ func completeSlackUsers(ctx context.Context, shell string, client *slackgo.Clien
 	}
 }
 
-func completeCachedUsers(shell, profile string, printCompletion func(string, string, string)) bool {
+func completeCachedUsers(shell string, profile slackcache.Scope, printCompletion func(string, string, string)) bool {
 	users, ok := clicache.LoadCachedUsers(profile)
 	if !ok {
 		return false
@@ -291,7 +298,7 @@ func completeCachedUsers(shell, profile string, printCompletion func(string, str
 	return true
 }
 
-func completeCachedChannels(shell, profile string, printCompletion func(string, string, string)) bool {
+func completeCachedChannels(shell string, profile slackcache.Scope, printCompletion func(string, string, string)) bool {
 	channels, ok := clicache.LoadCachedChannels(profile)
 	if !ok {
 		return false

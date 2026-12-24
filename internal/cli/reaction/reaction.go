@@ -166,7 +166,7 @@ func runReactionMutation(cmd *cobra.Command, runtime *cliruntime.RootRuntime, ac
 	}
 
 	if dryRun {
-		channelRef := slackmeta.ResolveConversation(cmd.Context(), nil, profile.Name, target.Channel)
+		channelRef := slackmeta.ResolveConversation(cmd.Context(), nil, runtime.CacheScope(profile), target.Channel)
 		target.ChannelRef = channelRef
 		mutations := make([]Result, 0, len(emojis))
 		for _, emoji := range emojis {
@@ -192,7 +192,7 @@ func runReactionMutation(cmd *cobra.Command, runtime *cliruntime.RootRuntime, ac
 	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("reactions:write")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
-	channelRef := slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, target.Channel)
+	channelRef := slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), target.Channel)
 	target.ChannelRef = channelRef
 	mutations := make([]Result, 0, len(emojis))
 	for index, emoji := range emojis {
@@ -242,7 +242,7 @@ func runReactionList(cmd *cobra.Command, runtime *cliruntime.RootRuntime) error 
 	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("reactions:read")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
-	target.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, target.Channel)
+	target.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), target.Channel)
 	item, err := client.GetReactionsContext(cmd.Context(), slackgo.NewRefToMessage(target.Channel, target.TS), slackgo.GetReactionsParameters{Full: true})
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))

@@ -176,7 +176,7 @@ func runUpload(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts uploadO
 			Attribution: attribution.Enabled,
 			DryRun:      true,
 		}
-		data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, profile.Name, channel)
+		data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, runtime.CacheScope(profile), channel)
 		return ctx.WriteResult("file.upload", data)
 	}
 	ctx.ReportProgramStatus(clog.ProgramStateWorking, "", "Preparing file upload")
@@ -228,7 +228,7 @@ func runUpload(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts uploadO
 		Channel:     channel,
 		Attribution: attribution.Enabled,
 	}
-	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, profile.Name, channel)
+	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), channel)
 	return ctx.WriteResult("file.upload", data)
 }
 

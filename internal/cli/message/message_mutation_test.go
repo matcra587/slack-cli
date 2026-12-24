@@ -27,7 +27,7 @@ func TestMessageEditCommandUpdatesOwnedMessage(t *testing.T) {
 func TestMessageEditCommandSupportsBlockInput(t *testing.T) {
 	server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 		"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-			return testutil.JSONResponse(`{"ok":true,"user_id":"U123"}`)
+			return testutil.JSONResponse(`{"ok":true,"user_id":"U123","team_id":"T123"}`)
 		},
 		"conversations.history": func(testutil.SlackRequest) testutil.SlackResponse {
 			return testutil.JSONResponse(`{"ok":true,"messages":[{"type":"message","user":"U123","text":"old","ts":"1746284582.123456"}]}`)
@@ -78,7 +78,7 @@ func TestMessageEditCommandRejectsMalformedBlockInput(t *testing.T) {
 func TestMessageEditCommandPreservesUnsupportedMarkdownSourceFallback(t *testing.T) {
 	server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 		"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-			return testutil.JSONResponse(`{"ok":true,"user_id":"U123"}`)
+			return testutil.JSONResponse(`{"ok":true,"user_id":"U123","team_id":"T123"}`)
 		},
 		"conversations.history": func(testutil.SlackRequest) testutil.SlackResponse {
 			return testutil.JSONResponse(`{"ok":true,"messages":[{"type":"message","user":"U123","text":"old","ts":"1746284582.123456"}]}`)

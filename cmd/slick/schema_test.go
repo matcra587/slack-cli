@@ -8,7 +8,7 @@ import (
 )
 
 func TestRootSchemaCommandIsNotRegistered(t *testing.T) {
-	stdout, stderr, err := executeTestRoot(t, workspaceConfig(config.TokenTypeBot), "http://example.invalid",
+	stdout, stderr, err := executeTestRoot(t, workspaceConfig(config.TokenTypeBot), "https://example.invalid",
 		"",
 		[]string{"schema"},
 	)

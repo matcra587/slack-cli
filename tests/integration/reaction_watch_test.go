@@ -33,7 +33,7 @@ func TestBinaryReactionWatchApprovalAndFailures(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
 				case "/api/auth.test":
-					writeJSON(w, `{"ok":true,"user_id":"USELF"}`)
+					writeAuthTest(w, "T123")
 				case "/api/reactions.get":
 					if err := r.ParseForm(); err != nil {
 						t.Error(err)

@@ -55,7 +55,7 @@ func TestBinaryMessageDeleteTargetFlags(t *testing.T) {
 							switch r.URL.Path {
 							case "/api/auth.test":
 								w.Header().Set("X-OAuth-Scopes", "chat:write")
-								writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+								writeAuthTest(w, "T123")
 							case "/api/chat.delete":
 								mutations.Add(1)
 								if r.PostForm.Get("channel") != "C_DELETE" || r.PostForm.Get("ts") != timestamp {

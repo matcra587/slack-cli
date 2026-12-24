@@ -56,7 +56,7 @@ func TestBinaryReactionListAndPartialFailureContracts(t *testing.T) {
 				case "/api/auth.test":
 					authCalls.Add(1)
 					w.Header().Set("X-OAuth-Scopes", "reactions:read,reactions:write")
-					writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+					writeAuthTest(w, "T123")
 				case "/api/conversations.info":
 					writeJSON(w, `{"ok":true,"channel":{"id":"C123","name":"fixture"}}`)
 				case "/api/reactions.get":

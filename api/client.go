@@ -4,14 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net"
 	"net/http"
-	"net/url"
-	"path"
 	"strings"
 	"time"
 
 	"github.com/matcra587/slack-cli/auth"
+	"github.com/matcra587/slack-cli/internal/credentials"
 	"github.com/matcra587/slack-cli/internal/ratelimit"
 	"github.com/matcra587/slack-cli/internal/slackcatalog"
 	slackgo "github.com/slack-go/slack"
@@ -22,6 +20,8 @@ const defaultResponseLimit int64 = 8 << 20
 // ClientOptions configures a Slack client. AuthToken bypasses all saved config,
 // environment, keychain, and secret-manager credential discovery when nonempty.
 type ClientOptions struct {
+	// Anonymous skips credential discovery and restricts generic calls to public methods.
+	Anonymous        bool
 	AuthToken        string `json:"-"`
 	Workspace        string
 	ConfigPath       string
@@ -89,14 +89,17 @@ func NewClientWithContext(ctx context.Context, opts ClientOptions) (*Client, err
 	if opts.Timeout < 0 || opts.MaxResponseBytes < 0 || opts.MaxResponseBytes == 1<<63-1 {
 		return nil, errors.New("timeout and response size limits must be valid nonnegative values")
 	}
-	endpoint, err := normalizedAPIURL(opts.APIURL)
+	endpoint, err := credentials.APIURL(opts.APIURL)
 	if err != nil {
 		return nil, err
 	}
 	httpClient := configuredHTTPClient(opts.HTTPClient, opts.Timeout)
 	value := opts.AuthToken
 	var session auth.Session
-	if value == "" {
+	if opts.Anonymous && value != "" {
+		return nil, errors.New("anonymous requests cannot supply a token")
+	}
+	if !opts.Anonymous && value == "" {
 		session, err = auth.Resolve(ctx, auth.Options{
 			Workspace: opts.Workspace, ConfigPath: opts.ConfigPath,
 			HTTPClient: httpClient, CredentialStore: opts.CredentialStore,
@@ -107,7 +110,7 @@ func NewClientWithContext(ctx context.Context, opts ClientOptions) (*Client, err
 		}
 		value = session.Token()
 	}
-	if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n") {
+	if (!opts.Anonymous && strings.TrimSpace(value) == "") || strings.ContainsAny(value, "\r\n") {
 		return nil, errors.New("slack access token is empty or malformed")
 	}
 	limit := opts.MaxResponseBytes
@@ -169,24 +172,4 @@ func configuredHTTPClient(original *http.Client, timeout time.Duration) *http.Cl
 		return errors.New("slack API redirects are not followed")
 	}
 	return client
-}
-
-func normalizedAPIURL(value string) (string, error) {
-	if value == "" {
-		return "https://slack.com/api/", nil
-	}
-	u, err := url.Parse(value)
-	if err != nil || strings.TrimSpace(value) != value || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" || u.RawPath != "" {
-		return "", errors.New("invalid Slack API URL")
-	}
-	if u.Scheme != "https" {
-		ip := net.ParseIP(u.Hostname())
-		if u.Scheme != "http" || (u.Hostname() != "localhost" && (ip == nil || !ip.IsLoopback())) {
-			return "", errors.New("slack API URL must use HTTPS; HTTP is allowed only for explicit loopback fixtures")
-		}
-	}
-	if u.Path != "" && u.Path != "/" && path.Clean(u.Path) != strings.TrimSuffix(u.Path, "/") {
-		return "", errors.New("slack API URL contains an invalid path")
-	}
-	return sdkAPIURL(u.String()), nil
 }

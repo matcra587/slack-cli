@@ -74,7 +74,7 @@ func TestBinarySendRecipientFlagsResolveExactTargets(t *testing.T) {
 									switch r.URL.Path {
 									case "/api/auth.test":
 										w.Header().Set("X-OAuth-Scopes", scopes)
-										writeJSON(w, `{"ok":true,"user_id":"U_SELF"}`)
+										writeAuthTest(w, "T123")
 									case "/api/users.lookupByEmail":
 										emails.Add(1)
 										if tc.email == "" || r.PostForm.Get("email") != tc.email {

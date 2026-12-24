@@ -44,7 +44,7 @@ func TestBinaryCacheRejectsInvalidEntriesAndPreservesThemOnFailedRecovery(t *tes
 					}
 					if r.URL.Path == "/api/auth.test" {
 						w.Header().Set("X-OAuth-Scopes", scope)
-						writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+						writeAuthTest(w, "T1")
 						return
 					}
 					lists++

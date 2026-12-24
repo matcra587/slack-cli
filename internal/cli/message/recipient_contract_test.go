@@ -21,7 +21,7 @@ func TestRecipientPreflightUsesConversationSpecificScopes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 				"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-					response := testutil.JSONResponse(`{"ok":true,"user_id":"USELF"}`)
+					response := testutil.JSONResponse(`{"ok":true,"user_id":"USELF","team_id":"T123"}`)
 					response.Header.Set("X-OAuth-Scopes", tc.scopes)
 					return response
 				},
@@ -85,7 +85,7 @@ func TestRecipientMissingScopesStopBeforeOpeningOrSending(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 				"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-					response := testutil.JSONResponse(`{"ok":true,"user_id":"USELF"}`)
+					response := testutil.JSONResponse(`{"ok":true,"user_id":"USELF","team_id":"T123"}`)
 					response.Header.Set("X-OAuth-Scopes", tc.scopes)
 					return response
 				},

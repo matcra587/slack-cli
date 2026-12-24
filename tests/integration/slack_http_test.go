@@ -221,7 +221,7 @@ func writeSlackHTTPRecovery(t *testing.T, w http.ResponseWriter, r *http.Request
 	switch method {
 	case "auth.test":
 		w.Header().Set("X-Oauth-Scopes", "users.profile:write,users:read,users:read.email,channels:history,groups:history,im:history,mpim:history,channels:read,groups:read,im:read,mpim:read,reactions:read,reactions:write,chat:write,search:read,files:write,files:read,im:write,mpim:write")
-		writeJSON(w, `{"ok":true,"user_id":"U123"}`)
+		writeAuthTest(w, "T123")
 	case "users.profile.set", "reactions.add", "reactions.remove", "chat.deleteScheduledMessage":
 		writeJSON(w, `{"ok":true}`)
 	case "conversations.history", "conversations.replies":

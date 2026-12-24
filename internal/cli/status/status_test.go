@@ -124,7 +124,7 @@ func TestStatusUntilUsesLocalCalendarDate(t *testing.T) {
 								if req.Method != http.MethodPost || req.Form.Get("token") != "xoxp-synthetic-status-expiry" {
 									t.Error("wrong status scope request")
 								}
-								return testutil.SlackResponse{Header: http.Header{"X-Oauth-Scopes": []string{"users.profile:write"}}, Body: `{"ok":true,"user_id":"UFIXTURE"}`}
+								return testutil.SlackResponse{Header: http.Header{"X-Oauth-Scopes": []string{"users.profile:write"}}, Body: `{"ok":true,"user_id":"UFIXTURE","team_id":"T123"}`}
 							},
 							"users.profile.set": func(req testutil.SlackRequest) testutil.SlackResponse {
 								var profile map[string]any

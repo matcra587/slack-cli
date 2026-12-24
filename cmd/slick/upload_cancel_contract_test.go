@@ -34,7 +34,7 @@ func TestUploadCancellationKeepsKnownProgressAndStopsLaterSteps(t *testing.T) {
 				switch r.URL.Path {
 				case "/api/auth.test":
 					w.Header().Set("X-OAuth-Scopes", "files:write")
-					if _, err := io.WriteString(w, `{"ok":true,"user_id":"U1"}`); err != nil {
+					if _, err := io.WriteString(w, `{"ok":true,"user_id":"U1","team_id":"T123"}`); err != nil {
 						t.Error(err)
 					}
 				case "/api/files.getUploadURLExternal":
@@ -142,7 +142,7 @@ func TestUploadWrappedTransportContextErrorsKeepExitClass(t *testing.T) {
 				switch r.URL.Path {
 				case "/api/auth.test":
 					header.Set("X-OAuth-Scopes", "files:write")
-					body = `{"ok":true,"user_id":"U1"}`
+					body = `{"ok":true,"user_id":"U1","team_id":"T123"}`
 				case "/api/files.getUploadURLExternal":
 					body = `{"ok":true,"file_id":"F1","upload_url":"http://127.0.0.1:1/upload"}`
 				case "/upload":

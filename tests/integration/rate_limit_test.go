@@ -15,7 +15,7 @@ func TestBinaryRetriesRetryAfterRateLimit(t *testing.T) {
 	attempts := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/auth.test" {
-			writeJSON(w, `{"ok":true,"user_id":"U123"}`)
+			writeAuthTest(w, "T123")
 			return
 		}
 		if r.URL.Path == "/api/chat.getPermalink" {
@@ -54,7 +54,7 @@ func TestBinaryRateLimitExhaustionUsesExitCode3(t *testing.T) {
 	configPath := writePipeConfig(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/auth.test" {
-			writeJSON(w, `{"ok":true,"user_id":"U123"}`)
+			writeAuthTest(w, "T123")
 			return
 		}
 		w.Header().Set("Retry-After", "0")

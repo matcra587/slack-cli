@@ -112,7 +112,7 @@ func runSearchMessages(cmd *cobra.Command, runtime *cliruntime.RootRuntime, quer
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
-	if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("search:read")); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("search:read")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 

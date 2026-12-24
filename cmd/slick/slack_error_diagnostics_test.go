@@ -36,7 +36,7 @@ func TestSlackErrorDiagnosticsDoNotEchoResponseCredentials(t *testing.T) {
 			t.Run(tc.name+"/"+mode, func(t *testing.T) {
 				server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 					"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-						return testutil.JSONResponse(`{"ok":true,"user_id":"U1"}`)
+						return testutil.JSONResponse(`{"ok":true,"user_id":"U1","team_id":"T123"}`)
 					},
 					"reactions.add": func(req testutil.SlackRequest) testutil.SlackResponse {
 						if req.Form.Get("token") != "xox-test" {
@@ -86,7 +86,7 @@ func TestSlackHTTPStatusDiagnosticsDoNotEchoReasonPhrase(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/auth.test" || r.URL.Path == "/api/conversations.info" {
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = fmt.Fprint(w, `{"ok":true,"user_id":"U1","channel":{"id":"C123","name":"fixture"}}`)
+			_, _ = fmt.Fprint(w, `{"ok":true,"user_id":"U1","team_id":"T123","channel":{"id":"C123","name":"fixture"}}`)
 			return
 		}
 		if r.URL.Path != "/api/reactions.add" || r.Method != http.MethodPost {

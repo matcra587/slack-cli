@@ -47,6 +47,7 @@ import (
 	cliuser "github.com/matcra587/slack-cli/internal/cli/user"
 	cliworkspace "github.com/matcra587/slack-cli/internal/cli/workspace"
 	"github.com/matcra587/slack-cli/internal/config"
+	"github.com/matcra587/slack-cli/internal/credentials"
 	"github.com/spf13/cobra"
 )
 
@@ -181,7 +182,6 @@ func NewRootCommand(options ...RootOption) *cobra.Command {
 	runtime := &RootRuntime{
 		ConfigPath:      defaultConfigPath(),
 		CredentialStore: config.NewKeyringCredentialStore(),
-		SlackBaseURL:    os.Getenv("SLACK_CLI_BASE_URL"),
 		OAuthTimeout:    2 * time.Minute,
 		Stdin:           os.Stdin,
 		Stdout:          os.Stdout,
@@ -191,6 +191,16 @@ func NewRootCommand(options ...RootOption) *cobra.Command {
 	runtime.Config, runtime.ConfigLoadError = cliruntime.LoadDefaultConfig(runtime.ConfigPath)
 	for _, option := range options {
 		option(runtime)
+	}
+	var endpointErr error
+	if runtime.SlackBaseURL == "" {
+		runtime.SlackBaseURL = os.Getenv("SLACK_CLI_BASE_URL")
+		endpointErr = credentials.ValidateEnvironmentURL(runtime.SlackBaseURL)
+	} else {
+		_, endpointErr = credentials.APIURL(runtime.SlackBaseURL)
+	}
+	if endpointErr != nil {
+		runtime.SlackBaseURL = ""
 	}
 	if runtime.TokenResolver == nil {
 		runtime.TokenResolver = clitoken.CredentialTokenResolver{
@@ -254,6 +264,9 @@ func NewRootCommand(options ...RootOption) *cobra.Command {
 			if err := clioutput.ValidateOutputMode(output); err != nil {
 				return cliruntime.WriteRuntimeError(runtime, validationCLIError(err.Error()))
 			}
+		}
+		if endpointErr != nil {
+			return cliruntime.WriteRuntimeError(runtime, validationCLIError("invalid or untrusted Slack API endpoint"))
 		}
 		if err := validateCompletionPlacement(cmd); err != nil {
 			return cliruntime.WriteRuntimeError(runtime, validationCLIError(err.Error()))

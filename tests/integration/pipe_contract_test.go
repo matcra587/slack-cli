@@ -103,7 +103,7 @@ func TestPipeContractPermissionFailuresUseStdoutEnvelope(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/auth.test":
-			writeJSON(w, `{"ok":true,"user_id":"U123"}`)
+			writeAuthTest(w, "T123")
 		case "/api/chat.postMessage":
 			writeJSON(w, `{"ok":false,"error":"not_in_channel"}`)
 		default:
@@ -240,7 +240,7 @@ func pipeMockSlackServer(t *testing.T) *httptest.Server {
 		case "/api/conversations.info":
 			writeJSON(w, `{"ok":true,"channel":{"id":"C123","name":"general"}}`)
 		case "/api/auth.test":
-			writeJSON(w, `{"ok":true,"user_id":"U123"}`)
+			writeAuthTest(w, "T123")
 		case "/api/conversations.replies":
 			writeJSON(w, `{"ok":true,"messages":[{"type":"message","user":"U123","text":"old","ts":"1746284582.123456"}]}`)
 		case "/api/chat.update":
@@ -264,6 +264,10 @@ func pipeMockSlackServer(t *testing.T) *httptest.Server {
 	}))
 	t.Cleanup(s.Close)
 	return s
+}
+
+func writeAuthTest(w http.ResponseWriter, teamID string) {
+	writeJSON(w, fmt.Sprintf(`{"ok":true,"team_id":%q,"user_id":"U123"}`, teamID))
 }
 
 func writeJSON(w http.ResponseWriter, body string) {

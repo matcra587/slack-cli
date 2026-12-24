@@ -102,6 +102,11 @@ func (s *SlackServer) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 
 	handler, ok := s.handlers[method]
+	if !ok && method == "auth.test" {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123","team_id":"T123"}`))
+		return
+	}
 	if !ok {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)

@@ -48,7 +48,12 @@ return an error without replaying the request. Supplying a native SDK
 Use `auth.Resolve` from `github.com/matcra587/slack-cli/auth` when you only need
 saved authentication. Session formatting omits credentials; `Session.Token()`
 explicitly exposes the value for a caller that needs it. Keep it out of logs.
-Applications own their ingestion, scheduling, and storage logic.
+The session reports saved workspace metadata. If your program needs to
+verify the token’s workspace before writing, call `AuthTestContext` and
+compare the returned team ID with the expected ID.
+
+Use `ClientOptions.Anonymous` to call public methods without loading saved
+credentials. Only supply an explicit `APIURL` you trust to receive credentials.
 
 For isolated tests, supply an explicit synthetic `ClientOptions.AuthToken` and
 a loopback `APIURL`. An explicit token bypasses all saved credential discovery.

@@ -141,7 +141,7 @@ func TestBinaryUnicodeSelectorsKeepDistinctProfilesAndTokenBinding(t *testing.T)
 					w.Header().Set("X-OAuth-Scopes", "users:read")
 					switch r.URL.Path {
 					case "/api/auth.test":
-						writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+						writeAuthTest(w, map[string]string{"xoxb-first-synthetic": "T_FIRST", "xoxb-second-synthetic": "T_SECOND"}[r.PostForm.Get("token")])
 					case "/api/users.info":
 						if r.PostForm.Get("user") != "U1" {
 							t.Error("Unicode lookup changed user target")

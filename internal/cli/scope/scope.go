@@ -27,14 +27,17 @@ func AnyOf(scopes ...string) Requirement {
 	return Requirement{Any: scopes}
 }
 
-// Require checks that all requirements are satisfied by the token's scopes.
+// Require checks the selected team and the scopes reported for the effective token.
 // It calls auth.test once and validates the X-OAuth-Scopes header.
-func Require(ctx context.Context, client *slackgo.Client, requirements ...Requirement) error {
-	if len(requirements) == 0 {
+func Require(ctx context.Context, client *slackgo.Client, teamID string, requirements ...Requirement) error {
+	if teamID == "" && len(requirements) == 0 {
 		return nil
 	}
 	auth, err := client.AuthTestContext(ctx)
 	if err != nil {
+		if teamID != "" {
+			return err
+		}
 		var slackErr slackgo.SlackErrorResponse
 		if errors.As(err, &slackErr) && slackErr.Err == "method_not_found" {
 			return nil
@@ -43,6 +46,9 @@ func Require(ctx context.Context, client *slackgo.Client, requirements ...Requir
 			return nil
 		}
 		return err
+	}
+	if teamID != "" && auth.TeamID != teamID {
+		return slackgo.SlackErrorResponse{Err: "workspace_mismatch"}
 	}
 	scopes := parseScopes(auth.Header.Get("X-OAuth-Scopes"))
 	if len(scopes) == 0 {

@@ -144,12 +144,13 @@ func TestAuthLoginTokenFlagsImportExactSourcesAndOverrides(t *testing.T) {
 		old, override bool
 		exit          int
 	}{
-		{"stdin long", "xoxp-synthetic-stdin", []string{"--workspace=default", "--workspace-name= OTHER ", "--token-stdin", "--token-file=", "--method=token", "--team-id=T_OVERRIDE", "--team-name=Override Team", "--force"}, true, true, 0},
-		{"stdin short", "xoxb-synthetic-stdin", []string{"-w", "OTHER", "-s", "-m", "token", "-T", "T_OVERRIDE", "-N", "Override Team", "-F"}, true, true, 0},
+		{"stdin long", "xoxp-synthetic-stdin", []string{"--workspace=default", "--workspace-name= OTHER ", "--token-stdin", "--token-file=", "--method=token", "--team-id=T_FIXTURE", "--team-name=Override Team", "--force"}, true, true, 0},
+		{"stdin short", "xoxb-synthetic-stdin", []string{"-w", "OTHER", "-s", "-m", "token", "-T", "T_FIXTURE", "-N", "Override Team", "-F"}, true, true, 0},
 		{"file long", "xoxe.xoxp-synthetic-file", []string{"-w", "other", "--token-file=$SYNTHETIC_FLAG_FILE", "--team-id=", "--team-name="}, false, false, 0},
 		{"file short", "xoxb-synthetic-file", []string{"-w", "other", "-f", "~/token file"}, false, false, 0},
 		{"env long", "xoxe.xoxb-synthetic-env", []string{"-w", "other", "--token-env= SYNTHETIC_FLAG_TOKEN ", "--token-stdin=false"}, false, false, 0},
 		{"env short", "xoxp-synthetic-env", []string{"-w", "other", "-e", "SYNTHETIC_FLAG_TOKEN", "--auth-method=token", "--force=false"}, false, false, 0},
+		{"wrong team", "xoxp-synthetic-stdin", []string{"-w", "other", "-s", "-T", "T_WRONG", "-F"}, true, false, 4},
 		{"force false", "xoxp-synthetic-stdin", []string{"-w", "other", "-s", "--force=false"}, true, false, 4},
 		{"force removed", "xoxp-synthetic-stdin", []string{"-w", "other", "-s"}, true, false, 4},
 	} {
@@ -224,16 +225,16 @@ func TestAuthLoginTokenFlagsImportExactSourcesAndOverrides(t *testing.T) {
 				}
 			} else {
 				credential, err := config.DecodeCredential(stored)
-				wantID, wantName := "T_FIXTURE", "Fixture Team"
+				wantName := "Fixture Team"
 				if tc.override {
-					wantID, wantName = "T_OVERRIDE", "Override Team"
+					wantName = "Override Team"
 				}
 				wantType := config.TokenTypeBot
 				if strings.Contains(tc.token, "xoxp-") {
 					wantType = config.TokenTypeUser
 				}
 				profile := cfg.Workspaces["other"]
-				if err != nil || credential.AccessToken != tc.token || profile.TeamID != wantID || profile.TeamName != wantName || profile.TokenType != wantType || profile.TokenRef != "keychain:slack-cli/other" || cfg.DefaultWorkspace != "default" || len(cfg.Workspaces) != 2 {
+				if err != nil || credential.AccessToken != tc.token || profile.TeamID != "T_FIXTURE" || profile.TeamName != wantName || profile.TokenType != wantType || profile.TokenRef != "keychain:slack-cli/other" || cfg.DefaultWorkspace != "default" || len(cfg.Workspaces) != 2 {
 					t.Error("login flags lost token kind, override/removal, canonical identity or unrelated config")
 				}
 			}

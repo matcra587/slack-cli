@@ -74,7 +74,7 @@ func TestConversationReadScopesFilterResultsRatherThanBlockTypes(t *testing.T) {
 								if req.Method != http.MethodPost || req.Form.Get("token") != "xox-test" {
 									t.Error("wrong preflight method/auth")
 								}
-								return testutil.SlackResponse{Status: 200, Header: http.Header{"X-Oauth-Scopes": []string{grant.scope}}, Body: `{"ok":true,"user_id":"UFIXTURE"}`}
+								return testutil.SlackResponse{Status: 200, Header: http.Header{"X-Oauth-Scopes": []string{grant.scope}}, Body: `{"ok":true,"user_id":"UFIXTURE","team_id":"T123"}`}
 							},
 							"conversations.list": func(req testutil.SlackRequest) testutil.SlackResponse {
 								if req.Method != http.MethodPost || req.Form.Get("token") != "xox-test" || req.Form.Get("types") != op.types {
@@ -202,7 +202,7 @@ func TestConversationScopeFailuresPreserveCacheAndRecover(t *testing.T) {
 							if phase.Load() == 1 {
 								header = "channels:read"
 							}
-							return testutil.SlackResponse{Status: 200, Header: http.Header{"X-Oauth-Scopes": []string{header}}, Body: `{"ok":true,"user_id":"UFIXTURE"}`}
+							return testutil.SlackResponse{Status: 200, Header: http.Header{"X-Oauth-Scopes": []string{header}}, Body: `{"ok":true,"user_id":"UFIXTURE","team_id":"T123"}`}
 						},
 						"conversations.list": func(req testutil.SlackRequest) testutil.SlackResponse {
 							if req.Method != http.MethodPost || req.Form.Get("token") != "xox-test" {

@@ -41,7 +41,7 @@ func TestBinaryChannelTypesValidateEveryValueAndPreserveAliases(t *testing.T) {
 					switch r.URL.Path {
 					case "/api/auth.test":
 						w.Header().Set("X-OAuth-Scopes", "channels:read,groups:read,im:read,mpim:read")
-						writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+						writeAuthTest(w, "T1")
 					case "/api/conversations.list":
 						lists++
 						if r.PostForm.Get("types") != wantTypes || r.PostForm.Get("limit") != wantLimit || r.PostForm.Get("cursor") != "opaque:page+/=" {

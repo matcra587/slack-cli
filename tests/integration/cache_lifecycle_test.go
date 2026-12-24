@@ -59,7 +59,7 @@ func TestBinaryCacheFlagsPreservePaginationRefreshAndFailureState(t *testing.T) 
 								scope = "chat:write"
 							}
 							w.Header().Set("X-OAuth-Scopes", scope)
-							writeJSON(w, `{"ok":true,"user_id":"UOWNER"}`)
+							writeAuthTest(w, "T1")
 							return
 						}
 						cursor := r.PostForm.Get("cursor")

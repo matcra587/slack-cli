@@ -49,7 +49,7 @@ func TestBinaryScheduledListRequestContract(t *testing.T) {
 						case "/api/auth.test":
 							preflights.Add(1)
 							w.Header().Set("X-OAuth-Scopes", "reactions:read")
-							writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+							writeAuthTest(w, "T123")
 						case "/api/chat.scheduledMessages.list":
 							lists.Add(1)
 							if r.PostForm.Get("channel") != tc.channel || r.PostForm.Get("cursor") != tc.cursor || r.PostForm.Get("limit") != tc.limit {

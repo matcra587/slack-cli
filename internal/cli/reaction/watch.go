@@ -42,7 +42,7 @@ func newReactionWatchCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 			if err != nil {
 				return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 			}
-			if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("reactions:read")); err != nil {
+			if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("reactions:read")); err != nil {
 				return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 			}
 			match, err := api.WatchReaction(cmd.Context(), client, api.ReactionWatchOptions{

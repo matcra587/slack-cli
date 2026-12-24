@@ -54,7 +54,7 @@ func TestBinaryScheduledCancellationLifecycle(t *testing.T) {
 						switch r.URL.Path {
 						case "/api/auth.test":
 							w.Header().Set("X-OAuth-Scopes", scope)
-							writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+							writeAuthTest(w, "T123")
 						case "/api/chat.scheduleMessage":
 							creates++
 							nextID++

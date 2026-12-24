@@ -318,6 +318,9 @@ func runAuthLogin(cmd *cobra.Command, runtime *cliruntime.RootRuntime, input log
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, "auth"))
 		}
 		input.TokenType = tokenType(input.Token)
+		if input.TeamID != "" && auth.TeamID != "" && input.TeamID != auth.TeamID {
+			return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("team-id does not match the authenticated Slack workspace"))
+		}
 		if input.TeamID == "" {
 			input.TeamID = auth.TeamID
 		}
@@ -863,6 +866,9 @@ func applyOAuthResponse(input *loginInput, response *slackgo.OAuthV2Response) er
 	if input.Token == "" {
 		return errors.New("oauth response did not include an access token")
 	}
+	if input.TeamID != "" && response.Team.ID != "" && input.TeamID != response.Team.ID {
+		return errors.New("team-id does not match the authorized Slack workspace")
+	}
 	if input.TeamID == "" {
 		input.TeamID = response.Team.ID
 	}
@@ -1130,13 +1136,16 @@ func runAuthStatus(cmd *cobra.Command, runtime *cliruntime.RootRuntime) error {
 					validationState = "invalid"
 					validationError = failure.Message
 				}
-			} else if _, callErr := client.AuthTestContext(cmd.Context()); callErr != nil {
+			} else if auth, callErr := client.AuthTestContext(cmd.Context()); callErr != nil {
 				failure := clioutput.CliErrorFromSlack(cmd.Context(), callErr, "auth")
 				if failure.ExitCode == clioutput.ExitCodeCanceled || failure.ExitCode == clioutput.ExitCodeTimeout {
 					return clioutput.WriteCommandError(ctx, failure)
 				}
 				validationState = "invalid"
 				validationError = failure.Message
+			} else if profile.TeamID != "" && auth.TeamID != profile.TeamID {
+				validationState = "invalid"
+				validationError = "workspace_mismatch"
 			} else {
 				authenticated = true
 				validationState = "valid"

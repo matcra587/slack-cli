@@ -45,6 +45,10 @@ func TestBinaryGenericAPIMutationDoesNotRetry(t *testing.T) {
 	binary := buildSlackBinary(t)
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/auth.test" {
+			writeAuthTest(w, "T123")
+			return
+		}
 		requests.Add(1)
 		if r.URL.Path != "/api/chat.postMessage" || r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer xoxb-test" {
 			t.Error("generic API request lost its method or workspace authentication")

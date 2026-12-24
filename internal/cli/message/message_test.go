@@ -700,7 +700,7 @@ func TestMessageSendCommandMapsSlackPermissionFailuresToFixedContract(t *testing
 		t.Run(tt.name, func(t *testing.T) {
 			server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 				"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-					return testutil.JSONResponse(`{"ok":true,"user_id":"U123"}`)
+					return testutil.JSONResponse(`{"ok":true,"user_id":"U123","team_id":"T123"}`)
 				},
 				"conversations.open": func(testutil.SlackRequest) testutil.SlackResponse {
 					return testutil.JSONResponse(`{"ok":false,"error":"` + tt.slackErr + `"}`)
@@ -749,7 +749,7 @@ func TestMessageSendCommandValidatesRequiredScopeBeforeSlackMutation(t *testing.
 		"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
 			return testutil.SlackResponse{
 				Status: http.StatusOK,
-				Body:   `{"ok":true,"user_id":"U123"}`,
+				Body:   `{"ok":true,"user_id":"U123","team_id":"T123"}`,
 				Header: http.Header{
 					"Content-Type":   []string{"application/json"},
 					"X-OAuth-Scopes": []string{"channels:read"},

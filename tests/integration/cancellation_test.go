@@ -137,7 +137,7 @@ func heldHistoryServer(t *testing.T, ready chan struct{}) *httptest.Server {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/auth.test":
-			writeJSON(w, `{"ok":true,"user_id":"U123"}`)
+			writeAuthTest(w, "T123")
 		case "/api/conversations.history":
 			if ready != nil {
 				reached.Do(func() { close(ready) })

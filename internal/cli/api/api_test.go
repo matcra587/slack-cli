@@ -241,3 +241,17 @@ func TestSensitiveResponseRequiresPrivateNewFile(t *testing.T) {
 		t.Fatal("symlink followed")
 	}
 }
+
+func TestAnonymousCallSkipsCredentials(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" || r.FormValue("token") != "" {
+			t.Error("sent credentials with api.test")
+		}
+		_, _ = io.WriteString(w, `{"ok":true,"args":{}}`)
+	}))
+	defer server.Close()
+	result, diag, err := run(t, server.URL, "", noCredentials(t), "api", "call", "api.test")
+	if err != nil || result["ok"] != true {
+		t.Fatalf("anonymous call failed: %v %s %v", result, diag, err)
+	}
+}

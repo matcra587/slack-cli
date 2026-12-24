@@ -8,7 +8,7 @@ import (
 )
 
 func TestWorkspaceListUsesConfigOnly(t *testing.T) {
-	stdout, stderr, err := executeAuthRoot(t, authTestConfig(), "", config.NewMemoryCredentialStore(), "http://example.invalid",
+	stdout, stderr, err := executeAuthRoot(t, authTestConfig(), "", config.NewMemoryCredentialStore(), "https://example.invalid",
 		[]string{"workspace", "list"},
 	)
 	if err != nil {

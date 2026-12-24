@@ -42,7 +42,7 @@ func TestBinaryNoThrottleFlagControlsProactivePacing(t *testing.T) {
 				switch r.URL.Path {
 				case "/api/auth.test":
 					w.Header().Set("X-OAuth-Scopes", "channels:read,groups:read,im:read,mpim:read")
-					writeJSON(w, `{"ok":true,"user_id":"U_SELF"}`)
+					writeAuthTest(w, "T123")
 				case "/api/conversations.list":
 					page := pages.Add(1)
 					if r.PostForm.Get("limit") != "1" || page > 2 {

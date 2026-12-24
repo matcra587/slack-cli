@@ -38,7 +38,7 @@ func TestBinaryRawEmptyBlocksClearOnlyBlocksAndRecoverFromPermissionFailure(t *t
 				switch r.URL.Path {
 				case "/api/auth.test":
 					w.Header().Set("X-OAuth-Scopes", "chat:write")
-					writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+					writeAuthTest(w, "T123")
 				case "/api/conversations.info":
 					writeJSON(w, `{"ok":true,"channel":{"id":"C123","name":"fixture"}}`)
 				case "/api/chat.update":
@@ -201,7 +201,7 @@ func TestBinaryFileUploadPreservesEmptyRawCommentAndOptionalArgumentRemoval(t *t
 					switch r.URL.Path {
 					case "/api/auth.test":
 						w.Header().Set("X-OAuth-Scopes", "files:write")
-						writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+						writeAuthTest(w, "T123")
 					case "/api/files.getUploadURLExternal":
 						mu.Lock()
 						prepares++

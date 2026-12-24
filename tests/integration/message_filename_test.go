@@ -38,7 +38,7 @@ func TestBinaryDeprecatedMessageFilenameOnlyWarns(t *testing.T) {
 					switch r.URL.Path {
 					case "/api/auth.test":
 						w.Header().Set("X-OAuth-Scopes", "chat:write")
-						writeJSON(w, `{"ok":true,"user_id":"U_SELF"}`)
+						writeAuthTest(w, "T123")
 					case "/api/conversations.info":
 						writeJSON(w, `{"ok":false,"error":"missing_scope"}`)
 					case "/api/chat.postMessage":

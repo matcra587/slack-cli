@@ -150,7 +150,7 @@ func runHistoryList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts Li
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
-	if err := cliscope.Require(cmd.Context(), client, cliscope.AnyOf("channels:history", "groups:history", "im:history", "mpim:history")); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AnyOf("channels:history", "groups:history", "im:history", "mpim:history")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 	var res result

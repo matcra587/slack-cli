@@ -56,7 +56,7 @@ func attributionServer(t *testing.T, marker string) (*httptest.Server, *atomic.B
 		case "/api/conversations.info":
 			writeJSON(w, `{"ok":true,"channel":{"id":"C123","name":"general"}}`)
 		case "/api/auth.test":
-			writeJSON(w, `{"ok":true,"user_id":"U123"}`)
+			writeAuthTest(w, "T123")
 		case "/api/chat.postMessage":
 			var blocks []map[string]any
 			raw := r.FormValue("blocks")

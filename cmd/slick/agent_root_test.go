@@ -9,7 +9,7 @@ import (
 )
 
 func TestAgentSchemaCompactOutputsCommandTreeForAgents(t *testing.T) {
-	stdout, stderr, err := executeTestRoot(t, nil, "http://example.invalid", "", []string{"agent", "schema", "--compact"})
+	stdout, stderr, err := executeTestRoot(t, nil, "https://example.invalid", "", []string{"agent", "schema", "--compact"})
 	if err != nil {
 		t.Fatalf("agent schema returned error: %v\nstderr=%s", err, stderr)
 	}
@@ -50,7 +50,7 @@ func TestAgentSchemaCompactOutputsCommandTreeForAgents(t *testing.T) {
 }
 
 func TestAgentSchemaIncludesBlocksAndOutputOnlyRawContract(t *testing.T) {
-	stdout, stderr, err := executeTestRoot(t, nil, "http://example.invalid", "", []string{"agent", "schema"})
+	stdout, stderr, err := executeTestRoot(t, nil, "https://example.invalid", "", []string{"agent", "schema"})
 	if err != nil {
 		t.Fatalf("agent schema returned error: %v\nstderr=%s", err, stderr)
 	}

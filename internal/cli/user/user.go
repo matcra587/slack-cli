@@ -112,7 +112,7 @@ func runUserListWithCommand(cmd *cobra.Command, runtime *cliruntime.RootRuntime,
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
-	if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("users:read")); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("users:read")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 	options := []slackgo.GetUsersOption{}
@@ -157,7 +157,7 @@ func runUserInfoValue(cmd *cobra.Command, runtime *cliruntime.RootRuntime, comma
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
-	if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("users:read")); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("users:read")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 	user, err := client.GetUserInfoContext(cmd.Context(), userID)

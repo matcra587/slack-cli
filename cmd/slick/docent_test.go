@@ -39,7 +39,7 @@ func TestCommandGroupsUseCommonJSONFrame(t *testing.T) {
 			}
 			t.Run(cmd.CommandPath(), func(t *testing.T) {
 				args := append(commandWords(cmd), "--output=json")
-				stdout, stderr, err := executeTestRoot(t, nil, "http://example.invalid", "", args)
+				stdout, stderr, err := executeTestRoot(t, nil, "https://example.invalid", "", args)
 				if err != nil || stderr != "" {
 					t.Fatalf("error=%v stderr=%s", err, stderr)
 				}

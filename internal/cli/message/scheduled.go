@@ -229,11 +229,11 @@ func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
 	if len(target.Users) > 0 {
-		target.Channel, err = openMessageUserChannel(cmd.Context(), client, target.Users)
+		target.Channel, err = openMessageUserChannel(cmd.Context(), client, profile.TeamID, target.Users)
 		if err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), fmt.Errorf("open scheduled message target: %w", err), ""))
 		}
-	} else if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("chat:write")); err != nil {
+	} else if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), fmt.Errorf("check scheduled message scopes: %w", err), ""))
 	}
 	respChannel, scheduledID, err := client.ScheduleMessageContext(cmd.Context(), target.Channel, strconv.FormatInt(postAt.Unix(), 10), MessageOptions(content, blocks, src.Blocks)...)
@@ -311,7 +311,7 @@ func runScheduledDelete(cmd *cobra.Command, runtime *cliruntime.RootRuntime, cha
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
-	if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("chat:write")); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), fmt.Errorf("check scheduled message scopes: %w", err), ""))
 	}
 	ok, err := client.DeleteScheduledMessageContext(cmd.Context(), &slackgo.DeleteScheduledMessageParameters{

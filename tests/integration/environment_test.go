@@ -87,7 +87,7 @@ func TestIntegrationRunnersIgnoreAmbientConfigTokensAndCaches(t *testing.T) {
 					switch r.URL.Path {
 					case "/api/auth.test":
 						w.Header().Set("X-OAuth-Scopes", "channels:history,channels:read")
-						writeJSON(w, `{"ok":true,"user_id":"U123"}`)
+						writeAuthTest(w, "T123")
 					case "/api/conversations.history":
 						writeJSON(w, `{"ok":true,"messages":[{"type":"message","user":"U123","text":"fixture","ts":"1746284582.123456"}]}`)
 					case "/api/chat.getPermalink":

@@ -23,6 +23,10 @@ Token imports accept bot and user access tokens, including rotating `xoxe.`
 forms. An imported access token has no refresh token and expires on Slack’s
 schedule. Use browser OAuth to retain refresh support.
 
+Leave `SLACK_CLI_BASE_URL` unset for normal use. The CLI accepts Slack’s
+HTTPS API or a numeric loopback address with an explicit port for tests.
+Use synthetic credentials with a local test server.
+
 Create or replace a workspace profile.
 
 Login saves only reviewed auth fields and a credential reference in config.
@@ -79,9 +83,9 @@ promise that a real login will succeed. Provide the profile name for a
 preview, including on a TTY.
 
 For token mode, slick calls Slack's `auth.test` after validating the
-token and fills in `team_id` / `team_name` from the response. Pass
-`--team-id` / `--team-name` only if you need to override what Slack
-returns (rare).
+token and fills in `team_id` and `team_name` from the response.
+Login fails if `--team-id` conflicts with the ID Slack returns. Use
+`--team-name` to choose a local display name.
 
 === "Interactive"
 
@@ -180,7 +184,7 @@ output uses safe SDK summaries and does not include request or response payloads
     | `-s`, `--token-stdin` | | Read Slack token from stdin |
     | `-f`, `--token-file` | `<FILE>` | Read Slack token from file |
     | `-e`, `--token-env` | `<VAR>` | Read Slack token from named environment variable |
-    | `-T`, `--team-id` | `<ID>` | Slack workspace ID (overrides auth.test) |
+    | `-T`, `--team-id` | `<ID>` | Expected Slack workspace ID |
     | `-N`, `--team-name` | `<NAME>` | Slack workspace display name (overrides auth.test) |
     | `-m`, `--method` | `<METHOD>` | Auth mechanism: oauth or token (default: token) |
     | `-C`, `--oauth-client-id` | `<ID>` | Slack OAuth client ID |
@@ -199,10 +203,6 @@ The profile-name resolution order is: `--workspace-name` flag, then the
 global `--workspace` flag value, then the TTY interactive form. After
 those, slick errors with `workspace-name is required` if it still
 doesn't have one.
-
-For token mode, slick calls `auth.test` after the token validates and
-fills `team_id` / `team_name` from the response. Pass `--team-id` /
-`--team-name` only when you need to override what Slack returns.
 
 ### OAuth flow
 
@@ -283,8 +283,9 @@ With no profiles, JSON and compact output contain `workspaces: []`. Human
 output says `No workspace profiles configured`. This command takes no
 positional arguments and does not change your configuration.
 
-Show auth state for every configured workspace. The action label colour-codes
-state at a glance:
+Show auth state for every configured workspace. When the profile has a team
+ID, a missing or different ID from `auth.test` gives `workspace_mismatch`.
+Slack writes that check this identity stop before making the change.
 
 *   `Authenticated` (bold green) — credentials valid; `authenticated=true`.
 *   `Authentication invalid` (red) — credentials exist but Slack rejected them.

@@ -46,7 +46,7 @@ func TestChannelAliasesUseSelectedWorkspaceBeforeSlackRequests(t *testing.T) {
 			var server *testutil.SlackServer
 			server = testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 				"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-					return testutil.JSONResponse(`{"ok":true,"user_id":"U1"}`)
+					return testutil.JSONResponse(`{"ok":true,"user_id":"U1","team_id":"T123"}`)
 				},
 				"conversations.history": func(testutil.SlackRequest) testutil.SlackResponse {
 					return testutil.JSONResponse(`{"ok":true,"messages":[]}`)

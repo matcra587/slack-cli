@@ -15,7 +15,7 @@ func TestIntegrationScheduledMessagesPipeContracts(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/auth.test":
-			writeJSON(w, `{"ok":true,"user_id":"U123"}`)
+			writeAuthTest(w, "T123")
 		case "/api/chat.scheduleMessage":
 			if err := r.ParseForm(); err != nil {
 				t.Fatalf("parse schedule form: %v", err)

@@ -444,7 +444,7 @@ func fetchUsers(cmd *cobra.Command, runtime *cliruntime.RootRuntime, profile con
 	if err != nil {
 		return nil, fetchError{err: slackclient.CLIError(cmd.Context(), err)}
 	}
-	if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("users:read")); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("users:read")); err != nil {
 		return nil, fetchError{err: clioutput.CliErrorFromSlack(cmd.Context(), err, "")}
 	}
 	users, truncated, err := drainUsers(cmd.Context(), client, opts, report)
@@ -460,7 +460,7 @@ func fetchChannels(cmd *cobra.Command, runtime *cliruntime.RootRuntime, profile 
 		return nil, fetchError{err: slackclient.CLIError(cmd.Context(), err)}
 	}
 	types := []string{"public_channel", "private_channel", "im", "mpim"}
-	if err := cliscope.Require(cmd.Context(), client, clichannel.ConversationReadScopeRequirement(types)); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, clichannel.ConversationReadScopeRequirement(types)); err != nil {
 		return nil, fetchError{err: clioutput.CliErrorFromSlack(cmd.Context(), err, "")}
 	}
 	channels, truncated, err := drainChannels(cmd.Context(), client, opts, types, report)

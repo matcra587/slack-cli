@@ -86,7 +86,7 @@ func TestBinaryLookupTargetsAndPresenceFlags(t *testing.T) {
 									case "/api/auth.test":
 										authCalls.Add(1)
 										w.Header().Set("X-OAuth-Scopes", scope)
-										writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+										writeAuthTest(w, "T1")
 									case "/api/conversations.info":
 										infoCalls.Add(1)
 										want := targetID
@@ -199,7 +199,7 @@ func TestBinaryLookupUserTimezoneColorModes(t *testing.T) {
 				switch r.URL.Path {
 				case "/api/auth.test":
 					w.Header().Set("X-OAuth-Scopes", "users:read")
-					writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+					writeAuthTest(w, "T1")
 				case "/api/users.info":
 					writeJSON(w, `{"ok":true,"user":{"id":"U123","name":"reviewer","tz":"Europe/London"}}`)
 				default:

@@ -373,3 +373,15 @@ func TestCallRedactsTransportDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicMethodOmitsClientToken(t *testing.T) {
+	client, _ := localClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" || r.FormValue("token") != "" {
+			t.Error("public method sent client credentials")
+		}
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	})
+	if err := client.CallWithContext(t.Context(), "api.test", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+}

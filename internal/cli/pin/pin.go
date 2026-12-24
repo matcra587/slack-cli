@@ -84,7 +84,7 @@ func run(cmd *cobra.Command, runtime *cliruntime.RootRuntime, action string) err
 	if action == "list" {
 		scope = "pins:read"
 	}
-	if err = cliscope.Require(cmd.Context(), client, cliscope.AllOf(scope)); err != nil {
+	if err = cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf(scope)); err != nil {
 		return clioutput.WriteCommandError(c, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 	switch action {

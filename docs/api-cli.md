@@ -17,7 +17,8 @@ It does not prove that your workspace or token can use a method.
 
 ## Call a method
 
-Calls use the selected workspace's saved authentication. Repeat `--field` for
+Authenticated calls use the selected workspace’s credentials. Public methods
+such as `api.test` skip credential lookup and send no token. Repeat `--field` for
 string parameters, or use `--input` for a JSON object with typed values.
 
 ```sh
@@ -38,6 +39,8 @@ slick api call chat.postMessage --field channel=C1234567890 \
   --field 'text=Release checks passed.' --dry-run --output=json
 ```
 
+Before a write to a workspace with a saved team ID, slick checks the effective
+token with `auth.test`. A missing or different team ID stops the write.
 Generic calls never retry automatically, including mutations and rate limits.
 Methods with unsupported authentication, transport, or response requirements
 are rejected before sending a request.

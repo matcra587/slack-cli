@@ -57,7 +57,7 @@ func TestBinaryStatusRequiresAcknowledgementAndRecovers(t *testing.T) {
 						case "/api/auth.test":
 							authCalls.Add(1)
 							w.Header().Set("X-Oauth-Scopes", "users.profile:write")
-							writeJSON(w, `{"ok":true,"user_id":"UFIXTURE"}`)
+							writeAuthTest(w, "T123")
 						case "/api/users.profile.set":
 							calls.Add(1)
 							text, emoji := "PR review", ":eyes:"

@@ -13,6 +13,7 @@ import (
 	publicapi "github.com/matcra587/slack-cli/api"
 	"github.com/matcra587/slack-cli/internal/cli/output"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
+	cliscope "github.com/matcra587/slack-cli/internal/cli/scope"
 	"github.com/matcra587/slack-cli/internal/cli/slackclient"
 	"github.com/matcra587/slack-cli/internal/slackcatalog"
 	slackgo "github.com/slack-go/slack"
@@ -124,28 +125,36 @@ func runCall(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts *callOpti
 	if dryRun {
 		return local.WriteResult("api.call", CallData{Method: method.Name, DryRun: true, Parameters: params})
 	}
-	ctx, profile, _, err := cliruntime.CommandContext(cmd, runtime)
-	if err != nil {
-		return cliruntime.WriteRuntimeError(runtime, output.ValidationCLIError("cannot resolve selected workspace"))
-	}
-	if runtime.TokenResolver == nil {
-		return output.WriteCommandError(ctx, output.AuthCLIError("no credential resolver is available"))
+	ctx := local
+	noThrottle, _ := cmd.Flags().GetBool("no-throttle")
+	options := publicapi.ClientOptions{Anonymous: method.Authentication == "none", APIURL: runtime.SlackBaseURL, HTTPClient: runtime.HTTPClient, NoThrottle: noThrottle}
+	var teamID string
+	if !options.Anonymous {
+		selected, profile, _, err := cliruntime.CommandContext(cmd, runtime)
+		if err != nil {
+			return cliruntime.WriteRuntimeError(runtime, output.ValidationCLIError("cannot resolve selected workspace"))
+		}
+		ctx, teamID = selected, profile.TeamID
+		if runtime.TokenResolver == nil {
+			return output.WriteCommandError(ctx, output.AuthCLIError("no credential resolver is available"))
+		}
+		options.AuthToken, err = runtime.TokenResolver.ResolveToken(cmd.Context(), profile)
+		if err != nil || strings.TrimSpace(options.AuthToken) == "" {
+			return output.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
+		}
 	}
 	if opts.paginate {
 		ctx.ReportProgramStatus(clog.ProgramStateWorking, "", "Reading Slack API pages")
 		defer func() { ctx.FinishProgramStatus(resultErr) }()
 	}
-	token, err := runtime.TokenResolver.ResolveToken(cmd.Context(), profile)
+	client, err := publicapi.NewClientWithContext(cmd.Context(), options)
 	if err != nil {
 		return output.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
-	if strings.TrimSpace(token) == "" {
-		return output.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), errors.New("empty selected credential")))
-	}
-	noThrottle, _ := cmd.Flags().GetBool("no-throttle")
-	client, err := publicapi.NewClientWithContext(cmd.Context(), publicapi.ClientOptions{AuthToken: token, APIURL: runtime.SlackBaseURL, HTTPClient: runtime.HTTPClient, NoThrottle: noThrottle})
-	if err != nil {
-		return output.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
+	if !method.ReadOnly && teamID != "" {
+		if err := cliscope.Require(cmd.Context(), client.SDK(), teamID); err != nil {
+			return output.WriteCommandError(ctx, output.CliErrorFromSlack(cmd.Context(), err, "auth"))
+		}
 	}
 	var file *responseFile
 	if opts.outputFile != "" {

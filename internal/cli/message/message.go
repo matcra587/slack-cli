@@ -277,11 +277,11 @@ func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 			return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 		}
 		if len(target.Users) > 0 {
-			target.Channel, err = openMessageUserChannel(cmd.Context(), client, target.Users)
+			target.Channel, err = openMessageUserChannel(cmd.Context(), client, profile.TeamID, target.Users)
 			if err != nil {
 				return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 			}
-		} else if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("chat:write")); err != nil {
+		} else if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}
 		channel, ts, sent, err := client.PostMessageWithResponseContext(cmd.Context(), target.Channel, MessageOptions(content, blocks, src.Blocks)...)
@@ -339,7 +339,7 @@ func runMessageEdit(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 		if err != nil {
 			return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 		}
-		if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("chat:write")); err != nil {
+		if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}
 		respChannel, respTS, respText, err := client.UpdateMessageContext(cmd.Context(), channel, timestamp, MessageOptions(content, blocks, src.Blocks)...)
@@ -384,7 +384,7 @@ func runMessageDelete(cmd *cobra.Command, runtime *cliruntime.RootRuntime, dryRu
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
-	if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("chat:write")); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 	respChannel, respTS, err := client.DeleteMessageContext(cmd.Context(), channel, timestamp)
@@ -497,8 +497,8 @@ func resolveMessageUserIDs(ctx context.Context, client *slackgo.Client, users []
 	return out, nil
 }
 
-func openMessageUserChannel(ctx context.Context, client *slackgo.Client, users []string) (string, error) {
-	if err := cliscope.Require(ctx, client, messageUserTargetScopes(users)); err != nil {
+func openMessageUserChannel(ctx context.Context, client *slackgo.Client, teamID string, users []string) (string, error) {
+	if err := cliscope.Require(ctx, client, teamID, messageUserTargetScopes(users)); err != nil {
 		return "", err
 	}
 	resolvedUsers, err := resolveMessageUserIDs(ctx, client, users)

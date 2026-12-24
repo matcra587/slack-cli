@@ -47,7 +47,7 @@ func TestBinaryCacheProfilesDoNotShareReadWriteOrClearState(t *testing.T) {
 					switch r.URL.Path {
 					case "/api/auth.test":
 						w.Header().Set("X-OAuth-Scopes", "users:read")
-						writeJSON(w, `{"ok":true,"user_id":"UOWNER"}`)
+						writeAuthTest(w, "T"+id[1:])
 					case "/api/users.list":
 						if r.PostForm.Get("limit") != "200" || r.PostForm.Get("cursor") != "" {
 							t.Error("profile cache changed pagination defaults")

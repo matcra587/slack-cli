@@ -153,7 +153,7 @@ func runChannelListWithTypes(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
-	if err := cliscope.Require(cmd.Context(), client, conversationReadScopeRequirement(types)); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, conversationReadScopeRequirement(types)); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 
@@ -193,7 +193,7 @@ func runChannelInfoValue(cmd *cobra.Command, runtime *cliruntime.RootRuntime, co
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
-	if err := cliscope.Require(cmd.Context(), client, cliscope.AnyOf("channels:read", "groups:read", "im:read", "mpim:read")); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AnyOf("channels:read", "groups:read", "im:read", "mpim:read")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 	result, err := client.GetConversationInfoContext(cmd.Context(), &slackgo.GetConversationInfoInput{

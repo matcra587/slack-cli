@@ -81,7 +81,7 @@ func TestBinarySearchFlagsPreserveQueryPagingAndFullText(t *testing.T) {
 					switch r.URL.Path {
 					case "/api/auth.test":
 						w.Header().Set("X-OAuth-Scopes", "search:read")
-						writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+						writeAuthTest(w, "T1")
 					case "/api/search.messages":
 						searches.Add(1)
 						if r.PostForm.Get("query") != sc.query || r.PostForm.Get("count") != sc.count || r.PostForm.Get("page") != sc.page {

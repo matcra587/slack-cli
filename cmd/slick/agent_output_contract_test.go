@@ -15,7 +15,7 @@ import (
 func TestBareRootHonorsMachineOutputWithoutWorkspace(t *testing.T) {
 	for _, mode := range []string{"json", "compact"} {
 		t.Run(mode, func(t *testing.T) {
-			stdout, stderr, err := executeTestRoot(t, nil, "http://example.invalid", "", []string{"--output=" + mode})
+			stdout, stderr, err := executeTestRoot(t, nil, "https://example.invalid", "", []string{"--output=" + mode})
 			if err != nil || stderr != "" {
 				t.Fatalf("error=%v stderr=%q", err, stderr)
 			}

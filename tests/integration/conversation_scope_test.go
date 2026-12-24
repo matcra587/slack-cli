@@ -50,7 +50,7 @@ func TestBinaryConversationListsAcceptAlternativeReadScopes(t *testing.T) {
 							case "/api/auth.test":
 								authCalls.Add(1)
 								w.Header().Set("X-OAuth-Scopes", scope)
-								writeJSON(w, `{"ok":true,"user_id":"UFIXTURE"}`)
+								writeAuthTest(w, "TFIXTURE")
 							case "/api/conversations.list":
 								listCalls.Add(1)
 								want := "public_channel,private_channel"

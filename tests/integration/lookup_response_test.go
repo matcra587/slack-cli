@@ -105,7 +105,7 @@ func TestBinaryLookupFailuresCannotBecomeEmptySuccessOrTriggerLaterSteps(t *test
 						switch r.URL.Path {
 						case "/api/auth.test":
 							w.Header().Set("X-OAuth-Scopes", "users:read,users:read.email,channels:read,groups:read,chat:write,im:write")
-							writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+							writeAuthTest(w, "T123")
 						case "/api/users.info":
 							writeJSON(w, `{"ok":true,"user":{"id":"U1","name":"fixture"}}`)
 						case "/api/conversations.open":

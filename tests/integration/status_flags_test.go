@@ -50,7 +50,7 @@ func TestBinaryStatusFlagsUpdateResetAndDryRun(t *testing.T) {
 						t.Error("unexpected scope-check parameters")
 					}
 					w.Header().Set("X-Oauth-Scopes", "users.profile:write")
-					writeJSON(w, `{"ok":true,"user_id":"UFIXTURE"}`)
+					writeAuthTest(w, "T123")
 				case "/api/users.profile.set":
 					var fields map[string]any
 					if len(r.PostForm) != 2 || json.Unmarshal([]byte(r.PostForm.Get("profile")), &fields) != nil || len(fields) != 3 {
@@ -269,7 +269,7 @@ func TestBinaryStatusValidationPreservesStateAndRecovers(t *testing.T) {
 					switch r.URL.Path {
 					case "/api/auth.test":
 						w.Header().Set("X-Oauth-Scopes", "users.profile:write")
-						writeJSON(w, `{"ok":true}`)
+						writeAuthTest(w, "T123")
 					case "/api/users.profile.set":
 						state = "recovered status"
 						writeJSON(w, `{"ok":true}`)
@@ -364,7 +364,7 @@ func TestBinaryStatusTokenScopesAndServiceFailuresPreserveState(t *testing.T) {
 							if scopes != "" {
 								w.Header().Set("X-Oauth-Scopes", scopes)
 							}
-							writeJSON(w, `{"ok":true,"user_id":"UFIXTURE"}`)
+							writeAuthTest(w, "T123")
 						case "/api/users.profile.set":
 							mutations++
 							if recovered {

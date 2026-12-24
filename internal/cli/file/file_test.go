@@ -117,7 +117,7 @@ func TestFileUploadCommandAppliesAgentAttributionBlocksToUploadMessage(t *testin
 		switch r.URL.Path {
 		case "/api/auth.test":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123"}`))
+			_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123","team_id":"T123"}`))
 		case "/api/files.getUploadURLExternal":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"ok":true,"upload_url":"` + "http://" + r.Host + `/upload","file_id":"F123"}`))
@@ -169,7 +169,7 @@ func TestFileUploadCommandHonorsNoAttribution(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/auth.test":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123"}`))
+			_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123","team_id":"T123"}`))
 		case "/api/files.getUploadURLExternal":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"ok":true,"upload_url":"` + "http://" + r.Host + `/upload","file_id":"F123"}`))
@@ -216,7 +216,7 @@ func TestFileUploadCommandSupportsBlockInputForUploadMessage(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/auth.test":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123"}`))
+			_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123","team_id":"T123"}`))
 		case "/api/files.getUploadURLExternal":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"ok":true,"upload_url":"` + "http://" + r.Host + `/upload","file_id":"F123"}`))
@@ -278,7 +278,7 @@ func TestFileUploadCommandPreservesUnsupportedMarkdownSourceFallbackInComment(t 
 		switch r.URL.Path {
 		case "/api/auth.test":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123"}`))
+			_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123","team_id":"T123"}`))
 		case "/api/files.getUploadURLExternal":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"ok":true,"upload_url":"` + "http://" + r.Host + `/upload","file_id":"F123"}`))
@@ -353,7 +353,7 @@ func fileUploadServer(t *testing.T, titles ...string) *httptest.Server {
 		switch r.URL.Path {
 		case "/api/auth.test":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123"}`))
+			_, _ = w.Write([]byte(`{"ok":true,"user_id":"U123","team_id":"T123"}`))
 		case "/api/files.getUploadURLExternal":
 			uploadedName = r.FormValue("filename")
 			w.Header().Set("Content-Type", "application/json")

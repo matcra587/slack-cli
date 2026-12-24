@@ -40,7 +40,7 @@ func TestBinarySearchPreservesPagingAndRejectsIncompleteResults(t *testing.T) {
 				case "/api/auth.test":
 					authRequests.Add(1)
 					w.Header().Set("X-OAuth-Scopes", "search:read")
-					writeJSON(w, `{"ok":true,"user_id":"U123"}`)
+					writeAuthTest(w, "T123")
 				case "/api/search.messages":
 					requests.Add(1)
 					if err := r.ParseForm(); err != nil {

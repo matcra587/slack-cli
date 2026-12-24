@@ -62,7 +62,7 @@ func TestBinaryListsPreserveContinuationWithAndWithoutRowsInEveryMode(t *testing
 							switch r.URL.Path {
 							case "/api/auth.test":
 								w.Header().Set("X-OAuth-Scopes", "channels:history,channels:read,groups:read,users:read,search:read,chat:write")
-								writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+								writeAuthTest(w, "T123")
 								return
 							case "/api/conversations.info":
 								writeJSON(w, `{"ok":true,"channel":{"id":"C123","name":"fixture"}}`)

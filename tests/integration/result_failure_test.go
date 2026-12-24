@@ -70,7 +70,7 @@ func TestBinaryResultPipeFailuresPreserveAcknowledgedMutationsWithoutReplay(t *t
 					switch r.URL.Path {
 					case "/api/auth.test":
 						w.Header().Set("X-OAuth-Scopes", "chat:write,reactions:write,files:write,users.profile:write,channels:history")
-						writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+						writeAuthTest(w, "T123")
 					case "/api/conversations.info":
 						writeJSON(w, `{"ok":true,"channel":{"id":"C123","name":"fixture"}}`)
 					case "/api/chat.getPermalink":

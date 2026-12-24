@@ -7,7 +7,7 @@ import (
 )
 
 func TestVersionCommandOutputsClogJSON(t *testing.T) {
-	stdout, stderr, err := executeTestRoot(t, nil, "http://example.invalid", "", []string{"version"})
+	stdout, stderr, err := executeTestRoot(t, nil, "https://example.invalid", "", []string{"version"})
 	if err != nil {
 		t.Fatalf("version returned error: %v\nstderr=%s", err, stderr)
 	}
@@ -28,7 +28,7 @@ func TestVersionCommandOutputsClogJSON(t *testing.T) {
 }
 
 func TestVersionCommandPlainMatchesPDCShape(t *testing.T) {
-	stdout, stderr, err := executeTestRoot(t, nil, "http://example.invalid", "", []string{"--output=human", "version"})
+	stdout, stderr, err := executeTestRoot(t, nil, "https://example.invalid", "", []string{"--output=human", "version"})
 	if err != nil {
 		t.Fatalf("version returned error: %v\nstderr=%s", err, stderr)
 	}

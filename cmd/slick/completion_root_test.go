@@ -25,7 +25,7 @@ func TestRootUsesClibCompletionCommand(t *testing.T) {
 		t.Fatal("cobra default completion command should be disabled")
 	}
 
-	stdout, stderr, err := executeTestRoot(t, nil, "http://example.invalid", "", []string{"completion", "fish"})
+	stdout, stderr, err := executeTestRoot(t, nil, "https://example.invalid", "", []string{"completion", "fish"})
 	if err != nil {
 		t.Fatalf("completion fish returned error: %v\nstderr=%s", err, stderr)
 	}

@@ -55,7 +55,7 @@ func TestBinaryRecipientErrorsStopBeforeSendingAndRecover(t *testing.T) {
 							switch r.URL.Path {
 							case "/api/auth.test":
 								w.Header().Set("X-OAuth-Scopes", "chat:write,mpim:write")
-								writeJSON(w, `{"ok":true,"user_id":"U_SELF"}`)
+								writeAuthTest(w, "T123")
 							case "/api/conversations.open":
 								opens.Add(1)
 								wantUsers := "U_1,U_2"

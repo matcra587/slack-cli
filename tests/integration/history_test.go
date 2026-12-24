@@ -45,7 +45,7 @@ func TestBinaryHistoryTimePaginationAndInputValidation(t *testing.T) {
 				case "/api/auth.test":
 					authRequests.Add(1)
 					w.Header().Set("X-OAuth-Scopes", "channels:history")
-					writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+					writeAuthTest(w, "T123")
 				case "/api/conversations.info":
 					writeJSON(w, `{"ok":true,"channel":{"id":"C123","name":"fixture"}}`)
 				default:

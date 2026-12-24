@@ -48,7 +48,7 @@ func TestSlackFailuresUseDocumentedClassesAcrossCommandFamilies(t *testing.T) {
 			t.Run(tc.code+"/"+mode, func(t *testing.T) {
 				server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 					"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-						response := testutil.JSONResponse(`{"ok":true,"user_id":"U1"}`)
+						response := testutil.JSONResponse(`{"ok":true,"user_id":"U1","team_id":"T123"}`)
 						response.Header.Set("X-OAuth-Scopes", "reactions:write,channels:history,chat:write,users.profile:write")
 						return response
 					},

@@ -136,7 +136,7 @@ func mapSlackError(err error, kind string) (CLIError, bool) {
 		return CLIError{Type: ErrorTypeValidation, Message: "too_many_reactions: Slack limit for reactions from one person reached", ExitCode: ExitCodeValidation}, true
 	case "too_many_emoji":
 		return CLIError{Type: ErrorTypeValidation, Message: "too_many_emoji: Slack limit for distinct emoji reactions reached", ExitCode: ExitCodeValidation}, true
-	case "invalid_auth", "not_authed", "account_inactive", "token_revoked", "missing_scope", "no_permission",
+	case "workspace_mismatch", "invalid_auth", "not_authed", "account_inactive", "token_revoked", "missing_scope", "no_permission",
 		"token_expired", "access_denied", "accesslimited", "no_access", "ekm_access_denied", "restricted_action",
 		"team_access_not_granted", "two_factor_setup_required", "bad_token", "invalid_token", "permission_denied",
 		"file_uploads_disabled", "enterprise_is_restricted", "user_is_external_guest", "posting_to_channel_denied":

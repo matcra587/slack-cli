@@ -118,7 +118,7 @@ func TestBinaryUploadFailuresRetainProgressWithoutReplayOrCleanup(t *testing.T) 
 					switch r.URL.Path {
 					case "/api/auth.test":
 						w.Header().Set("X-OAuth-Scopes", "files:write")
-						writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+						writeAuthTest(w, "T123")
 					case "/api/files.getUploadURLExternal":
 						mu.Lock()
 						counts[0]++
@@ -334,7 +334,7 @@ func TestBinaryUploadMetadataIsOptionalAndMustMatchAcknowledgedFile(t *testing.T
 					switch r.URL.Path {
 					case "/api/auth.test":
 						w.Header().Set("X-OAuth-Scopes", "files:write")
-						writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+						writeAuthTest(w, "T123")
 					case "/api/files.getUploadURLExternal":
 						mu.Lock()
 						counts[0]++

@@ -62,7 +62,7 @@ func TestScheduledSendValidatesWholeSecondWireTime(t *testing.T) {
 						const token = "xoxb-synthetic-schedule-seconds"
 						server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 							"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-								response := testutil.JSONResponse(`{"ok":true,"user_id":"U1"}`)
+								response := testutil.JSONResponse(`{"ok":true,"user_id":"U1","team_id":"T123"}`)
 								response.Header.Set("X-OAuth-Scopes", "chat:write")
 								return response
 							},

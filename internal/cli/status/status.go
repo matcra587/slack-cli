@@ -133,7 +133,7 @@ func mutateSlackStatus(cmd *cobra.Command, runtime *cliruntime.RootRuntime, ctx 
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 	}
-	if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("users.profile:write")); err != nil {
+	if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("users.profile:write")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 	if err := client.SetUserCustomStatusContext(cmd.Context(), text, emoji, expiration); err != nil {

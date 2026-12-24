@@ -74,7 +74,7 @@ func TestCompletionScriptsPreserveBytesAndReturnIOWithoutReplay(t *testing.T) {
 }
 
 func TestHiddenCompletionPrintPreservesDynamicPriority(t *testing.T) {
-	stdout, stderr, err := executeTestRoot(t, completionProfileConfig(), "http://example.invalid", "", []string{"--@complete=workspace", "--print-completion", "--@shell=fish"})
+	stdout, stderr, err := executeTestRoot(t, completionProfileConfig(), "https://example.invalid", "", []string{"--@complete=workspace", "--print-completion", "--@shell=fish"})
 	if err != nil || stderr != "" || !strings.Contains(stdout, "default\n") || strings.Contains(stdout, "complete -c slick") {
 		t.Fatal("script print displaced dynamic completion")
 	}
@@ -107,7 +107,7 @@ func TestHiddenCompletionPrintShellDetectionAndRemoval(t *testing.T) {
 		{"removed", []string{"--output=json"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			stdout, stderr, err := executeTestRoot(t, completionProfileConfig(), "http://example.invalid", "", tc.args)
+			stdout, stderr, err := executeTestRoot(t, completionProfileConfig(), "https://example.invalid", "", tc.args)
 			if err != nil || stderr != "" {
 				t.Fatalf("completion flag invocation failed: %v", err)
 			}

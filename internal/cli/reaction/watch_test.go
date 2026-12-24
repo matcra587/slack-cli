@@ -92,7 +92,7 @@ func TestReactionWatchRejectsInvalidFlagsBeforeRequest(t *testing.T) {
 			server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 				"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
 					t.Error("invalid flags reached Slack authentication")
-					return testutil.JSONResponse(`{"ok":true}`)
+					return testutil.JSONResponse(`{"ok":true,"team_id":"T123"}`)
 				},
 				"reactions.get": func(testutil.SlackRequest) testutil.SlackResponse {
 					t.Error("invalid flags reached Slack reactions")

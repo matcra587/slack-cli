@@ -20,7 +20,7 @@ import (
 func TestAuthStatusRedactsFailuresAndPreservesCancellation(t *testing.T) {
 	t.Setenv("SLICK_CONFIG", filepath.Join(t.TempDir(), "unused.toml"))
 	for _, mode := range []string{"json", "compact", "human"} {
-		for _, behavior := range []string{"valid", "provider", "missing", "private Slack error", "invalid auth", "transport", "empty", "canceled", "deadline"} {
+		for _, behavior := range []string{"valid", "wrong team", "provider", "missing", "private Slack error", "invalid auth", "transport", "empty", "canceled", "deadline"} {
 			t.Run(mode+"/"+behavior, func(t *testing.T) {
 				const private = "synthetic-private-auth-data"
 				cfg := &config.Config{SchemaVersion: config.SchemaVersion, DefaultWorkspace: "Beta", Workspaces: map[string]config.WorkspaceProfile{
@@ -50,7 +50,10 @@ func TestAuthStatusRedactsFailuresAndPreservesCancellation(t *testing.T) {
 					if alpha && behavior == "transport" {
 						return nil, errors.New(private)
 					}
-					body := `{"ok":true,"user_id":"U_ACTOR","team_id":"T_FIXTURE"}`
+					body := `{"ok":true,"user_id":"U_ACTOR","team_id":"T_BETA"}`
+					if alpha && behavior != "wrong team" {
+						body = strings.Replace(body, "T_BETA", "T_ALPHA", 1)
+					}
 					if alpha && behavior == "private Slack error" {
 						body = `{"ok":false,"error":"` + private + `"}`
 					} else if alpha && behavior == "invalid auth" {

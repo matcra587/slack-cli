@@ -31,7 +31,7 @@ func TestScopeDiagnosticsHaveOneNeededTypeAndPreserveRequirementMeaning(t *testi
 				recovered := false
 				server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 					"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-						response := testutil.JSONResponse(`{"ok":true,"user_id":"U1"}`)
+						response := testutil.JSONResponse(`{"ok":true,"user_id":"U1","team_id":"T123"}`)
 						header := tc.header
 						if recovered {
 							header = "reactions:write,channels:history"

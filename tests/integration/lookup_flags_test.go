@@ -40,7 +40,7 @@ func TestBinaryLookupListFlagsAndRemovalKeepRequestAndPaginationContracts(t *tes
 						}
 						if r.URL.Path == "/api/auth.test" {
 							w.Header().Set("X-OAuth-Scopes", "channels:read,groups:read,im:read,mpim:read,users:read")
-							writeJSON(w, `{"ok":true,"user_id":"U1"}`)
+							writeAuthTest(w, "T123")
 							return
 						}
 						mu.Lock()

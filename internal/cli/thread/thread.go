@@ -89,7 +89,7 @@ func runThreadReply(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src cli
 		if err != nil {
 			return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
 		}
-		if err := cliscope.Require(cmd.Context(), client, cliscope.AllOf("chat:write")); err != nil {
+		if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}
 		options := append(climessage.MessageOptions(content, blocks, src.Blocks), slackgo.MsgOptionTS(parent))

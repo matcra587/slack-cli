@@ -28,7 +28,7 @@ func (c *Client) Call(method string, params map[string]any, response any) error 
 	return c.CallWithContext(context.Background(), method, params, response)
 }
 
-// CallWithContext invokes a cataloged Web API method with bearer authentication.
+// CallWithContext uses the authentication policy for the selected Web API method.
 // GET parameters use the query string; POST uses JSON when the method supports
 // it, otherwise URL-encoded form data. Nested form arguments are JSON encoded.
 //
@@ -46,6 +46,9 @@ func (c *Client) CallWithContext(ctx context.Context, method string, params map[
 	contract, err := requestContract(method, params)
 	if err != nil {
 		return err
+	}
+	if contract.Authentication == "bearer" && c.token == "" {
+		return callError(contract.Name, "not_authed", 0, nil)
 	}
 	target, err := responseTarget(response)
 	if err != nil {
@@ -190,7 +193,9 @@ func (c *Client) buildRequest(ctx context.Context, method slackcatalog.Method, p
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
+	if method.Authentication == "bearer" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}

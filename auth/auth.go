@@ -94,6 +94,9 @@ func Resolve(ctx context.Context, opts Options) (Session, error) {
 	if err := ctx.Err(); err != nil {
 		return Session{}, err
 	}
+	if _, err := credentials.APIURL(opts.SlackBaseURL); err != nil {
+		return Session{}, err
+	}
 	path, err := configPath(opts.ConfigPath)
 	if err != nil {
 		return Session{}, unavailable(err)

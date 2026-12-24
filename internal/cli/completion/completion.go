@@ -39,7 +39,8 @@ func Setup(root *cobra.Command, runtime *cliruntime.RootRuntime) {
 		install := flags.Lookup(complete.FlagInstallCompletion).Value.String() == "true"
 		print := flags.Lookup(complete.FlagPrintCompletion).Value.String() == "true"
 		uninstall := flags.Lookup(complete.FlagUninstallCompletion).Value.String() == "true"
-		if flags.Lookup(complete.FlagComplete).Value.String() == "" && (install || uninstall || print) {
+		kind := flags.Lookup(complete.FlagComplete).Value.String()
+		if kind == "" && (install || uninstall || print) {
 			sh := flags.Lookup(complete.FlagShell).Value.String()
 			if sh == "" {
 				sh = shell.Detect()
@@ -53,8 +54,12 @@ func Setup(root *cobra.Command, runtime *cliruntime.RootRuntime) {
 			return printScript(root, runtime, sh)
 		}
 
+		var generator *complete.Generator
+		if kind == "" {
+			generator = Generator(root)
+		}
 		handled, err := completion.Handle(
-			Generator(root),
+			generator,
 			handlerForRuntime(cmd.Context(), cmd, runtime, output),
 			cobracli.WithArgs(args),
 		)

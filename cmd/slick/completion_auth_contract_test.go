@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	slackcache "github.com/matcra587/slack-cli/internal/cache"
@@ -20,6 +21,11 @@ import (
 )
 
 func runRuntimeCompletion(t *testing.T, ctx context.Context, cfg *config.Config, baseURL string, resolver TokenResolver, args ...string) (string, string, error) {
+	t.Helper()
+	return runCompletionWithOptions(t, ctx, args, WithConfig(cfg), WithSlackBaseURL(baseURL), WithTokenResolver(resolver))
+}
+
+func runCompletionWithOptions(t *testing.T, ctx context.Context, args []string, opts ...RootOption) (string, string, error) {
 	t.Helper()
 	out, err := os.CreateTemp(t.TempDir(), "completion-stdout-")
 	if err != nil {
@@ -30,8 +36,9 @@ func runRuntimeCompletion(t *testing.T, ctx context.Context, cfg *config.Config,
 	os.Stdout = out
 	defer func() { os.Stdout = original }()
 	var diagnostic bytes.Buffer
+	opts = append(opts, WithTTY(false), WithIO(strings.NewReader(""), out, &diagnostic))
 	//nolint:contextcheck // ExecuteContext below attaches ctx; construction only registers Cobra handlers.
-	root, runtime := NewRootCommandWithRuntime(WithConfig(cfg), WithSlackBaseURL(baseURL), WithTokenResolver(resolver), WithTTY(false), WithIO(strings.NewReader(""), out, &diagnostic))
+	root, runtime := NewRootCommandWithRuntime(opts...)
 	root.SetArgs(append([]string{"--color=never"}, args...))
 	err = root.ExecuteContext(ctx)
 	if runtime.CancelTimeout != nil {
@@ -206,54 +213,77 @@ func TestRuntimeCompletionLiveFallbackUsesSelectedProfileAndDeadline(t *testing.
 	}
 }
 
+const completionTestTimeout = 100 * time.Millisecond
+
+func checkQuietCompletion(t *testing.T, ctx context.Context, kind string, resolver TokenResolver, wantRequests int) {
+	t.Helper()
+	requests := 0
+	transport := completionThrottleTransport(func(r *http.Request) (*http.Response, error) {
+		requests++
+		<-r.Context().Done()
+		if !errors.Is(r.Context().Err(), context.DeadlineExceeded) {
+			t.Error("API request did not expire at its deadline")
+		}
+		return nil, r.Context().Err()
+	})
+	args := []string{"--@complete=" + kind, "--timeout=" + completionTestTimeout.String()}
+	if kind == "config_value" {
+		args = append(args, "--", "workspaces.default.default_channel")
+	}
+	out, diagnostic, err := runCompletionWithOptions(t, ctx, args,
+		WithConfig(completionProfileConfig()), WithTokenResolver(resolver),
+		func(runtime *RootRuntime) { runtime.HTTPClient = &http.Client{Transport: transport} },
+	)
+	if err != nil || out != "" || diagnostic != "" || requests != wantRequests {
+		t.Fatalf("expected quiet completion with %d requests, got %d (stdout=%d stderr=%d err=%v)",
+			wantRequests, requests, len(out), len(diagnostic), err)
+	}
+}
+
 func TestRuntimeCompletionProviderFailuresAndCancellationStayQuiet(t *testing.T) {
 	for _, mode := range []string{"error", "empty", "blank", "canceled caller", "deadline", "cancel before return"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			if mode == "canceled caller" {
-				cancel()
-			}
-			var providers, requests atomic.Int32
-			var observedDeadline atomic.Bool
-			resolver := TokenResolverFunc(func(ctx context.Context, _ config.WorkspaceProfile) (string, error) {
-				providers.Add(1)
-				switch mode {
-				case "error":
-					return "", errors.New("synthetic-provider-private")
-				case "empty":
-					return "", nil
-				case "blank":
-					return " \t ", nil
-				case "deadline":
-					select {
-					case <-ctx.Done():
-						observedDeadline.Store(true)
-						return "", ctx.Err()
-					case <-time.After(time.Second):
-						return "", errors.New("provider did not receive deadline")
-					}
-				case "cancel before return":
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				wantProviders := 1
+				if mode == "canceled caller" {
 					cancel()
-					return "xoxb-synthetic-late", nil
-				default:
-					return "xoxb-synthetic-unexpected", nil
+					wantProviders = 0
+				}
+				providers := 0
+				resolver := TokenResolverFunc(func(ctx context.Context, _ config.WorkspaceProfile) (string, error) {
+					providers++
+					switch mode {
+					case "error":
+						return "", errors.New("synthetic-provider-private")
+					case "empty":
+						return "", nil
+					case "blank":
+						return " \t ", nil
+					case "deadline":
+						<-ctx.Done()
+						if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+							t.Error("provider did not expire at its deadline")
+						}
+						return "", ctx.Err()
+					case "cancel before return":
+						cancel()
+						return "xoxb-synthetic-late", nil
+					default:
+						return "xoxb-synthetic-unexpected", nil
+					}
+				})
+				start := time.Now()
+				checkQuietCompletion(t, ctx, "channel", resolver, 0)
+				if providers != wantProviders {
+					t.Fatalf("provider calls = %d, want %d", providers, wantProviders)
+				}
+				if mode == "deadline" && time.Since(start) != completionTestTimeout {
+					t.Fatalf("provider elapsed = %s, want %s", time.Since(start), completionTestTimeout)
 				}
 			})
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { requests.Add(1); w.WriteHeader(500) }))
-			defer server.Close()
-			out, diagnostic, err := runRuntimeCompletion(t, ctx, completionProfileConfig(), server.URL, resolver, "--@complete=channel", "--timeout=100ms")
-			wantProviders := int32(1)
-			if mode == "canceled caller" {
-				wantProviders = 0
-			}
-			if err != nil || out != "" || diagnostic != "" || providers.Load() != wantProviders || requests.Load() != 0 {
-				t.Fatal("failed/canceled provider emitted data, reached Slack or retried")
-			}
-			if mode == "deadline" && !observedDeadline.Load() {
-				t.Fatal("provider ignored completion command deadline")
-			}
 		})
 	}
 }
@@ -262,38 +292,16 @@ func TestRuntimeCompletionAPICallsHonorCommandDeadline(t *testing.T) {
 	for _, kind := range []string{"channel", "user", "config_value"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			var requests atomic.Int32
-			canceled := make(chan struct{}, 1)
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				requests.Add(1)
-				if _, err := io.Copy(io.Discard, r.Body); err != nil {
-					t.Error("completion request body could not be read")
+			synctest.Test(t, func(t *testing.T) {
+				resolver := TokenResolverFunc(func(context.Context, config.WorkspaceProfile) (string, error) {
+					return "xoxb-synthetic-deadline", nil
+				})
+				start := time.Now()
+				checkQuietCompletion(t, t.Context(), kind, resolver, 1)
+				if elapsed := time.Since(start); elapsed != completionTestTimeout {
+					t.Fatalf("API elapsed = %s, want %s", elapsed, completionTestTimeout)
 				}
-				select {
-				case <-r.Context().Done():
-					select {
-					case canceled <- struct{}{}:
-					default:
-					}
-				case <-time.After(time.Second):
-					w.WriteHeader(500)
-				}
-			}))
-			defer server.Close()
-			resolver := TokenResolverFunc(func(context.Context, config.WorkspaceProfile) (string, error) { return "xoxb-synthetic-deadline", nil })
-			args := []string{"--@complete=" + kind, "--timeout=100ms"}
-			if kind == "config_value" {
-				args = append(args, "--", "workspaces.default.default_channel")
-			}
-			out, diagnostic, err := runRuntimeCompletion(t, t.Context(), completionProfileConfig(), server.URL, resolver, args...)
-			if err != nil || out != "" || diagnostic != "" || requests.Load() != 1 {
-				t.Fatal("timed out API completion emitted data or retried")
-			}
-			select {
-			case <-canceled:
-			case <-time.After(time.Second):
-				t.Fatal("completion detached the API call from the command deadline")
-			}
+			})
 		})
 	}
 }

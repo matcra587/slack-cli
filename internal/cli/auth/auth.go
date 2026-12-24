@@ -43,14 +43,16 @@ import (
 )
 
 type WorkspaceData struct {
-	Workspace       string           `json:"workspace"`
-	DryRun          bool             `json:"dry_run,omitempty"`
-	Authenticated   bool             `json:"authenticated"`
-	TokenType       config.TokenType `json:"token_type,omitempty"`
-	TeamID          string           `json:"team_id,omitempty"`
-	TeamName        string           `json:"team_name,omitempty"`
-	ValidationState string           `json:"validation_state,omitempty"`
-	ValidationError string           `json:"validation_error,omitempty"`
+	Workspace         string           `json:"workspace"`
+	DryRun            bool             `json:"dry_run,omitempty"`
+	Authenticated     bool             `json:"authenticated"`
+	TokenType         config.TokenType `json:"token_type,omitempty"`
+	TeamID            string           `json:"team_id,omitempty"`
+	TeamName          string           `json:"team_name,omitempty"`
+	ValidationState   string           `json:"validation_state,omitempty"`
+	CredentialDeleted *bool            `json:"credential_deleted,omitempty"`
+	Revoked           *bool            `json:"revoked,omitempty"`
+	ValidationError   string           `json:"validation_error,omitempty"`
 }
 
 type StatusData struct {
@@ -373,8 +375,8 @@ func runAuthLogin(cmd *cobra.Command, runtime *cliruntime.RootRuntime, input log
 	if runtime.Config != nil {
 		existing, exists = runtime.Config.Workspaces[profileName]
 	}
-	protected := existing.TokenRef != profile.TokenRef || (!missing && snapshotErr != nil) || strings.TrimSpace(previous) != ""
-	if exists && workspaceHasAuth(existing) && !input.Force && protected {
+	protected := existing.TokenRef != profile.TokenRef || !missing
+	if !input.Force && (snapshotErr == nil || (exists && workspaceHasAuth(existing) && protected)) {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("workspace profile is already authenticated; rerun with --force to overwrite auth fields"))
 	}
 	if snapshotErr != nil && !missing {
@@ -753,7 +755,7 @@ func completeOAuthLogin(reqCtx context.Context, ctx *clioutput.CommandContext, r
 	}
 
 	resultCh := make(chan oauthCallbackResult, 1)
-	server := &http.Server{Handler: oauthCallbackHandler(state, redirectURL.Path, resultCh)}
+	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: oauthCallbackHandler(state, redirectURL.Path, resultCh)}
 	defer func() { _ = server.Close() }()
 	go func() {
 		if serveErr := server.Serve(listener); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
@@ -1027,6 +1029,8 @@ func isLoopbackHost(host string) bool {
 
 func oauthCallbackHandler(state, expectedPath string, resultCh chan<- oauthCallbackResult) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		query := r.URL.Query()
 		if r.URL.Path != expectedPath {
 			http.NotFound(w, r)
@@ -1263,9 +1267,11 @@ func runAuthLogout(cmd *cobra.Command, runtime *cliruntime.RootRuntime, workspac
 		}
 	}
 
+	result := WorkspaceData{Workspace: workspace, Revoked: new(false), CredentialDeleted: new(false)}
+	owned := runtime.Config != nil && runtime.Config.Workspaces[workspace].TokenRef == "keychain:slack-cli/"+workspace
 	if keepToken {
 		ctx.StderrLogger().Info().Str("workspace", workspace).Msg("--keep-token preserves the credential in keychain; the token is still valid on Slack's side until manually revoked or it naturally expires")
-	} else {
+	} else if owned {
 		token, resolveErr := resolveTokenForRevoke(cmd.Context(), runtime, workspace)
 		if resolveErr != nil {
 			ctx.StderrLogger().Warn().Str("workspace", workspace).Msg("could not resolve token for revocation; proceeding with local cleanup")
@@ -1273,35 +1279,27 @@ func runAuthLogout(cmd *cobra.Command, runtime *cliruntime.RootRuntime, workspac
 		if token != "" {
 			client := slackAuthClient(cmd, token, runtime)
 			response, revokeErr := client.SendAuthRevokeContext(cmd.Context(), token)
+			*result.Revoked = revokeErr == nil && response != nil && response.Revoked
 			if revokeErr != nil {
 				ctx.StderrLogger().Warn().Str("workspace", workspace).Msg("token revocation failed; proceeding with local cleanup")
 			} else if response == nil || !response.Revoked {
 				ctx.StderrLogger().Warn().Str("workspace", workspace).Msg("Slack did not confirm token revocation; proceeding with local cleanup")
 			}
 		}
-		if err := runtime.CredentialStore.Delete("slack-cli", workspace); err != nil && !errors.Is(err, config.ErrCredentialNotFound) {
+		if err := runtime.CredentialStore.Delete("slack-cli", workspace); err == nil {
+			*result.CredentialDeleted = true
+		} else if !errors.Is(err, config.ErrCredentialNotFound) {
 			ctx.StderrLogger().Warn().Str("workspace", workspace).Msg("keychain delete failed during logout")
 		}
 	}
 	if updated != nil {
 		*runtime.Config = *updated
 	}
-	return ctx.WriteResult("auth.logout", WorkspaceData{Workspace: workspace, Authenticated: false})
+	return ctx.WriteResult("auth.logout", result)
 }
 
 func resolveTokenForRevoke(ctx context.Context, runtime *cliruntime.RootRuntime, workspace string) (string, error) {
-	if runtime.Config == nil || runtime.Config.Workspaces == nil {
-		return "", nil
-	}
-	profile, ok := runtime.Config.Workspaces[workspace]
-	if !ok {
-		return "", nil
-	}
-	if profile.TokenRef == "" {
-		if _, configured := clitoken.RuntimeEnvToken(profile.Name); !configured {
-			return "", nil
-		}
-	}
+	profile := runtime.Config.Workspaces[workspace]
 	resolver := runtime.TokenResolver
 	if resolver == nil {
 		resolver = clitoken.CredentialTokenResolver{
@@ -1311,7 +1309,13 @@ func resolveTokenForRevoke(ctx context.Context, runtime *cliruntime.RootRuntime,
 			Now:          runtime.Now,
 		}
 	}
-	token, err := resolver.ResolveToken(ctx, profile)
+	resolve := resolver.ResolveToken
+	if configured, ok := resolver.(interface {
+		ResolveConfiguredToken(context.Context, config.WorkspaceProfile) (string, error)
+	}); ok {
+		resolve = configured.ResolveConfiguredToken
+	}
+	token, err := resolve(ctx, profile)
 	if err != nil {
 		return "", err
 	}

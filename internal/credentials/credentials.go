@@ -68,6 +68,11 @@ func (r CredentialTokenResolver) ResolveToken(ctx context.Context, profile confi
 	if token, ok := RuntimeEnvToken(profile.Name); ok {
 		return token, nil
 	}
+	return r.ResolveConfiguredToken(ctx, profile)
+}
+
+// ResolveConfiguredToken bypasses temporary environment overrides for saved-credential operations.
+func (r CredentialTokenResolver) ResolveConfiguredToken(ctx context.Context, profile config.WorkspaceProfile) (string, error) {
 	if strings.TrimSpace(profile.TokenRef) == "" {
 		return "", config.ErrCredentialNotFound
 	}

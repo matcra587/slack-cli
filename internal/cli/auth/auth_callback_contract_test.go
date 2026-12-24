@@ -44,6 +44,11 @@ func TestOAuthCallbackRejectsInvalidRequestsAndRecovers(t *testing.T) {
 			}
 			recovery := httptest.NewRecorder()
 			handler.ServeHTTP(recovery, httptest.NewRequest("GET", "/callback?state=expected&code=recovery-code", http.NoBody))
+			for _, response := range []*httptest.ResponseRecorder{rec, recovery} {
+				if response.Header().Get("Cache-Control") != "no-store" || response.Header().Get("Referrer-Policy") != "no-referrer" {
+					t.Error("callback response missing cache or referrer protection")
+				}
+			}
 			select {
 			case result := <-results:
 				if recovery.Code != 200 || result.Err != nil || result.Code != "recovery-code" {

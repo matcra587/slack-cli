@@ -44,8 +44,9 @@ include `config_published: true` and `durability_confirmed: false` in
 `errors[].details`. The file is in place, but its survival across a crash is
 unconfirmed. Inspect the saved profile before retrying.
 
-Replacing an env, 1Password, or differently named keychain reference requires
-`--force`. Login does not resolve or delete that old source. The forced login
+Replacing an existing managed keychain entry requires `--force`, even if its
+profile has been removed. Replacing an env, 1Password, or differently named
+keychain reference also requires `--force`. Login leaves that old source intact. The forced login
 saves the new credential in the profile's managed keychain entry and updates
 the reference. If the profile already uses its managed entry and that entry
 is missing, login can restore authentication without `--force`.
@@ -409,19 +410,15 @@ A profile with no remaining preferences is removed. Removing the default
 selects the first remaining profile in name order; removing the last
 profile removes the config file.
 
-After saving, slick tries to revoke the token and delete its keychain entry.
-An unresolved configured credential, or a failure in either step, produces a
-redacted warning on stderr while local
-logout continues. Slack must explicitly confirm `revoked: true`; an explicit
-`false` also produces a warning. A failed revocation may leave the token active; a failed
-keychain deletion may leave the saved credential available.
+For a profile using its
+own managed keychain entry, slick tries to revoke the saved token and delete
+that entry. Temporary token overrides, environment references, 1Password
+secrets and keychain entries owned by another profile are left alone.
+`--keep-token` skips both revocation and deletion.
 
-Logging out removes auth fields and preserves configured preferences. If no
-profiles remain, slick removes the empty config file.
-
-Revoke the token on Slack and delete the local credential. With `--keep-token`,
-slick removes the workspace's auth fields from config but leaves the keychain
-credential alone and skips Slack-side revocation.
+Check `revoked` and `credential_deleted` in JSON output to confirm each step.
+If revocation or deletion fails, slick warns on stderr and continues local
+logout. A token may still be active if Slack did not confirm revocation.
 
 ```sh
 slick auth logout <workspace>
@@ -459,13 +456,15 @@ remains active in the workspace until manually revoked or it expires.
 
 === "JSON"
 
-    JSON data excerpt (`auth.logout`). `authenticated` is forced to `false`:
+    JSON data excerpt after successful revocation and keychain deletion
 
     ```json
     {
       "data": {
         "workspace": "default",
-        "authenticated": false
+        "authenticated": false,
+        "revoked": true,
+        "credential_deleted": true
       }
     }
     ```

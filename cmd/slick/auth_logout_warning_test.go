@@ -113,8 +113,8 @@ func TestAuthLogoutWarnsWhenConfiguredTokenCannotBeResolved(t *testing.T) {
 			if resolutions != wantResolutions || requests != wantRequests {
 				t.Error("logout resolved an unconfigured credential or requested an unexpected mutation")
 			}
-			if _, err := memory.Get("slack-cli", "default"); !errors.Is(err, config.ErrCredentialNotFound) {
-				t.Fatal("logout did not remove the local credential")
+			if saved, err := memory.Get("slack-cli", "default"); (tc.configured && !errors.Is(err, config.ErrCredentialNotFound)) || (!tc.configured && (err != nil || saved != token)) {
+				t.Fatal("logout changed a credential without matching ownership or failed to remove its own")
 			}
 			loaded, err := config.LoadFile(path)
 			if err != nil || !reflect.DeepEqual(loaded, cfg) || loaded.Workspaces["default"].DefaultChannel != "C_KEEP" || loaded.Workspaces["default"].TokenRef != "" {

@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"charm.land/lipgloss/v2"
 	clibtheme "github.com/gechr/clib/theme"
@@ -78,6 +79,7 @@ func (c *CommandContext) tableStyled() bool {
 // seed using the active theme's entity palette. Falls back to plain text
 // when styling is disabled or the seed/text is empty.
 func (c *CommandContext) hashCell(seed, text string) table.Cell {
+	text = terminalText(text)
 	if text == "" {
 		return table.TextCell("")
 	}
@@ -96,6 +98,7 @@ func (c *CommandContext) hashCell(seed, text string) table.Cell {
 // filesystem path — namespace fades, the actual setting pops. Single-
 // segment text is hash-colored as a whole.
 func (c *CommandContext) dottedHashCell(text string) table.Cell {
+	text = terminalText(text)
 	if text == "" {
 		return table.TextCell("")
 	}
@@ -129,6 +132,7 @@ func (c *CommandContext) dottedHashCell(text string) table.Cell {
 // timestampCell renders a Slack timestamp using clog's FieldTime style
 // so tables match the color clog uses for time fields inside events.
 func (c *CommandContext) timestampCell(ts string) table.Cell {
+	ts = terminalText(ts)
 	if ts == "" {
 		return table.TextCell("")
 	}
@@ -205,6 +209,7 @@ func (c *CommandContext) dimWhenCell(value *bool) table.Cell {
 }
 
 func (c *CommandContext) dimCell(text string) table.Cell {
+	text = terminalText(text)
 	if text == "" {
 		return table.TextCell("")
 	}
@@ -244,7 +249,7 @@ func (c *CommandContext) WriteSearchTable(matches []SearchMessage, full bool) er
 			return c.hashCell("user:"+row.User, row.User)
 		}},
 		{Name: "text", Header: "TEXT", Flex: true, Render: func(row SearchMessage, _ *table.RenderContext) table.Cell {
-			text := row.Text
+			text := terminalText(row.Text)
 			if !full {
 				text = termansi.Truncate(text, 300, "...")
 			}
@@ -260,7 +265,7 @@ func (c *CommandContext) WriteChannelTable(command string, channels []Channel) e
 			return c.slackConversationCellText(SlackConversationRefFromChannel(row), row.ID)
 		}},
 		{Name: "name", Header: "NAME", Render: func(row Channel, _ *table.RenderContext) table.Cell {
-			return table.TextCell(row.Name)
+			return table.TextCell(terminalText(row.Name))
 		}},
 		{Name: "type", Header: "TYPE", Render: func(row Channel, _ *table.RenderContext) table.Cell {
 			return c.hashCell("channel_type:"+row.Type, row.Type)
@@ -287,7 +292,7 @@ func (c *CommandContext) WriteUserTable(users []User) error {
 			return c.hashCell("user:"+row.ID, row.ID)
 		}},
 		{Name: "name", Header: "NAME", Render: func(row User, _ *table.RenderContext) table.Cell {
-			return table.TextCell(row.Name)
+			return table.TextCell(terminalText(row.Name))
 		}},
 	}
 	if usersHavePresence(users) {
@@ -330,7 +335,7 @@ func (c *CommandContext) WriteScheduledMessageTable(messages []ScheduledMessage)
 			return c.timestampCell(row.PostAtISO)
 		}},
 		{Name: "text", Header: "TEXT", Flex: true, Render: func(row ScheduledMessage, _ *table.RenderContext) table.Cell {
-			return table.TextCell(row.TextPreview)
+			return table.TextCell(terminalText(row.TextPreview))
 		}},
 	}
 	return c.WriteString(renderTable(c, columns, messages))
@@ -375,13 +380,13 @@ func (c *CommandContext) WriteHealthIncidentTable(incidents []HealthIncident) er
 			return c.timestampCell(row.DateUpdated)
 		}},
 		{Name: "services", Header: "SERVICES", Render: func(row HealthIncident, _ *table.RenderContext) table.Cell {
-			return table.TextCell(strings.Join(row.Services, ","))
+			return table.TextCell(terminalText(strings.Join(row.Services, ",")))
 		}},
 		{Name: "notes", Header: "NOTES", Render: func(row HealthIncident, _ *table.RenderContext) table.Cell {
 			return c.numberCellInt(row.NoteCount)
 		}},
 		{Name: "title", Header: "TITLE", Flex: true, Render: func(row HealthIncident, _ *table.RenderContext) table.Cell {
-			return table.TextCell(row.Title)
+			return table.TextCell(terminalText(row.Title))
 		}},
 	}
 	return c.WriteString(renderTable(c, columns, incidents))
@@ -395,12 +400,13 @@ func (c *CommandContext) reactionUsersCell(users []string) table.Cell {
 	if len(users) == 0 {
 		return table.TextCell("")
 	}
-	plain := strings.Join(users, ",")
+	plain := terminalText(strings.Join(users, ","))
 	if !c.tableStyled() {
 		return table.TextCell(plain)
 	}
 	rendered := make([]string, 0, len(users))
 	for _, id := range users {
+		id = terminalText(id)
 		if id == "" {
 			rendered = append(rendered, "")
 			continue
@@ -478,7 +484,7 @@ func (c *CommandContext) WriteWorkspaceTable(workspaces []config.WorkspaceProfil
 			return c.hashCell("team_id:"+row.TeamID, row.TeamID)
 		}},
 		{Name: "name", Header: "NAME", Flex: true, Render: func(row config.WorkspaceProfile, _ *table.RenderContext) table.Cell {
-			return table.TextCell(row.TeamName)
+			return table.TextCell(terminalText(row.TeamName))
 		}},
 		{Name: "token", Header: "TOKEN", Render: func(row config.WorkspaceProfile, _ *table.RenderContext) table.Cell {
 			return c.hashCell("token_type:"+string(row.TokenType), string(row.TokenType))
@@ -487,11 +493,20 @@ func (c *CommandContext) WriteWorkspaceTable(workspaces []config.WorkspaceProfil
 	return c.WriteString(renderTable(c, columns, workspaces))
 }
 
+func terminalText(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, termansi.Strip(text))
+}
+
 func ptrString(value *string) string {
 	if value == nil {
 		return ""
 	}
-	return *value
+	return terminalText(*value)
 }
 
 func ptrBool(value *bool) string {

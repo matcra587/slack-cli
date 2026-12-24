@@ -50,7 +50,7 @@ func runExport(cmd *cobra.Command, ctx *clioutput.CommandContext, guides *docent
 			if paths == nil {
 				paths = []string{}
 			}
-			failure := clioutput.RuntimeCLIError(err.Error()).WithDetails(map[string]any{"completed_paths": paths})
+			failure := clioutput.RuntimeCLIError("could not write exported guides").WithDetails(map[string]any{"completed_paths": paths})
 			return clioutput.WriteCommandError(ctx, failure)
 		}
 	}

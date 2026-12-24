@@ -261,6 +261,7 @@ func (c *CommandContext) slackConversationCell(ref SlackConversationRef) table.C
 }
 
 func (c *CommandContext) slackConversationCellText(ref SlackConversationRef, text string) table.Cell {
+	text = terminalText(text)
 	if text == "" {
 		return table.TextCell("")
 	}

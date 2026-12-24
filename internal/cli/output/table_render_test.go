@@ -55,3 +55,10 @@ func TestTerminalTableRowPreservesStylesAndTruncation(t *testing.T) {
 		})
 	}
 }
+
+func TestTerminalTextStripsUntrustedFormatting(t *testing.T) {
+	t.Parallel()
+	if got := terminalText("Alex\x1b[31m!\x1b[0m\nnext\u0085line"); got != "Alex! next line" {
+		t.Fatalf("unsafe terminal text %q", got)
+	}
+}

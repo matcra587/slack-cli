@@ -38,6 +38,7 @@ import (
 	clitoken "github.com/matcra587/slack-cli/internal/cli/token"
 	"github.com/matcra587/slack-cli/internal/config"
 	"github.com/matcra587/slack-cli/internal/credentials"
+	"github.com/matcra587/slack-cli/internal/slackcatalog"
 	slackgo "github.com/slack-go/slack"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -167,7 +168,6 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	var oauthRedirectURL string
 	var oauthCallbackPort string
 	var force bool
-	var scopePreset string
 	loginCmd := &cobra.Command{
 		Use:          "login",
 		Short:        "Create a workspace profile",
@@ -192,7 +192,6 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 				ClientID:      clientID,
 				OAuthRedirect: oauthRedirectURL,
 				Force:         force,
-				ScopePreset:   scopePreset,
 			})
 		},
 	}
@@ -207,8 +206,10 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	loginCmd.Flags().StringVarP(&oauthRedirectURL, "oauth-redirect-url", "r", defaultOAuthRedirectURL(), "Slack OAuth redirect URL configured on the app")
 	loginCmd.Flags().StringVarP(&oauthCallbackPort, "oauth-callback-port", "p", "", "Local OAuth callback port; use 0 for an OS-assigned port")
 	loginCmd.Flags().BoolVarP(&force, "force", "F", false, "Overwrite an existing authenticated profile")
-	loginCmd.Flags().StringVarP(&scopePreset, "scope-preset", "P", climanifest.DefaultPreset,
+	loginCmd.Flags().StringP("scope-preset", "P", climanifest.DefaultPreset,
 		"Combine OAuth presets, e.g. messaging,-dms (default messaging)")
+	loginCmd.Flags().StringArrayP("scope", "S", nil,
+		"Exact OAuth user scopes, comma-separated or repeated (alias --scopes)")
 	_ = loginCmd.Flags().MarkHidden("workspace-name")
 	loginCmd.Flags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
 		switch name {
@@ -216,6 +217,8 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 			return pflag.NormalizedName("method")
 		case "client-id":
 			return pflag.NormalizedName("oauth-client-id")
+		case "scopes":
+			return pflag.NormalizedName("scope")
 		}
 		return pflag.NormalizedName(name)
 	})
@@ -473,7 +476,7 @@ type loginInput struct {
 	RefreshToken  string
 	ExpiresIn     int
 	Force         bool
-	ScopePreset   string
+	UserScopes    []string
 }
 
 func (input loginInput) HasTokenSource() bool {
@@ -490,16 +493,20 @@ func (input loginInput) resolvedTokenType() config.TokenType {
 func validateLoginOptions(cmd *cobra.Command, input *loginInput) error {
 	switch input.AuthMethod {
 	case "token":
-		for _, name := range []string{"oauth-client-id", "oauth-redirect-url", "oauth-callback-port", "scope-preset"} {
+		for _, name := range []string{
+			"oauth-client-id", "oauth-redirect-url", "oauth-callback-port", "scope-preset", "scope",
+		} {
 			if cmd.Flags().Changed(name) {
 				return errors.New("OAuth options require --method oauth")
 			}
 		}
 		return validateLoginTokenSourceFlags(*input)
 	case "oauth":
-		if _, err := climanifest.PresetScopes(input.ScopePreset); err != nil {
+		scopes, err := oauthUserScopes(cmd.Flags())
+		if err != nil {
 			return err
 		}
+		input.UserScopes = scopes
 		if input.HasTokenSource() {
 			return errors.New("token source flags require --method token")
 		}
@@ -510,11 +517,37 @@ func validateLoginOptions(cmd *cobra.Command, input *loginInput) error {
 		if cmd.Flags().Changed("oauth-redirect-url") && cmd.Flags().Changed("oauth-callback-port") {
 			return errors.New("oauth-redirect-url and oauth-callback-port are mutually exclusive")
 		}
-		_, err := oauthRedirectURL(input.OAuthRedirect)
+		_, err = oauthRedirectURL(input.OAuthRedirect)
 		return err
 	default:
 		return errors.New("auth-method must be oauth or token")
 	}
+}
+
+func oauthUserScopes(flags *pflag.FlagSet) ([]string, error) {
+	if !flags.Changed("scope") {
+		preset, err := flags.GetString("scope-preset")
+		if err != nil {
+			return nil, err
+		}
+		return climanifest.PresetScopes(preset)
+	}
+	if flags.Changed("scope-preset") {
+		return nil, errors.New("--scope and --scope-preset are mutually exclusive")
+	}
+	values, err := flags.GetStringArray("scope")
+	if err != nil {
+		return nil, err
+	}
+	scopes := strings.Split(strings.Join(values, ","), ",")
+	for i, name := range scopes {
+		scopes[i] = strings.TrimSpace(name)
+		if !slackcatalog.ValidScopeName(scopes[i]) {
+			return nil, errors.New("--scope requires comma-separated Slack scope names")
+		}
+	}
+	slices.Sort(scopes)
+	return slices.Compact(scopes), nil
 }
 
 func validateLoginTokenSourceFlags(input loginInput) error {
@@ -772,7 +805,7 @@ func completeOAuthLogin(reqCtx context.Context, ctx *clioutput.CommandContext, r
 		RedirectURI:   redirectURL.String(),
 		State:         state,
 		CodeChallenge: slackgo.GenerateCodeChallenge(verifier),
-		ScopePreset:   input.ScopePreset,
+		UserScopes:    input.UserScopes,
 	})
 	openURL := runtime.OpenURL
 	if openURL == nil {
@@ -949,14 +982,13 @@ type oauthAuthorizeParams struct {
 	RedirectURI   string
 	State         string
 	CodeChallenge string
-	ScopePreset   string
+	UserScopes    []string
 }
 
 func oauthAuthorizeURL(params oauthAuthorizeParams) string {
-	scopes, _ := climanifest.PresetScopes(params.ScopePreset)
 	values := url.Values{
 		"client_id":  {params.ClientID},
-		"user_scope": {strings.Join(scopes, ",")},
+		"user_scope": {strings.Join(params.UserScopes, ",")},
 	}
 	if params.RedirectURI != "" {
 		values.Set("redirect_uri", params.RedirectURI)

@@ -20,12 +20,20 @@ import (
 func TestOAuthScopePresetKeepsDefaultAndExplicitOrganizationScopes(t *testing.T) {
 	for _, preset := range []string{"", "messaging", "organize", "full"} {
 		t.Run("preset="+preset, func(t *testing.T) {
-			uri, err := url.Parse(oauthAuthorizeURL(oauthAuthorizeParams{ClientID: "synthetic-client", State: "synthetic-state", CodeChallenge: "synthetic-challenge", ScopePreset: preset}))
+			want, err := climanifest.PresetScopes(preset)
+			if err != nil {
+				t.Fatal(err)
+			}
+			uri, err := url.Parse(oauthAuthorizeURL(oauthAuthorizeParams{
+				ClientID:      "synthetic-client",
+				State:         "synthetic-state",
+				CodeChallenge: "synthetic-challenge",
+				UserScopes:    want,
+			}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			scopes := strings.Split(uri.Query().Get("user_scope"), ",")
-			want, _ := climanifest.PresetScopes(preset)
 			if !slices.Equal(scopes, want) || uri.Query().Get("state") != "synthetic-state" || uri.Query().Get("code_challenge") != "synthetic-challenge" {
 				t.Fatal("consent scopes or OAuth guards changed")
 			}

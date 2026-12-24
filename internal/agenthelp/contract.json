@@ -40,7 +40,8 @@
       "--oauth-client-id <id>",
       "--oauth-redirect-url <local-url>",
       "--force",
-      "--scope-preset <preset,...> with --method oauth defaults to messaging. Combine messaging,search or subtract with messaging,-dms"
+      "--scope-preset <preset,...> with --method oauth defaults to messaging. Combine messaging,search or subtract with messaging,-dms",
+      "--scope <scope,...> requests exact OAuth user scopes. Repeatable, alias --scopes, mutually exclusive with --scope-preset"
     ],
     "cache.channels": [
       "--refresh",

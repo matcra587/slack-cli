@@ -24,6 +24,7 @@ Goal: Wire a Slack workspace profile with a valid token before any other workflo
 
 *   Match manifest `--preset` to OAuth `--scope-preset`. Default `messaging` includes DMs and email lookup. Use `channels` to omit both.
 *   Combine `messaging,search` or subtract with `messaging,-dms`. Exclusions apply last. See `slick manifest template --help` for every preset.
+*   For exact user scopes, use `--scope chat:write,search:read` instead of `--scope-preset` and configure both user scopes in the app.
 
 ### guard
 

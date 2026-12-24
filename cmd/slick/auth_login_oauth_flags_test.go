@@ -42,6 +42,17 @@ func TestAuthLoginOAuthShortFlagsUseExactPKCECallback(t *testing.T) {
 				"reactions:read", "reactions:write", "users:read", "users:read.email",
 			},
 		},
+		{
+			"exact scopes", true,
+			[]string{"--scope", "chat:write, search:read,chat:write"},
+			[]string{"chat:write", "search:read"},
+		},
+		{
+			"repeated scopes", true,
+			[]string{"--scope", "search:read", "-S", "chat:write"},
+			[]string{"chat:write", "search:read"},
+		},
+		{"plural alias", true, []string{"--scopes=search:read"}, []string{"search:read"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int32

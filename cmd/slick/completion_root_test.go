@@ -152,6 +152,11 @@ func TestOAuthCompletionMatchesOfflineScopesAndPresets(t *testing.T) {
 	login := completionSub(t, gen.Subs, "auth", "login")
 	template := completionSub(t, gen.Subs, "manifest", "template")
 	names := slackcatalog.ScopeNames()
+	for _, name := range []string{"scope", "scopes"} {
+		assertCompletionSpec(t, login.Specs, name, func(spec complete.Spec) bool {
+			return spec.CommaList && spec.Repeatable && spec.Dynamic == "" && slices.Equal(spec.Values, names)
+		})
+	}
 	presets := climanifest.PresetNames()
 	checkPresets := func(spec complete.Spec) bool {
 		for _, name := range presets {

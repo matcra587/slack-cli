@@ -193,6 +193,7 @@ output uses safe SDK summaries and does not include request or response payloads
     | `-r`, `--oauth-redirect-url` | `<URL>` | Slack OAuth redirect URL configured on the app |
     | `-p`, `--oauth-callback-port` | `<PORT>` | Local OAuth callback port; 0 for OS-assigned |
     | `-P`, `--scope-preset` | `<PRESET,…>` | Combine presets and subtract exclusions (default `messaging`) |
+    | `-S`, `--scope`, `--scopes` | `<SCOPE,…>` | Request an exact list of OAuth user scopes. Repeatable. |
     | `-F`, `--force` | | Overwrite an existing authenticated profile |
 
 The profile-name resolution order is: `--workspace-name` flag, then the
@@ -216,7 +217,13 @@ slick auth login --workspace work --method oauth --oauth-client-id "$SLACK_CLIEN
   --oauth-callback-port 53221 --scope-preset messaging,search
 ```
 
-[Slack adds grants across installations](https://docs.slack.dev/authentication/installing-with-oauth/).
+To request just two permissions, replace `--scope-preset messaging,search` with
+`--scope chat:write,search:read`. Repeating `--scope` works too. Slick removes
+duplicates. Both flags require `--method oauth` and cannot be used together.
+
+Shell completion suggests names from the built-in [Slack scope index](https://docs.slack.dev/reference/scopes/).
+It works offline, including after a comma. Slack determines which scopes your
+app can request for a user token. [Slack adds grants across installations](https://docs.slack.dev/authentication/installing-with-oauth/).
 To remove previously granted permissions, revoke the old token before authorizing again.
 
 ### OAuth flow

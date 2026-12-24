@@ -5,6 +5,7 @@ package completion
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ import (
 	slackclient "github.com/matcra587/slack-cli/internal/cli/slackclient"
 	clitoken "github.com/matcra587/slack-cli/internal/cli/token"
 	"github.com/matcra587/slack-cli/internal/config"
+	"github.com/matcra587/slack-cli/internal/slackcatalog"
 	slackgo "github.com/slack-go/slack"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -93,7 +95,30 @@ func Generator(root *cobra.Command) *complete.Generator {
 	gen := complete.NewGenerator("slick", complete.WithOrder(complete.OrderKeep)).
 		FromFlags(cobracli.FlagMeta(root))
 	gen.Subs = cobracli.Subcommands(root)
+	addOAuthScopeValues(gen.Subs)
 	return gen
+}
+
+func addOAuthScopeValues(subs []complete.SubSpec) {
+	var login *complete.SubSpec
+	for _, name := range []string{"auth", "login"} {
+		i := slices.IndexFunc(subs, func(sub complete.SubSpec) bool { return sub.Name == name })
+		if i < 0 {
+			return
+		}
+		login = &subs[i]
+		subs = login.Subs
+	}
+	for i, spec := range login.Specs {
+		if spec.LongFlag == "scope" {
+			spec.Values = slackcatalog.ScopeNames()
+			spec.Repeatable = true
+			login.Specs[i] = spec
+			spec.LongFlag, spec.ShortFlag = "scopes", ""
+			login.Specs = append(login.Specs, spec)
+			return
+		}
+	}
 }
 
 // HandlerForRuntime returns a dynamic-completion handler bound to the runtime.
@@ -670,6 +695,12 @@ func extendAuthMetadata(root *cobra.Command) {
 	cobracli.Extend(flag(login, "oauth-redirect-url"), cobracli.FlagExtra{Hint: complete.HintURL, Placeholder: "URL", Terse: "redirect URL"})
 	cobracli.Extend(flag(login, "oauth-callback-port"), cobracli.FlagExtra{Placeholder: "PORT", Terse: "callback port"})
 	extendPresetFlag(login, "scope-preset")
+	cobracli.Extend(flag(login, "scope"), cobracli.FlagExtra{
+		Aliases:     []string{"scopes"},
+		Complete:    "comma",
+		Placeholder: "scope",
+		Terse:       "OAuth user scopes",
+	})
 	extendForceFlag(login)
 
 	for _, path := range [][]string{{"auth", "switch"}, {"auth", "logout"}} {

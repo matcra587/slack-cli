@@ -136,6 +136,10 @@ description = "Update direct Go dependencies to latest minor and patch releases"
 env = { DEPS_UPDATE_QUERY = "latest" }
 file = "mise/lib/deps-update.sh"
 
+[tasks."scopes:refresh"]
+description = "Refresh the offline Slack OAuth scope list"
+run = "go run ./internal/cmd/slackcatalog -scopes-only"
+
 [tasks.tidy]
 description = "Tidy Go modules and verify no drift"
 run = ["go mod tidy", "git diff --exit-code -- go.mod go.sum"]

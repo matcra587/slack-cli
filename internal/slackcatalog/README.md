@@ -18,6 +18,24 @@ Tests compare the inventory with the SDK version in `go.mod` and the compiled SD
 *   The SDK call graph follows static function calls, endpoint literals, and constants. Explicit mappings cover deferred pagination and legacy workspace-admin URL builders. An empty endpoint list does not prove that a method performs no network requests.
 *   The snapshot records metadata, not a claim that every paragraph, conditional permission rule, limit, or response variant was reviewed. Tests use selected documented contracts and isolated fixtures; live behavior requires separate verification.
 
+## Refresh OAuth scope completions
+
+Run `mise run scopes:refresh` to update only `scopes.txt` from
+[Slack’s scope index](https://docs.slack.dev/reference/scopes.md).
+Review the diff before committing. Shell completion embeds these names at build time.
+The list includes all token types. Slack decides which scopes the app can request.
+
+For an offline refresh, use a saved copy of the Markdown index.
+
+```sh
+mise exec -- go run ./internal/cmd/slackcatalog -scopes-only -index scopes.md
+```
+
+Tests compare the index with the checked-in method catalog, available presets
+and shell completion without contacting Slack. The method page for
+[`users.identity`](https://docs.slack.dev/reference/methods/users.identity/)
+lists `identity:read`, which the scope index omits.
+
 ## Refresh the snapshot
 
 Run from the repository root with the pinned toolchain:

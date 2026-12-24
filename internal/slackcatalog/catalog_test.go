@@ -8,6 +8,28 @@ import (
 	"github.com/matcra587/slack-cli/internal/slackcatalog"
 )
 
+func TestScopeIndexCoversMethodCatalog(t *testing.T) {
+	t.Parallel()
+	names := slackcatalog.ScopeNames()
+	for i, name := range names {
+		if !slackcatalog.ValidScopeName(name) || (i > 0 && name <= names[i-1]) {
+			t.Fatalf("invalid, duplicate or out-of-order scope %q", name)
+		}
+	}
+	for _, method := range slackcatalog.All() {
+		for kind, scopes := range method.Scopes {
+			for _, name := range scopes {
+				if method.Name == "users.identity" && kind == "user" && name == "identity:read" {
+					continue
+				}
+				if !slices.Contains(names, name) {
+					t.Errorf("%s lists %q for %s tokens, missing from scopes.txt", method.Name, name, kind)
+				}
+			}
+		}
+	}
+}
+
 func TestCatalogContainsPublishedContracts(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {

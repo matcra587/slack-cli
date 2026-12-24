@@ -5,6 +5,7 @@ package slackcatalog
 import (
 	_ "embed"
 	"encoding/json"
+	"regexp"
 	"strings"
 	"sync"
 )
@@ -51,6 +52,21 @@ type Snapshot struct {
 	OfficialMethods  int      `json:"official_methods"`
 	SDKClientMethods int      `json:"sdk_client_methods"`
 	Methods          []Method `json:"methods"`
+}
+
+var scopeNameRE = regexp.MustCompile(`^[a-z][a-z0-9_]*(?:[.:-][a-z0-9_]+)*$`)
+
+// ValidScopeName checks the syntax of a Slack scope, including newly published names.
+func ValidScopeName(name string) bool {
+	return scopeNameRE.MatchString(name)
+}
+
+//go:embed scopes.txt
+var scopeIndex string
+
+// ScopeNames returns the sorted names from Slack's OAuth scope index.
+func ScopeNames() []string {
+	return strings.Fields(scopeIndex)
 }
 
 //go:embed methods.json

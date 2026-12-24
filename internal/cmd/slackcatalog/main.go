@@ -1,8 +1,9 @@
-// Command slackcatalog refreshes request metadata from Slack's official Markdown
-// method index and records the public client surface of the pinned Go SDK.
+// Command slackcatalog refreshes Slack's OAuth scope index, method metadata
+// and the public client surface of the pinned Go SDK.
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -32,17 +33,15 @@ func main() {
 }
 
 func run() error {
-	indexURL := flag.String("index", "https://docs.slack.dev/llms-sitemap.md", "official method sitemap URL or local snapshot path")
+	scopesOnly := flag.Bool("scopes-only", false, "refresh only the offline OAuth scope index")
+	indexURL := flag.String("index", "", "official index URL or local snapshot path")
 	docsDir := flag.String("docs-dir", "", "read method Markdown from an existing local snapshot directory")
 	sdkDir := flag.String("sdk-dir", "", "source directory of the pinned slack-go/slack module")
 	sdkVersion := flag.String("sdk-version", "v0.36.0", "version corresponding to sdk-dir")
 	date := flag.String("date", time.Now().UTC().Format(time.DateOnly), "source retrieval date (YYYY-MM-DD)")
-	output := flag.String("output", "internal/slackcatalog/methods.json", "output catalog")
+	output := flag.String("output", "", "output catalog path")
 	coveragePath := flag.String("coverage", "internal/slackcatalog/sdk.json", "output SDK coverage inventory")
 	flag.Parse()
-	if *sdkDir == "" {
-		return errors.New("-sdk-dir is required; use go list -m -f '{{.Dir}}' github.com/slack-go/slack")
-	}
 	if _, err := time.Parse(time.DateOnly, *date); err != nil {
 		return fmt.Errorf("invalid retrieval date: %w", err)
 	}
@@ -57,7 +56,14 @@ func run() error {
 			return nil
 		},
 	}
-	index, err := readIndex(ctx, client, *indexURL)
+	if *scopesOnly {
+		source := cmp.Or(*indexURL, "https://docs.slack.dev/reference/scopes.md")
+		return refreshScopes(ctx, client, source, cmp.Or(*output, "internal/slackcatalog/scopes.txt"))
+	}
+	if *sdkDir == "" {
+		return errors.New("-sdk-dir is required; use go list -m -f '{{.Dir}}' github.com/slack-go/slack")
+	}
+	index, err := readIndex(ctx, client, cmp.Or(*indexURL, "https://docs.slack.dev/llms-sitemap.md"))
 	if err != nil {
 		return err
 	}
@@ -78,7 +84,10 @@ func run() error {
 		GeneratedAt: *date, IndexURL: "https://docs.slack.dev/llms-sitemap.md", IndexHash: hash(index),
 		SDKVersion: *sdkVersion, OfficialMethods: len(urls), SDKClientMethods: len(coverage.Methods), Methods: methods,
 	}
-	return publishJSON([]jsonOutput{{*output, snapshot}, {*coveragePath, coverage}}, os.Rename)
+	return publishJSON([]jsonOutput{
+		{cmp.Or(*output, "internal/slackcatalog/methods.json"), snapshot},
+		{*coveragePath, coverage},
+	}, os.Rename)
 }
 
 func loadMethods(ctx context.Context, client *http.Client, urls []string, directory string) ([]slackcatalog.Method, error) {

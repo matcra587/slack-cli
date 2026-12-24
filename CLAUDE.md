@@ -14,7 +14,7 @@ blind mutation retries.
 - Tasks are defined in `mise/conf.d/tasks.development.toml` and `mise/tasks/`.
 - List tasks with `mise tasks`.
 - Run the main check with `mise run check`.
-- Run `mise run shell:check` for shell tasks, shared helpers, and the installer.
+- Run `mise run shell:check` for shell tasks, shared helpers, and workflow tests.
 - Run `mise run mise:check` for mise formatting and task definitions.
 - Run all uncached tests with `mise run test:all`.
 - Validate release config with `mise run release:check`.

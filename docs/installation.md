@@ -7,7 +7,6 @@ description: "Install, build, and upgrade slick on macOS, Linux, and Windows."
 `slick` ships as a single static Go binary. Pick the tab for your platform in
 [Quick start](#quick-start), or jump straight to a method:
 
-*   [One-line install](#one-line-install) — `curl | sh` on Linux & Apple Silicon macOS.
 *   [Homebrew](#homebrew) — recommended on macOS (Apple Silicon) and Linux.
 *   [Pre-built binaries](#pre-built-binaries) — checksummed, signed tarballs.
 *   [`go install`](#go-install) — any Go platform supported by slick's dependencies.
@@ -34,8 +33,8 @@ build. macOS requires version 13 (Ventura) or later, matching the
     `syscall.SIGWINCH` compilation blocker no longer applies.
 
     Native Windows runtime behavior has not yet been verified. The release
-    pipeline does not publish Windows archives, and the POSIX installer and
-    Homebrew instructions below target Linux and macOS.
+    pipeline does not publish Windows archives, and the Homebrew
+    instructions below target Linux and macOS.
 
     Source-build verification applies to this checkout. Tagged releases may use
     older dependencies: `go install …@latest` selects a published release, not
@@ -60,12 +59,8 @@ build. macOS requires version 13 (Ventura) or later, matching the
     brew install matcra587/tap/slick
     ```
 
-    No Homebrew? The one-line installer drops the binary into
-    `$HOME/.local/bin`. Re-run it to upgrade in place:
-
-    ```sh
-    curl -fsSL https://matcra587.github.io/slack-cli/install.sh | sh
-    ```
+    Without Homebrew, use a [signed release archive](#pre-built-binaries)
+    or [install with Go](#go-install).
 
 === "macOS"
 
@@ -76,12 +71,8 @@ build. macOS requires version 13 (Ventura) or later, matching the
     brew install matcra587/tap/slick
     ```
 
-    No Homebrew? The one-line installer drops the binary into
-    `$HOME/.local/bin`. Re-run it to upgrade in place:
-
-    ```sh
-    curl -fsSL https://matcra587.github.io/slack-cli/install.sh | sh
-    ```
+    Without Homebrew, use a [signed release archive](#pre-built-binaries)
+    or [install with Go](#go-install).
 
     !!! note "Intel macs"
         No `darwin/amd64` bottle or tarball is published. Use [`go
@@ -140,139 +131,53 @@ Installs the latest tagged release into `$(go env GOBIN)` (or
     instead, or build from a checkout via `mise run install` (which does set
     the ldflags).
 
-## One-line install
-
-For managed deployments, review `docs/install.sh` at an approved commit and
-run that local copy with `SLICK_VERSION` pinned to the approved release. The
-signature covers the release checksums. Piping the installer into a shell
-executes the downloaded script before it can verify anything.
-
-For Linux (amd64/arm64) and Apple Silicon macOS, a POSIX-sh installer hosted
-on this site does the download, verify, and install in one step:
-
-```sh
-curl -fsSL https://matcra587.github.io/slack-cli/install.sh | sh
-```
-
-It auto-detects OS and architecture, resolves the latest release, verifies the
-SHA-256 against the published `checksums.txt`, verifies the release workflow
-signature with `cosign`, and installs the binary to
-`$HOME/.local/bin`. Install `cosign` before running the script. The script prints a PATH-fix hint if that directory isn't
-already on your shell's `PATH`.
-
-!!! tip "Prefer Homebrew for managed upgrades"
-    The one-line installer has no upgrade command of its own — re-run it to
-    pick up the latest release. If you want `brew upgrade slick` style
-    managed updates, install with [Homebrew](#homebrew) instead.
-
-??? info "Environment overrides"
-
-    | Variable | Effect |
-    |---|---|
-    | `SLICK_VERSION` | Pin a specific release tag (e.g. `v0.5.9`). Default: latest. |
-    | `SLICK_INSTALL_DIR` | Install directory. Default: `$HOME/.local/bin`. Choose a trusted, writable directory. |
-    | `SLICK_NO_VERIFY` | Set to `1` to skip cosign verification when cosign is unavailable. SHA-256 still runs. |
-
-    Examples:
-
-    ```sh
-    # Pin a version
-    curl -fsSL https://matcra587.github.io/slack-cli/install.sh | SLICK_VERSION=v0.5.9 sh
-
-    # System-wide install
-    curl -fsSL https://matcra587.github.io/slack-cli/install.sh | SLICK_INSTALL_DIR=/usr/local/bin sudo -E sh
-    ```
-
-!!! warning "What `curl | sh` actually runs"
-    The installer's source lives at [`docs/install.sh`](https://github.com/matcra587/slack-cli/blob/main/docs/install.sh) — about 130 lines of POSIX sh.
-    Inspect it before piping into `sh` if you don't already trust the source:
-
-    ```sh
-    curl -fsSL https://matcra587.github.io/slack-cli/install.sh | less
-    ```
-
 ## Pre-built binaries
 
-GitHub Releases ship checksummed tarballs for Linux on amd64/arm64 and macOS
-on arm64 (Apple Silicon). The [one-line installer](#one-line-install) wraps
-the download/verify/install dance, but if you'd rather do it by hand —
-for a scripted pipeline, a stricter audit trail, or because you don't want
-to pipe `curl` into `sh` — the manual recipe is below.
+Each [release](https://github.com/matcra587/slack-cli/releases) includes
+archives for Linux amd64, Linux arm64, and macOS arm64. For CI, pin an
+approved release and verify the signature on `checksums.txt` before checking
+the archive and extracting `slick`.
 
-??? note "Manual download + SHA-256 verify"
+Download the archive, `checksums.txt`, and `checksums.txt.sigstore.json` for
+the same release into a new directory. Install [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
+and run the following in that directory using Bash or Zsh. This example uses
+Linux amd64. Set `platform` to `linux_arm64` or `darwin_arm64` as needed.
 
-    === "bash · zsh"
+```sh
+(
+    set -eu
+    version=v0.6.0
+    platform=linux_amd64
+    archive="slick_${version#v}_${platform}.tar.gz"
 
-        ```bash
-        VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
-            https://github.com/matcra587/slack-cli/releases/latest | sed 's#.*/tag/##')
-        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
-        ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+    repo=https://github.com/matcra587/slack-cli
+    workflow="$repo/.github/workflows/release.yml"
+    cosign verify-blob \
+        --bundle checksums.txt.sigstore.json \
+        --certificate-identity "$workflow@refs/tags/$version" \
+        --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+        checksums.txt
+    awk -v file="$archive" '$2 == file { print $1 "  " file }' checksums.txt \
+        > selected-checksum.txt
+    if command -v sha256sum >/dev/null; then
+        sha256sum -c selected-checksum.txt
+    else
+        shasum -a 256 -c selected-checksum.txt
+    fi
+    tar xzf "$archive" slick
+    mkdir -p "$HOME/.local/bin"
+    install -m 0755 slick "$HOME/.local/bin/slick"
+)
+```
 
-        curl -fsSLO "https://github.com/matcra587/slack-cli/releases/download/${VERSION}/slick_${VERSION#v}_${OS}_${ARCH}.tar.gz"
-        curl -fsSLO "https://github.com/matcra587/slack-cli/releases/download/${VERSION}/checksums.txt"
-        grep "_${OS}_${ARCH}.tar.gz$" checksums.txt | sha256sum -c
-
-        tar xzf "slick_${VERSION#v}_${OS}_${ARCH}.tar.gz"
-        sudo install slick /usr/local/bin/
-        ```
-
-    === "fish"
-
-        ```fish
-        set VERSION (curl -fsSLI -o /dev/null -w '%{url_effective}' \
-            https://github.com/matcra587/slack-cli/releases/latest | string replace -r '.*/tag/' '')
-        set OS (uname -s | string lower)
-        set ARCH (uname -m | string replace x86_64 amd64 | string replace aarch64 arm64)
-        set NUM (string replace -r '^v' '' $VERSION)
-        set TARBALL (printf 'slick_%s_%s_%s.tar.gz' $NUM $OS $ARCH)
-
-        curl -fsSLO "https://github.com/matcra587/slack-cli/releases/download/$VERSION/$TARBALL"
-        curl -fsSLO "https://github.com/matcra587/slack-cli/releases/download/$VERSION/checksums.txt"
-        grep (printf '_%s_%s.tar.gz$' $OS $ARCH) checksums.txt | sha256sum -c
-
-        tar xzf $TARBALL
-        sudo install slick /usr/local/bin/
-        ```
-
-??? note "Cosign signature verification"
-
-    `checksums.txt` is signed with [cosign](https://github.com/sigstore/cosign)
-    keyless signing — a `checksums.txt.sigstore.json` bundle ships next to
-    the release artifacts. The [one-line installer](#one-line-install)
-    requires cosign and a valid bundle by default. To verify by hand:
-
-    === "bash · zsh"
-
-        ```bash
-        curl -fsSLO "https://github.com/matcra587/slack-cli/releases/download/${VERSION}/checksums.txt.sigstore.json"
-        cosign verify-blob \
-            --bundle checksums.txt.sigstore.json \
-            --certificate-identity "https://github.com/matcra587/slack-cli/.github/workflows/release.yml@refs/tags/$VERSION" \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            checksums.txt
-        ```
-
-    === "fish"
-
-        ```fish
-        curl -fsSLO "https://github.com/matcra587/slack-cli/releases/download/$VERSION/checksums.txt.sigstore.json"
-        cosign verify-blob \
-            --bundle checksums.txt.sigstore.json \
-            --certificate-identity "https://github.com/matcra587/slack-cli/.github/workflows/release.yml@refs/tags/$VERSION" \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            checksums.txt
-        ```
-
-    The archives themselves are not individually signed; the checksum bundle
-    covers them transitively.
+Add `$HOME/.local/bin` to your `PATH` and run `slick version` to confirm the release.
 
 ## From source
 
 ```sh
 git clone https://github.com/matcra587/slack-cli
 cd slack-cli
-mise install                  # provision pinned toolchain
+mise install --locked         # provision pinned toolchain
 mise run install              # go install ./cmd/slick with version metadata
 slick version
 ```

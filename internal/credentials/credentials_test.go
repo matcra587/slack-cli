@@ -3,6 +3,8 @@ package credentials_test
 import (
 	"context"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -140,10 +142,33 @@ func TestCredentialTokenResolverReadsStructuredOnePasswordSecret(t *testing.T) {
 	}
 }
 
-func TestCredentialTokenResolverRefreshesExpiringKeychainCredential(t *testing.T) {
+type concurrentReaders struct {
+	*config.MemoryCredentialStore
+	reads atomic.Int32
+	ready chan struct{}
+}
+
+// Both callers must observe the same expired credential before either can refresh.
+func (s *concurrentReaders) Get(service, name string) (string, error) {
+	secret, err := s.MemoryCredentialStore.Get(service, name)
+	switch s.reads.Add(1) {
+	case 1:
+		select {
+		case <-s.ready:
+		case <-time.After(5 * time.Second):
+			return "", context.DeadlineExceeded
+		}
+	case 2:
+		close(s.ready)
+	}
+	return secret, err
+}
+
+func TestCredentialTokenResolverRefreshesExpiringKeychainCredentialOnce(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	now := time.Date(2026, 5, 3, 20, 10, 0, 0, time.UTC)
 	expiresAt := now.Add(time.Minute)
-	store := config.NewMemoryCredentialStore()
+	store := &concurrentReaders{MemoryCredentialStore: config.NewMemoryCredentialStore(), ready: make(chan struct{})}
 	secret, err := config.EncodeCredential(config.CredentialPayload{
 		AccessToken:  "xoxp-old",
 		RefreshToken: "refresh-old",
@@ -174,21 +199,29 @@ func TestCredentialTokenResolverRefreshesExpiringKeychainCredential(t *testing.T
 		},
 	})
 
-	token, err := (credentials.CredentialTokenResolver{
+	resolver := credentials.CredentialTokenResolver{
 		Store:        store,
 		SlackBaseURL: server.BaseURL(),
 		Now:          func() time.Time { return now },
-	}).ResolveToken(context.Background(), config.WorkspaceProfile{
+	}
+	profile := config.WorkspaceProfile{
 		Name:      "default",
 		TeamID:    "T123",
 		TokenType: config.TokenTypeUser,
 		TokenRef:  "keychain:slack-cli/default",
-	})
-	if err != nil {
-		t.Fatalf("ResolveToken returned error: %v", err)
 	}
-	if token != "xoxp-new" {
-		t.Fatalf("token = %q, want xoxp-new", token)
+	var callers sync.WaitGroup
+	for range 2 {
+		callers.Go(func() {
+			token, err := resolver.ResolveConfiguredToken(t.Context(), profile)
+			if err != nil || token != "xoxp-new" {
+				t.Errorf("caller did not receive the refreshed credential: %v", err)
+			}
+		})
+	}
+	callers.Wait()
+	if n := len(server.Requests("oauth.v2.access")); n != 1 {
+		t.Fatalf("got %d refresh requests, want one", n)
 	}
 	updatedSecret, err := store.Get("slack-cli", "default")
 	if err != nil {
@@ -207,7 +240,6 @@ func TestCredentialTokenResolverRefreshesExpiringKeychainCredential(t *testing.T
 }
 
 func TestCredentialTokenResolverRefreshPropagatesCancelledContext(t *testing.T) {
-	// Verify that a canceled context propagates through resolveStoredCredential into oauthRefreshToken.
 	now := time.Date(2026, 5, 3, 20, 10, 0, 0, time.UTC)
 	expiresAt := now.Add(time.Minute)
 	store := config.NewMemoryCredentialStore()

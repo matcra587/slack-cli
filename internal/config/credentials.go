@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zalando/go-keyring"
@@ -94,6 +95,7 @@ func (KeyringCredentialStore) Delete(service, user string) error {
 }
 
 type MemoryCredentialStore struct {
+	mu      sync.Mutex
 	secrets map[string]string
 }
 
@@ -102,11 +104,15 @@ func NewMemoryCredentialStore() *MemoryCredentialStore {
 }
 
 func (s *MemoryCredentialStore) Set(service, user, secret string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.secrets[service+"\x00"+user] = secret
 	return nil
 }
 
 func (s *MemoryCredentialStore) Get(service, user string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	secret, ok := s.secrets[service+"\x00"+user]
 	if !ok {
 		return "", ErrCredentialNotFound
@@ -115,6 +121,8 @@ func (s *MemoryCredentialStore) Get(service, user string) (string, error) {
 }
 
 func (s *MemoryCredentialStore) Delete(service, user string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	key := service + "\x00" + user
 	if _, ok := s.secrets[key]; !ok {
 		return ErrCredentialNotFound

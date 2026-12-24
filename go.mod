@@ -13,6 +13,7 @@ require (
 	github.com/gechr/clog v0.19.3
 	github.com/gechr/primer v0.3.2
 	github.com/gechr/x v0.8.5
+	github.com/gofrs/flock v0.13.2
 	github.com/google/uuid v1.6.0
 	github.com/matcra587/docent v0.4.1
 	github.com/slack-go/slack v0.36.0
@@ -121,7 +122,6 @@ require (
 	github.com/goccy/go-yaml v1.19.2 // indirect
 	github.com/godbus/dbus/v5 v5.2.4 // indirect
 	github.com/godoc-lint/godoc-lint v0.11.4 // indirect
-	github.com/gofrs/flock v0.13.2 // indirect
 	github.com/golangci/asciicheck v0.5.0 // indirect
 	github.com/golangci/dupl v0.0.0-20260401084720-c99c5cf5c202 // indirect
 	github.com/golangci/go-printf-func-name v0.1.1 // indirect

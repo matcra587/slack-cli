@@ -216,7 +216,10 @@ OAuth exchange and saved-token refresh reject redirects by default. Replies
 need an explicit, consistent acknowledgement, a nonempty token without
 whitespace, and valid whole-second expiry values. Negative, null or
 unrepresentable expiry values are rejected. Responses are limited to 8 MiB.
-Rejected refresh replies leave the saved credential intact.
+Rejected refresh replies leave the saved credential intact. Commands sharing
+a local cache directory take turns refreshing the same keychain entry. Each
+waits up to 30 seconds for the lock and checks for an updated token before
+contacting Slack.
 
 1.  slick opens the Slack authorize URL in the default browser and listens on
    the configured local port.

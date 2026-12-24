@@ -3,14 +3,17 @@ package credentials
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/gofrs/flock"
 	"github.com/matcra587/slack-cli/internal/config"
 	slackgo "github.com/slack-go/slack"
 )
@@ -140,6 +143,23 @@ func (r CredentialTokenResolver) resolveStoredCredential(ctx context.Context, na
 	if !r.credentialNeedsRefresh(credential) {
 		return credential.AccessToken, nil
 	}
+	lock, err := refreshLock(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = lock.Close() }()
+	// Another process may have rotated the refresh token while we waited.
+	secret, err = r.Store.Get("slack-cli", name)
+	if err != nil {
+		return "", err
+	}
+	credential, err = config.DecodeCredential(secret)
+	if err != nil {
+		return "", err
+	}
+	if !r.credentialNeedsRefresh(credential) {
+		return credential.AccessToken, nil
+	}
 	if credential.ClientID == "" || credential.RefreshToken == "" {
 		return "", errors.New("credential is expiring and cannot be refreshed")
 	}
@@ -158,6 +178,32 @@ func (r CredentialTokenResolver) resolveStoredCredential(ctx context.Context, na
 		}
 	}
 	return updated.AccessToken, nil
+}
+
+func refreshLock(ctx context.Context, name string) (*flock.Flock, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return nil, err
+	}
+	dir = filepath.Join(dir, "slick", "~locks")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	path := filepath.Join(dir, fmt.Sprintf("%x.lock", sha256.Sum256([]byte(name))))
+	lock := flock.New(path, flock.SetPermissions(0o600))
+	wait, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	ok, err := lock.TryLockContext(wait, 50*time.Millisecond)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, errors.New("credential refresh lock unavailable")
+	}
+	return lock, nil
 }
 
 func (r CredentialTokenResolver) credentialNeedsRefresh(credential config.CredentialPayload) bool {

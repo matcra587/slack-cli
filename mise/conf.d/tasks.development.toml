@@ -152,8 +152,8 @@ run = "rm -rf bin dist coverage.out"
 [tasks."docs:serve"]
 description = "Serve the documentation site with live reload"
 raw_args = true
-run = "uvx --python 3.15 --from zensical==0.1.1 zensical serve -f zensical.toml --dev-addr 127.0.0.1:4000"
+run = "zensical serve -f zensical.toml --dev-addr 127.0.0.1:4000"
 
 [tasks."docs:build"]
 description = "Build the documentation site with strict validation"
-run = "uvx --python 3.15 --from zensical==0.1.1 zensical build --clean --strict -f zensical.toml"
+run = "zensical build --clean --strict -f zensical.toml"

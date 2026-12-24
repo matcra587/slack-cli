@@ -35,10 +35,10 @@ jobs:
 
       - name: Install mise
         # @clover: constraint=major tags=mise-action
-        uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           # clover: provider=github repository=jdx/mise constraint=major
-          version: '2026.11.9'
+          version: '2026.12.16'
           github_token: ${{ secrets.GITHUB_TOKEN }}
           install_args: --locked
           cache: false
@@ -85,7 +85,7 @@ jobs:
       contents: read
     with:
       # clover: provider=github repository=golangci/golangci-lint constraint=major
-      golangci-version: v2.15.0
+      golangci-version: v2.16.0
       test-args: '-shuffle=on -count=1 ./...'
 
   md-lint:

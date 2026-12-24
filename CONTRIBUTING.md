@@ -25,7 +25,9 @@ zizmor --persona pedantic --offline --no-progress --color never .github/
 
 ## Documentation
 
-The docs tasks use the pinned uv and Zensical versions from this repository:
+Mise installs Zensical with uv and a private Python runtime. When updating
+the docs tools, commit `mise/mise.lock` together with the generated files in
+`mise/.mise/locks/pypi-zensical/`. Both docs tasks use that environment.
 
 ```sh
 mise run docs:build

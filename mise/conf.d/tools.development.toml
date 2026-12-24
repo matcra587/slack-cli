@@ -13,3 +13,4 @@ hk = "latest"
 pkl = "latest"
 shellcheck = "latest"
 uv = "latest"
+"pypi:zensical" = { version = "latest", python = "3.15" }

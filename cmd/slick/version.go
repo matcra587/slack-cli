@@ -39,7 +39,7 @@ func humanBuildTime(buildTime string) string {
 	if err != nil {
 		return buildTime
 	}
-	return human.FormatTimeAgo(parsed)
+	return human.FormatRelativeTime(parsed)
 }
 
 func newVersionCommand(runtime *RootRuntime) *cobra.Command {

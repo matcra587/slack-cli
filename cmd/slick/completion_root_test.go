@@ -8,6 +8,8 @@ import (
 
 	"github.com/gechr/clib/complete"
 	clicompletion "github.com/matcra587/slack-cli/internal/cli/completion"
+	climanifest "github.com/matcra587/slack-cli/internal/cli/manifest"
+	"github.com/matcra587/slack-cli/internal/slackcatalog"
 	"github.com/spf13/cobra"
 )
 
@@ -109,9 +111,6 @@ func TestCompletionGeneratorAnnotatesCommonSlackFlags(t *testing.T) {
 	})
 
 	manifestTemplate := completionSub(t, gen.Subs, "manifest", "template")
-	assertCompletionSpec(t, manifestTemplate.Specs, "preset", func(spec complete.Spec) bool {
-		return slices.Contains(spec.Values, "messaging") && slices.Contains(spec.Values, "readonly")
-	})
 	assertCompletionSpec(t, manifestTemplate.Specs, "type", func(spec complete.Spec) bool {
 		return slices.Contains(spec.Values, "user") && slices.Contains(spec.Values, "bot") && slices.Contains(spec.Values, "both")
 	})
@@ -145,6 +144,35 @@ func TestCompletionGeneratorAnnotatesCommonSlackFlags(t *testing.T) {
 	cacheClear := completionSub(t, gen.Subs, "cache", "clear")
 	if got := cacheClear.DynamicArgs; !slices.Equal(got, []string{"cache_resource"}) {
 		t.Fatalf("cache clear dynamic args = %#v, want cache_resource", got)
+	}
+}
+
+func TestOAuthCompletionMatchesOfflineScopesAndPresets(t *testing.T) {
+	gen := clicompletion.Generator(NewRootCommand())
+	login := completionSub(t, gen.Subs, "auth", "login")
+	template := completionSub(t, gen.Subs, "manifest", "template")
+	names := slackcatalog.ScopeNames()
+	presets := climanifest.PresetNames()
+	checkPresets := func(spec complete.Spec) bool {
+		for _, name := range presets {
+			if !slices.Contains(spec.Values, name) || !slices.Contains(spec.Values, "-"+name) {
+				return false
+			}
+		}
+		return spec.CommaList
+	}
+	assertCompletionSpec(t, login.Specs, "scope-preset", checkPresets)
+	assertCompletionSpec(t, template.Specs, "preset", checkPresets)
+	for _, preset := range presets {
+		scopes, err := climanifest.PresetScopes(preset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, scope := range scopes {
+			if !slices.Contains(names, scope) {
+				t.Errorf("preset %s includes %q, missing from offline completion", preset, scope)
+			}
+		}
 	}
 }
 

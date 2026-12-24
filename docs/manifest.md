@@ -51,7 +51,7 @@ does not create Slack apps; it generates the manifest text.
     | `-N`, `--name` | `<NAME>` | App display name, 1–35 characters |
     | `-d`, `--description` | `<TEXT>` | Short app description, up to 140 characters |
     | `-L`, `--long-description` | `<TEXT>` | Long app description, 175–4000 characters when supplied |
-    | `-p`, `--preset` | `<PRESET>` | Scope preset: readonly, messaging, files, search, organize, or full |
+    | `-p`, `--preset` | `<PRESET>` | Comma-separated presets and exclusions (default `messaging`) |
     | `-t`, `--type` | `<TYPE>` | Auth shape: user, bot, or both |
     | `-B`, `--background-color` | `<#RGB>` or `<#RRGGBB>` | App background color in hexadecimal |
     | `-S`, `--bot-scope` | `<SCOPE>…` | Override bot OAuth scope |
@@ -73,46 +73,56 @@ it; local checks do not prove that Slack will accept every supplied setting.
 
 ### Presets
 
-| Preset | Summary |
-|--------|---------|
-| `readonly` | Read conversations, reactions, and users without mutation scopes. |
-| `messaging` | Default. Readonly plus send/edit/delete messages and DMs, manage reactions. |
-| `files` | Messaging plus file upload (`files:write`). |
-| `search` | Readonly plus workspace message search (`search:read`, user-token only). |
-| `organize` | DND, pins and channel link bookmarks. |
-| `full` | Messaging, files, search, profile status, DND, pins and bookmarks. |
+Use the same selection for `manifest template --preset` and
+[`auth login --scope-preset`](auth.md#oauth-scopes). The default is `messaging`,
+which includes direct messages and email lookup.
 
-??? note "Scope matrix"
+*   `messaging,search` adds only `search:read` to the default.
+*   `messaging,-dms` drops all six `im:*` and `mpim:*` permissions and keeps email lookup.
+*   `channels` leaves out both the DM permissions and email lookup.
+*   `post,search-only` requests just `chat:write` and `search:read`.
 
-    Authoritative per-preset scope set, derived from
-    [`internal/cli/manifest/manifest.go`](https://github.com/matcra587/slack-cli/blob/main/internal/cli/manifest/manifest.go):
+Slick combines the selected presets, removes duplicates, then subtracts every
+preset prefixed with `-`. Order does not matter. At least one scope must remain.
+Excluding `dms` still leaves any separately requested [workspace search](https://docs.slack.dev/reference/scopes/search.read/)
+or [message posting](https://docs.slack.dev/reference/scopes/chat.write/) permissions in place.
 
-    | Scope | `readonly` | `messaging` | `files` | `search` | `organize` | `full` |
-    |---|:-:|:-:|:-:|:-:|:-:|:-:|
-    | `bookmarks:read` |   |   |   |   | ✓ | ✓ |
-    | `bookmarks:write` |   |   |   |   | ✓ | ✓ |
-    | `channels:history` | ✓ | ✓ | ✓ | ✓ |   | ✓ |
-    | `channels:read` | ✓ | ✓ | ✓ | ✓ |   | ✓ |
-    | `chat:write` |   | ✓ | ✓ |   |   | ✓ |
-    | `dnd:read` |   |   |   |   | ✓ | ✓ |
-    | `dnd:write` |   |   |   |   | ✓ | ✓ |
-    | `files:write` |   |   | ✓ |   |   | ✓ |
-    | `groups:history` | ✓ | ✓ | ✓ | ✓ |   | ✓ |
-    | `groups:read` | ✓ | ✓ | ✓ | ✓ |   | ✓ |
-    | `im:history` | ✓ | ✓ | ✓ | ✓ |   | ✓ |
-    | `im:read` | ✓ | ✓ | ✓ | ✓ |   | ✓ |
-    | `im:write` |   | ✓ | ✓ |   |   | ✓ |
-    | `mpim:history` | ✓ | ✓ | ✓ | ✓ |   | ✓ |
-    | `mpim:read` | ✓ | ✓ | ✓ | ✓ |   | ✓ |
-    | `mpim:write` |   | ✓ | ✓ |   |   | ✓ |
-    | `pins:read` |   |   |   |   | ✓ | ✓ |
-    | `pins:write` |   |   |   |   | ✓ | ✓ |
-    | `reactions:read` | ✓ | ✓ | ✓ | ✓ |   | ✓ |
-    | `reactions:write` |   | ✓ | ✓ |   |   | ✓ |
-    | `search:read` |   |   |   | ✓ |   | ✓ |
-    | `users.profile:write` |   |   |   |   |   | ✓ |
-    | `users:read` | ✓ | ✓ | ✓ | ✓ |   | ✓ |
-    | `users:read.email` |   | ✓ | ✓ |   |   | ✓ |
+#### Workflows
+
+| Preset | Use | OAuth scopes |
+|--------|-----|--------------|
+| `public-reader` | List public channels and read their history. | `channels:history`, `channels:read` |
+| `notifications` | Look up public channels and post without reading history. | `channels:read`, `chat:write` |
+| `channels` | Read public and private channels, post, react and look up users. | `channels:history`, `channels:read`, `chat:write`, `groups:history`, `groups:read`, `reactions:read`, `reactions:write`, `users:read` |
+| `assistant` | Add workspace search to `channels`. | `channels:history`, `channels:read`, `chat:write`, `groups:history`, `groups:read`, `reactions:read`, `reactions:write`, `search:read`, `users:read` |
+
+#### Tasks
+
+| Preset | Use | OAuth scopes |
+|--------|-----|--------------|
+| `post` | Send, edit and delete messages by conversation ID. | `chat:write` |
+| `dm-send` | Open and send DMs by user ID. | `chat:write`, `im:write`, `mpim:write` |
+| `dms` | List, read and open direct and group DMs. Add `post` to send. | `im:history`, `im:read`, `im:write`, `mpim:history`, `mpim:read`, `mpim:write` |
+| `reactions` | List, add and remove reactions. | `reactions:read`, `reactions:write` |
+| `upload` | Upload files. | `files:write` |
+| `search-only` | Search workspace messages. | `search:read` |
+| `status` | Set or clear your profile status. | `users.profile:write` |
+| `dnd` | Read and manage notification pauses. | `dnd:read`, `dnd:write` |
+| `pins` | List, add and remove pins. | `pins:read`, `pins:write` |
+| `bookmarks` | List, add, edit and remove bookmarks. | `bookmarks:read`, `bookmarks:write` |
+
+#### Bundles
+
+| Preset | Use | OAuth scopes |
+|--------|-----|--------------|
+| `readonly` | Read channels, DMs, reactions and users. | `channels:history`, `channels:read`, `groups:history`, `groups:read`, `im:history`, `im:read`, `mpim:history`, `mpim:read`, `reactions:read`, `users:read` |
+| `messaging` | Default. Add posting, DM creation, reactions and email lookup to `readonly`. | `channels:history`, `channels:read`, `chat:write`, `groups:history`, `groups:read`, `im:history`, `im:read`, `im:write`, `mpim:history`, `mpim:read`, `mpim:write`, `reactions:read`, `reactions:write`, `users:read`, `users:read.email` |
+| `files` | Add file uploads to `messaging`. | `channels:history`, `channels:read`, `chat:write`, `files:write`, `groups:history`, `groups:read`, `im:history`, `im:read`, `im:write`, `mpim:history`, `mpim:read`, `mpim:write`, `reactions:read`, `reactions:write`, `users:read`, `users:read.email` |
+| `search` | Add workspace search to `readonly`. | `channels:history`, `channels:read`, `groups:history`, `groups:read`, `im:history`, `im:read`, `mpim:history`, `mpim:read`, `reactions:read`, `search:read`, `users:read` |
+| `organize` | Combine `dnd`, `pins` and `bookmarks`. | `bookmarks:read`, `bookmarks:write`, `dnd:read`, `dnd:write`, `pins:read`, `pins:write` |
+| `full` | Combine all Slick task scopes. | `bookmarks:read`, `bookmarks:write`, `channels:history`, `channels:read`, `chat:write`, `dnd:read`, `dnd:write`, `files:write`, `groups:history`, `groups:read`, `im:history`, `im:read`, `im:write`, `mpim:history`, `mpim:read`, `mpim:write`, `pins:read`, `pins:write`, `reactions:read`, `reactions:write`, `search:read`, `users.profile:write`, `users:read`, `users:read.email` |
+
+#### Token types and overrides
 
 `--type user` is the normal choice — the CLI acts as you. Use `--type bot`
 only when messages should originate from the app's bot user. `--type both`

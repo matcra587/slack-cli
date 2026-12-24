@@ -52,7 +52,7 @@ Goal: Workspace-wide message search — the only way to find content without alr
 
 | Symptom | Cause | Next |
 |---|---|---|
-| `auth_failure: missing_scope` (`search:read`) | Bot-token profile or manifest without user-scope search | → `auth_setup` with `--preset search` and `--type user` |
+| `auth_failure: missing_scope` (`search:read`) | Bot-token profile or manifest without user-scope search | → `auth_setup` with `--preset search-only --type user` and matching OAuth `--scope-preset search-only` |
 | Zero matches but you know the message exists | Slack search index lag (can be minutes) | Retry later; or → `read_history` if you know the channel |
 
 ## Next

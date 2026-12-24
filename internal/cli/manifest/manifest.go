@@ -77,12 +77,6 @@ type scopeReason struct {
 	Reason string
 }
 
-type templatePreset struct {
-	Name        string
-	Description string
-	Scopes      []string
-}
-
 func newTemplateCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	opts := templateOptions{
 		Name:            "slack-cli",
@@ -105,7 +99,8 @@ func newTemplateCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	cmd.Flags().StringVarP(&opts.Name, "name", "N", opts.Name, "App display name (1-35 characters)")
 	cmd.Flags().StringVarP(&opts.Description, "description", "d", opts.Description, "Short app description (up to 140 characters)")
 	cmd.Flags().StringVarP(&opts.LongDescription, "long-description", "L", "", "Long app description (175-4000 characters when supplied)")
-	cmd.Flags().StringVarP(&opts.Preset, "preset", "p", opts.Preset, "Scope preset: readonly, messaging, files, search, organize, or full")
+	cmd.Flags().StringVarP(&opts.Preset, "preset", "p", opts.Preset,
+		"Combine or subtract scope presets (default messaging)")
 	cmd.Flags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
 		if name == "template" {
 			return pflag.NormalizedName("preset")
@@ -129,7 +124,7 @@ func templateHelpFunc(renderer *help.Renderer) func(*cobra.Command, []string) {
 		sections = append(sections, help.Section{
 			Title: "Templates",
 			Content: []help.Content{
-				help.Text("Presets pick least-privilege scope sets. Use --user-scope or --bot-scope to replace the selected preset."),
+				help.Text("Combine presets with commas. Prefix a preset with - to remove its scopes, e.g. messaging,-dms."),
 				templatePresetHelp(),
 			},
 		})
@@ -288,133 +283,7 @@ func userTokenOnlyScope(scope string) bool {
 	return scope == "search:read" || scope == "users.profile:write" || scope == "dnd:write"
 }
 
-func templatePresets() []templatePreset {
-	return []templatePreset{
-		{
-			Name:        "readonly",
-			Description: "Read conversations, reactions, and users without mutation scopes.",
-			Scopes: []string{
-				"channels:history",
-				"channels:read",
-				"groups:history",
-				"groups:read",
-				"im:history",
-				"im:read",
-				"mpim:history",
-				"mpim:read",
-				"reactions:read",
-				"users:read",
-			},
-		},
-		{
-			Name:        "messaging",
-			Description: "Default. Read conversations, send messages and DMs, and manage reactions.",
-			Scopes: []string{
-				"channels:history",
-				"channels:read",
-				"chat:write",
-				"groups:history",
-				"groups:read",
-				"im:history",
-				"im:read",
-				"im:write",
-				"mpim:history",
-				"mpim:read",
-				"mpim:write",
-				"reactions:read",
-				"reactions:write",
-				"users:read",
-				"users:read.email",
-			},
-		},
-		{
-			Name:        "files",
-			Description: "Messaging plus file upload support.",
-			Scopes: []string{
-				"channels:history",
-				"channels:read",
-				"chat:write",
-				"files:write",
-				"groups:history",
-				"groups:read",
-				"im:history",
-				"im:read",
-				"im:write",
-				"mpim:history",
-				"mpim:read",
-				"mpim:write",
-				"reactions:read",
-				"reactions:write",
-				"users:read",
-				"users:read.email",
-			},
-		},
-		{
-			Name:        "search",
-			Description: "Readonly plus workspace message search.",
-			Scopes: []string{
-				"channels:history",
-				"channels:read",
-				"groups:history",
-				"groups:read",
-				"im:history",
-				"im:read",
-				"mpim:history",
-				"mpim:read",
-				"reactions:read",
-				"search:read",
-				"users:read",
-			},
-		},
-		{
-			Name:        "organize",
-			Description: "Read and manage notification pauses, pins and channel bookmarks.",
-			Scopes:      []string{"bookmarks:read", "bookmarks:write", "dnd:read", "dnd:write", "pins:read", "pins:write"},
-		},
-		{
-			Name:        "full",
-			Description: "All supported task scopes, including notification and channel organization.",
-			Scopes: []string{
-				"bookmarks:read", "bookmarks:write", "dnd:read", "dnd:write", "pins:read", "pins:write",
-				"channels:history",
-				"channels:read",
-				"chat:write",
-				"files:write",
-				"groups:history",
-				"groups:read",
-				"im:history",
-				"im:read",
-				"im:write",
-				"mpim:history",
-				"mpim:read",
-				"mpim:write",
-				"reactions:read",
-				"reactions:write",
-				"search:read",
-				"users:read",
-				"users:read.email",
-				"users.profile:write",
-			},
-		},
-	}
-}
-
-// PresetScopes returns the OAuth scopes for the given manifest preset name.
-func PresetScopes(template string) ([]string, error) {
-	template = strings.ToLower(strings.TrimSpace(template))
-	if template == "" {
-		template = DefaultPreset
-	}
-	for _, preset := range templatePresets() {
-		if preset.Name == template {
-			return slices.Clone(preset.Scopes), nil
-		}
-	}
-	return nil, errors.New("template must be readonly, messaging, files, search, organize, or full")
-}
-
 func templatePresetHelp() help.CommandGroup {
-	presets := templatePresets()
 	out := make(help.CommandGroup, 0, len(presets))
 	for _, preset := range presets {
 		out = append(out, help.Command{Name: preset.Name, Desc: preset.Description})

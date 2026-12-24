@@ -14,7 +14,9 @@ import (
 
 func TestBinaryManifestFormatsPreservePresetScopes(t *testing.T) {
 	binary := buildSlackBinary(t)
-	for _, preset := range []string{"readonly", "messaging", "files", "search", "full"} {
+	for _, preset := range []string{
+		"readonly", "messaging", "files", "search", "messaging,search", "messaging,-dms", "full",
+	} {
 		for _, kind := range []string{"user", "bot", "both"} {
 			for _, format := range []string{"json", "yaml", "yml"} {
 				for _, mode := range []string{"json", "compact", "human"} {
@@ -238,6 +240,13 @@ func publishedManifestScopes(preset string) []string {
 		return readonly
 	case "messaging":
 		return messaging
+	case "messaging,search":
+		return append(messaging, "search:read")
+	case "messaging,-dms":
+		return []string{
+			"channels:history", "channels:read", "groups:history", "groups:read", "chat:write",
+			"reactions:read", "reactions:write", "users:read", "users:read.email",
+		}
 	case "files":
 		return append(messaging, "files:write")
 	case "search":

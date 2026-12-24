@@ -207,7 +207,8 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	loginCmd.Flags().StringVarP(&oauthRedirectURL, "oauth-redirect-url", "r", defaultOAuthRedirectURL(), "Slack OAuth redirect URL configured on the app")
 	loginCmd.Flags().StringVarP(&oauthCallbackPort, "oauth-callback-port", "p", "", "Local OAuth callback port; use 0 for an OS-assigned port")
 	loginCmd.Flags().BoolVarP(&force, "force", "F", false, "Overwrite an existing authenticated profile")
-	loginCmd.Flags().StringVarP(&scopePreset, "scope-preset", "P", climanifest.DefaultPreset, "OAuth user scopes: readonly, messaging, files, search, organize, or full")
+	loginCmd.Flags().StringVarP(&scopePreset, "scope-preset", "P", climanifest.DefaultPreset,
+		"Combine OAuth presets, e.g. messaging,-dms (default messaging)")
 	_ = loginCmd.Flags().MarkHidden("workspace-name")
 	loginCmd.Flags().SetNormalizeFunc(func(_ *pflag.FlagSet, name string) pflag.NormalizedName {
 		switch name {

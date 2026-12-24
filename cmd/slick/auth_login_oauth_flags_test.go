@@ -10,21 +10,40 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	climanifest "github.com/matcra587/slack-cli/internal/cli/manifest"
 	"github.com/matcra587/slack-cli/internal/config"
 )
 
 func TestAuthLoginOAuthShortFlagsUseExactPKCECallback(t *testing.T) {
-	for _, port := range []bool{true, false} {
-		name := "redirect with bot token"
-		if port {
-			name = "port with user token"
-		}
-		t.Run(name, func(t *testing.T) {
+	messaging, err := climanifest.PresetScopes("messaging")
+	if err != nil {
+		t.Fatal(err)
+	}
+	combined := append(slices.Clone(messaging), "search:read")
+	slices.Sort(combined)
+	for _, tc := range []struct {
+		name        string
+		port        bool
+		flags, want []string
+	}{
+		{"redirect with bot token", false, nil, messaging},
+		{"port with user token", true, []string{"-P", "messaging,search"}, combined},
+		{
+			"exclude DMs", true,
+			[]string{"-P", "messaging,-dms"},
+			[]string{
+				"channels:history", "channels:read", "chat:write", "groups:history", "groups:read",
+				"reactions:read", "reactions:write", "users:read", "users:read.email",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int32
 			var redirect, challenge string
 			client := &http.Client{Transport: authStatusTransport(func(r *http.Request) (*http.Response, error) {
@@ -37,7 +56,7 @@ func TestAuthLoginOAuthShortFlagsUseExactPKCECallback(t *testing.T) {
 					t.Error("OAuth short flags changed PKCE exchange method, encoding, client, callback or secret-free authentication")
 				}
 				body := `{"ok":true,"access_token":"xoxb-synthetic-oauth","token_type":"bot","refresh_token":"xoxe-synthetic-refresh","expires_in":3600,"team":{"id":"T_OAUTH","name":"OAuth Team"},"unknown_secret":"synthetic-private-oauth-data"}`
-				if port {
+				if tc.port {
 					body = `{"ok":true,"access_token":"xoxb-unselected-synthetic-token","authed_user":{"id":"U_ACTOR","access_token":"xoxe.xoxp-synthetic-oauth","refresh_token":"xoxe-synthetic-refresh","expires_in":3600},"team":{"id":"T_OAUTH","name":"OAuth Team"},"unknown_secret":"synthetic-private-oauth-data"}`
 				}
 				return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
@@ -50,8 +69,14 @@ func TestAuthLoginOAuthShortFlagsUseExactPKCECallback(t *testing.T) {
 				query := authorize.Query()
 				redirect, challenge = query.Get("redirect_uri"), query.Get("code_challenge")
 				callback, err := url.Parse(redirect)
-				if err != nil || callback.Hostname() == "" || (callback.Hostname() != "127.0.0.1" && callback.Hostname() != "localhost") || callback.Port() == "0" || callback.Port() == "" || callback.Path != "/callback" || challenge == "" || query.Get("code_challenge_method") != "S256" || query.Get("client_id") != "synthetic-client" || query.Get("state") == "" || !strings.Contains(query.Get("user_scope"), "chat:write") {
+				if err != nil || (callback.Hostname() != "127.0.0.1" && callback.Hostname() != "localhost") ||
+					callback.Port() == "0" || callback.Port() == "" || callback.Path != "/callback" ||
+					challenge == "" || query.Get("code_challenge_method") != "S256" ||
+					query.Get("client_id") != "synthetic-client" || query.Get("state") == "" {
 					return errors.New("invalid synthetic OAuth authorization or assigned callback")
+				}
+				if query.Has("scope") || !slices.Equal(query["user_scope"], []string{strings.Join(tc.want, ",")}) {
+					t.Errorf("expected only user_scope=%v, got %v", tc.want, query["user_scope"])
 				}
 				callbackQuery := callback.Query()
 				callbackQuery.Set("code", "synthetic-code")
@@ -75,7 +100,8 @@ func TestAuthLoginOAuthShortFlagsUseExactPKCECallback(t *testing.T) {
 			store := config.NewMemoryCredentialStore()
 			now := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 			args := []string{"auth", "login", "--workspace-name=OAuth", "-m", "oauth", "-C", "synthetic-client", "--output=json", "--color=never"}
-			if port {
+			args = append(args, tc.flags...)
+			if tc.port {
 				args = append(args, "-p", "0")
 			} else {
 				args = append(args, "-r", "http://127.0.0.1:0/callback")
@@ -90,7 +116,7 @@ func TestAuthLoginOAuthShortFlagsUseExactPKCECallback(t *testing.T) {
 			}
 			payload, err := config.DecodeCredential(stored)
 			wantToken, wantType := "xoxb-synthetic-oauth", config.TokenTypeBot
-			if port {
+			if tc.port {
 				wantToken, wantType = "xoxe.xoxp-synthetic-oauth", config.TokenTypeUser
 			}
 			var fields map[string]any

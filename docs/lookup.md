@@ -8,7 +8,8 @@ description: "Find Slack channels, users, and messages by ID, name, or search qu
 
 !!! note "lookup messages needs a user token"
     `lookup messages` requires a user token with `search:read`; bot-token
-    profiles cannot use it.
+    profiles cannot use it. Use `--scope-preset search-only` for search alone or
+    `--scope-preset messaging,search` to keep the default messaging permissions.
 
 ## lookup channel
 

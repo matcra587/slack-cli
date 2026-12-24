@@ -18,6 +18,9 @@ import (
 )
 
 func TestAuthLoginFlagValidationAndPreviewAvoidSideEffects(t *testing.T) {
+	oauth := func(flags ...string) []string {
+		return append([]string{"-m", "oauth", "-C", "synthetic-client"}, flags...)
+	}
 	t.Setenv("SYNTHETIC_PREVIEW_TOKEN", "")
 	t.Setenv("xoxp-synthetic-hidden", "")
 	for _, tc := range []struct {
@@ -29,7 +32,11 @@ func TestAuthLoginFlagValidationAndPreviewAvoidSideEffects(t *testing.T) {
 		{"file preview", "compact", []string{"-f", "synthetic-missing-token-file", "-n"}, 0, 0},
 		{"env preview", "human", []string{"-e", "SYNTHETIC_PREVIEW_TOKEN", "--dry-run"}, 0, 0},
 		{"OAuth preview", "json", []string{"--method=oauth", "--oauth-client-id=synthetic-client", "--oauth-callback-port=0", "--dry-run"}, 0, 0},
-		{"OAuth short preview", "compact", []string{"-m", "oauth", "-C", "synthetic-client", "-r", "http://127.0.0.1:0/callback", "-n"}, 0, 0},
+		{"combined preset preview", "json", oauth("--scope-preset=messaging,search", "--dry-run"), 0, 0},
+		{"unknown preset in list", "json", oauth("--scope-preset=messaging,unknown"), 4, 0},
+		{"empty preset in list", "json", oauth("--scope-preset=search,"), 4, 0},
+		{"token with presets", "json", []string{"-s", "--scope-preset=messaging,search"}, 4, 0},
+		{"OAuth short preview", "compact", oauth("-r", "http://127.0.0.1:0/callback", "-n"), 0, 0},
 		{"missing source", "json", nil, 4, 0},
 		{"missing workspace", "json", []string{"--workspace-name=", "-s"}, 4, 0},
 		{"TTY preview needs workspace", "json", []string{"--workspace-name=", "--dry-run"}, 4, 0},
@@ -38,18 +45,24 @@ func TestAuthLoginFlagValidationAndPreviewAvoidSideEffects(t *testing.T) {
 		{"token client flag", "json", []string{"-s", "-C", "synthetic-client"}, 4, 0},
 		{"token redirect flag", "json", []string{"-s", "-r", "http://127.0.0.1:0/callback"}, 4, 0},
 		{"token callback flag", "human", []string{"-s", "-p", "0"}, 4, 0},
-		{"OAuth stdin flag", "json", []string{"-m", "oauth", "-C", "synthetic-client", "-p", "0", "-s"}, 4, 0},
+		{"OAuth stdin flag", "json", oauth("-p", "0", "-s"), 4, 0},
 		{"OAuth file flag", "compact", []string{"--method=oauth", "--oauth-client-id=synthetic-client", "--oauth-callback-port=0", "--token-file=unused"}, 4, 0},
 		{"OAuth env flag", "json", []string{"--method=oauth", "--oauth-client-id=synthetic-client", "--oauth-callback-port=0", "--token-env=SYNTHETIC_PREVIEW_TOKEN"}, 4, 0},
-		{"conflicting redirects", "json", []string{"-m", "oauth", "-C", "synthetic-client", "-r", "http://127.0.0.1:0/callback", "-p", "0"}, 4, 0},
+		{"conflicting redirects", "json", oauth("-r", "http://127.0.0.1:0/callback", "-p", "0"), 4, 0},
 		{"missing client", "json", []string{"-m", "oauth", "-p", "0"}, 4, 0},
 		{"blank client", "compact", []string{"-m", "oauth", "-C", " ", "-p", "0"}, 4, 0},
-		{"high port", "json", []string{"-m", "oauth", "-C", "synthetic-client", "-p", "65536"}, 4, 0},
-		{"bad port", "json", []string{"-m", "oauth", "-C", "synthetic-client", "-p", "invalid"}, 4, 0},
-		{"nonlocal redirect", "human", []string{"-m", "oauth", "-C", "synthetic-client", "-r", "http://example.invalid:1/callback"}, 4, 0},
-		{"redirect credentials", "json", []string{"-m", "oauth", "-C", "synthetic-client", "-r", "http://user:synthetic-private-login-option-data@127.0.0.1:0/callback"}, 4, 0},
-		{"redirect parse diagnostic", "json", []string{"-m", "oauth", "-C", "synthetic-client", "-r", "http://127.0.0.1:synthetic-private-login-option-data/callback"}, 4, 0},
-		{"redirect fragment", "json", []string{"-m", "oauth", "-C", "synthetic-client", "-r", "http://127.0.0.1:0/callback#private"}, 4, 0},
+		{"high port", "json", oauth("-p", "65536"), 4, 0},
+		{"bad port", "json", oauth("-p", "invalid"), 4, 0},
+		{"nonlocal redirect", "human", oauth("-r", "http://example.invalid:1/callback"), 4, 0},
+		{
+			"redirect credentials", "json",
+			oauth("-r", "http://user:synthetic-private-login-option-data@127.0.0.1:0/callback"), 4, 0,
+		},
+		{
+			"redirect parse diagnostic", "json",
+			oauth("-r", "http://127.0.0.1:synthetic-private-login-option-data/callback"), 4, 0,
+		},
+		{"redirect fragment", "json", oauth("-r", "http://127.0.0.1:0/callback#private"), 4, 0},
 		{"unknown method", "json", []string{"--method=invalid", "-s"}, 4, 0},
 		{"stdin error", "json", []string{"--token-stdin"}, 4, 1},
 		{"empty token", "compact", []string{"--token-stdin"}, 4, 1},

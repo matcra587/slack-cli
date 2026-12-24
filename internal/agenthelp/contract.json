@@ -40,7 +40,7 @@
       "--oauth-client-id <id>",
       "--oauth-redirect-url <local-url>",
       "--force",
-      "--scope-preset <readonly|messaging|files|search|organize|full> with --method oauth; messaging remains the default"
+      "--scope-preset <preset,...> with --method oauth defaults to messaging. Combine messaging,search or subtract with messaging,-dms"
     ],
     "cache.channels": [
       "--refresh",

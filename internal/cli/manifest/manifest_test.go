@@ -22,6 +22,61 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+func TestPresetPermissionsMatchDocumentation(t *testing.T) {
+	raw, err := os.ReadFile("../../../docs/manifest.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range climanifest.PresetNames() {
+		scopes, err := climanifest.PresetScopes(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, row, found := strings.Cut(string(raw), "| `"+name+"` | ")
+		line, _, _ := strings.Cut(row, "\n")
+		want := "| `" + strings.Join(scopes, "`, `") + "` |"
+		if !found || !strings.HasSuffix(line, want) {
+			t.Errorf("update the %s preset in docs/manifest.md, want %s", name, want)
+		}
+	}
+}
+
+func TestPresetScopesCombinesOnlySelectedPermissions(t *testing.T) {
+	messaging, err := climanifest.PresetScopes("")
+	if err != nil || slices.Contains(messaging, "search:read") {
+		t.Fatalf("unexpected default scopes %v: %v", messaging, err)
+	}
+	want := append(messaging, "search:read")
+	slices.Sort(want)
+	for _, selection := range []string{"messaging,search", " SEARCH , messaging , search "} {
+		got, err := climanifest.PresetScopes(selection)
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("%q: got %v, want messaging plus search:read: %v", selection, got, err)
+		}
+	}
+	for _, selection := range []string{
+		"search,", ",search", "search, ,messaging", "messaging,unknown",
+		"-dms", "post,-post", "messaging,-unknown", "messaging,-",
+	} {
+		if got, err := climanifest.PresetScopes(selection); err == nil || got != nil {
+			t.Errorf("accepted invalid preset list %q: %v", selection, got)
+		}
+	}
+}
+
+func TestPresetExclusionsApplyAfterAllAdditions(t *testing.T) {
+	want := []string{
+		"channels:history", "channels:read", "chat:write", "groups:history", "groups:read",
+		"reactions:read", "reactions:write", "search:read", "users:read", "users:read.email",
+	}
+	for _, selection := range []string{"messaging,-dms,search", "search,messaging,-DMS", "-dms,messaging,search"} {
+		got, err := climanifest.PresetScopes(selection)
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("%q: got %v, want %v: %v", selection, got, want, err)
+		}
+	}
+}
+
 func TestOrganizationManifestTokenScopes(t *testing.T) {
 	for _, tokenType := range []string{"user", "bot"} {
 		t.Run(tokenType, func(t *testing.T) {

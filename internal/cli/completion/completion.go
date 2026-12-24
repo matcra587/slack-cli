@@ -16,6 +16,7 @@ import (
 	slackcache "github.com/matcra587/slack-cli/internal/cache"
 	clicache "github.com/matcra587/slack-cli/internal/cli/cache"
 	cliconfig "github.com/matcra587/slack-cli/internal/cli/config"
+	climanifest "github.com/matcra587/slack-cli/internal/cli/manifest"
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
 	slackclient "github.com/matcra587/slack-cli/internal/cli/slackclient"
@@ -591,17 +592,24 @@ func slackStatusServiceDescriptions() []string {
 	}
 }
 
+func extendPresetFlag(cmd *cobra.Command, name string) {
+	names := climanifest.PresetNames()
+	for _, preset := range names {
+		names = append(names, "-"+preset)
+	}
+	cobracli.Extend(flag(cmd, name), cobracli.FlagExtra{
+		Complete:    "values=" + strings.Join(names, " ") + ",comma",
+		Placeholder: "preset",
+		Terse:       "scope presets",
+	})
+}
+
 func extendManifestFlags(root *cobra.Command) {
 	cmd := commandPath(root, "manifest", "template")
 	cobracli.Extend(flag(cmd, "name"), cobracli.FlagExtra{Placeholder: "name", Terse: "app name"})
 	cobracli.Extend(flag(cmd, "description"), cobracli.FlagExtra{Placeholder: "text", Terse: "description"})
 	cobracli.Extend(flag(cmd, "long-description"), cobracli.FlagExtra{Placeholder: "text", Terse: "long description"})
-	cobracli.Extend(flag(cmd, "preset"), cobracli.FlagExtra{
-		Enum:        []string{"readonly", "messaging", "files", "search", "full"},
-		EnumDefault: "messaging",
-		Placeholder: "preset",
-		Terse:       "scope preset",
-	})
+	extendPresetFlag(cmd, "preset")
 	cobracli.Extend(flag(cmd, "type"), cobracli.FlagExtra{
 		Enum:        []string{"user", "bot", "both"},
 		EnumDefault: "user",
@@ -661,6 +669,7 @@ func extendAuthMetadata(root *cobra.Command) {
 	cobracli.Extend(flag(login, "oauth-client-id"), cobracli.FlagExtra{Placeholder: "CLIENT_ID", Terse: "client ID"})
 	cobracli.Extend(flag(login, "oauth-redirect-url"), cobracli.FlagExtra{Hint: complete.HintURL, Placeholder: "URL", Terse: "redirect URL"})
 	cobracli.Extend(flag(login, "oauth-callback-port"), cobracli.FlagExtra{Placeholder: "PORT", Terse: "callback port"})
+	extendPresetFlag(login, "scope-preset")
 	extendForceFlag(login)
 
 	for _, path := range [][]string{{"auth", "switch"}, {"auth", "logout"}} {

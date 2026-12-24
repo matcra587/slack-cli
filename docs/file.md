@@ -15,7 +15,8 @@ description: "Upload files to Slack channels with slick’s probationary file up
 Use a Slack channel ID or an alias configured in the selected workspace profile.
 Aliases resolve locally before the Slack request and in dry-run previews.
 
-Upload data must contain at least one byte. This also applies to dry runs.
+slick buffers uploads in memory. Supply at least one byte and at most 1 GiB,
+including for dry runs.
 A filename must contain a non-space character and cannot contain NUL, carriage
 returns, or newlines. Unicode and spaces within a filename are preserved.
 Binary and whitespace-only file contents are uploaded without trimming.

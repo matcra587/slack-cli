@@ -11,9 +11,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/matcra587/slack-cli/internal/ratelimit"
 	"github.com/matcra587/slack-cli/internal/slackcatalog"
@@ -70,7 +68,10 @@ func (c *Client) CallWithContext(ctx context.Context, method string, params map[
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusTooManyRequests {
-		delay := retryAfter(resp.Header.Get("Retry-After"))
+		delay, err := retryDelay(resp.Header)
+		if err != nil {
+			return callError(contract.Name, "ratelimited", resp.StatusCode, err)
+		}
 		failure := callError(contract.Name, "ratelimited", resp.StatusCode, &slackgo.RateLimitedError{RetryAfter: delay})
 		failure.RetryAfter = delay
 		return failure
@@ -229,14 +230,6 @@ func decodeResponse(raw []byte, target any) error {
 		return errors.New("slack returned trailing response data")
 	}
 	return nil
-}
-
-func retryAfter(value string) time.Duration {
-	seconds, err := strconv.ParseInt(value, 10, 64)
-	if err != nil || seconds < 0 || seconds > int64((1<<63-1)/time.Second) {
-		return 0
-	}
-	return time.Duration(seconds) * time.Second
 }
 
 func (c *Client) wait(ctx context.Context, method string) error {

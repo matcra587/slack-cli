@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"io"
 	"maps"
 	"net"
 	"net/http"
@@ -30,6 +29,7 @@ import (
 	"github.com/gechr/x/shell"
 	"github.com/matcra587/slack-cli/internal/cache"
 	clitheme "github.com/matcra587/slack-cli/internal/cli/clitheme"
+	"github.com/matcra587/slack-cli/internal/cli/cliutil"
 	climanifest "github.com/matcra587/slack-cli/internal/cli/manifest"
 	clioauth "github.com/matcra587/slack-cli/internal/cli/oauth"
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
@@ -549,13 +549,13 @@ func resolveLoginTokenSource(runtime *cliruntime.RootRuntime, input *loginInput)
 	if input.Token == "" {
 		switch {
 		case input.TokenStdin:
-			raw, err := io.ReadAll(runtime.Stdin)
+			raw, err := cliutil.ReadInput(runtime.Stdin, 64<<10, "token from stdin")
 			if err != nil {
 				return errors.New("reading token from stdin failed")
 			}
 			input.Token = trimTokenSource(raw)
 		case input.TokenFile != "":
-			raw, err := os.ReadFile(xfilepath.Expand(input.TokenFile))
+			raw, err := cliutil.ReadInputFile(xfilepath.Expand(input.TokenFile), 64<<10, "token file")
 			if err != nil {
 				return errors.New("reading token file failed")
 			}

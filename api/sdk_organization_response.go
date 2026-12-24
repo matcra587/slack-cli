@@ -26,9 +26,8 @@ func guardSDKOrganizationResponse(req *http.Request, response *http.Response) (*
 	if response.Body == nil {
 		return nil, errors.New("slack returned an empty response")
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, (8<<20)+1))
-	_ = response.Body.Close()
-	if err != nil || len(body) > 8<<20 {
+	body, err := readSDKBody(response.Body)
+	if err != nil {
 		return nil, errors.New("slack returned an incomplete or oversized response")
 	}
 	if !validSDKOrganizationResponse(method, body) {

@@ -250,3 +250,24 @@ func TestSDKScheduledListPreservesLegacyErrorMetadata(t *testing.T) {
 		t.Fatal("typed error leaked synthetic credentials")
 	}
 }
+
+func TestSDKMessageResponseSizeLimit(t *testing.T) {
+	const method = "chat.postMessage"
+	const limit = 8 << 20
+	success := sdkMessageSuccess(method)
+	body := success + strings.Repeat(" ", limit-len(success))
+	for _, size := range []int{limit, limit + 1} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, body)
+			if size > limit {
+				_, _ = io.WriteString(w, " ")
+			}
+		}))
+		client := api.NewSDKClient("xoxp-fixture", api.SDKOptions{APIURL: server.URL, NoThrottle: true})
+		_, err := invokeSDKMessage(t.Context(), client, method)
+		server.Close()
+		if (err == nil) != (size == limit) {
+			t.Errorf("response of %d bytes: %v", size, err)
+		}
+	}
+}

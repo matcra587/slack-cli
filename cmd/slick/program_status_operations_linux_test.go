@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/matcra587/slack-cli/internal/config"
 	"github.com/matcra587/slack-cli/internal/testutil"
@@ -91,7 +92,16 @@ func testOperationTerminalStatus(t *testing.T, operation, scenario string) {
 	}
 	caller, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	server := operationStatusServer(t, scenario, cancel)
+	finished := make(chan struct{})
+	server := operationStatusServer(t, scenario, func() {
+		cancel()
+		// Keep the response in flight so a Slack failure cannot race cancellation.
+		select {
+		case <-finished:
+		case <-time.After(5 * time.Second):
+			t.Error("operation did not stop after cancellation")
+		}
+	})
 	mode := "human"
 	if scenario == "json" || scenario == "compact" {
 		mode = scenario
@@ -109,6 +119,7 @@ func testOperationTerminalStatus(t *testing.T, operation, scenario string) {
 		})))
 	root.SetArgs(args)
 	err := root.ExecuteContext(caller)
+	close(finished)
 	code := programStatusExitCode(t, err)
 	if scenario == "failure" {
 		if code == 0 {

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/url"
-	"os"
 	"path"
 	"strings"
 
@@ -530,6 +529,8 @@ func resolveAlias(profile config.WorkspaceProfile, value string) string {
 	return value
 }
 
+const maxMessageBytes = 4 << 20
+
 // ReadMessageSource reads the message content from the given source.
 func ReadMessageSource(stdin io.Reader, src Source) (string, error) {
 	sourceCount := 0
@@ -549,13 +550,13 @@ func ReadMessageSource(stdin io.Reader, src Source) (string, error) {
 		if stdin == nil {
 			return "", errors.New("stdin is unavailable")
 		}
-		raw, err := io.ReadAll(stdin)
+		raw, err := cliutil.ReadInput(stdin, maxMessageBytes, "message from stdin")
 		if err != nil {
 			return "", err
 		}
 		return validateMessageSource(string(raw))
 	}
-	raw, err := os.ReadFile(xfilepath.Expand(src.File))
+	raw, err := cliutil.ReadInputFile(xfilepath.Expand(src.File), maxMessageBytes, "message file")
 	if err != nil {
 		return "", err
 	}

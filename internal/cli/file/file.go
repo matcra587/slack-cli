@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -245,6 +244,8 @@ func uploadMessageBlocks(message string, raw bool, attribution agent.Attribution
 	return climessage.ComposeBlocks(message, raw, attribution)
 }
 
+const maxUploadBytes = 1 << 30
+
 func readUploadSource(stdin io.Reader, filePath, filename string) ([]byte, string, error) {
 	if strings.TrimSpace(filePath) == "" {
 		return nil, "", errors.New("file is required")
@@ -256,14 +257,14 @@ func readUploadSource(stdin io.Reader, filePath, filename string) ([]byte, strin
 		if stdin == nil {
 			return nil, "", errors.New("stdin is unavailable")
 		}
-		content, err := io.ReadAll(stdin)
+		content, err := cliutil.ReadInput(stdin, maxUploadBytes, "upload data from stdin")
 		if err != nil {
-			return nil, "", errors.New("could not read upload data from stdin")
+			return nil, "", err
 		}
 		return content, filename, nil
 	}
 	expandedPath := xfilepath.Expand(filePath)
-	content, err := os.ReadFile(expandedPath) //nolint:gosec // File upload intentionally reads the caller-supplied path.
+	content, err := cliutil.ReadInputFile(expandedPath, maxUploadBytes, "upload file")
 	if err != nil {
 		return nil, "", err
 	}

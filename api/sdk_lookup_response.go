@@ -26,8 +26,7 @@ func guardSDKLookupResponse(req *http.Request, response *http.Response) (*http.R
 	if response.Body == nil {
 		return nil, errors.New("slack returned an empty lookup response")
 	}
-	body, err := io.ReadAll(response.Body)
-	_ = response.Body.Close()
+	body, err := readSDKBody(response.Body)
 	if err != nil {
 		if contextErr := req.Context().Err(); contextErr != nil {
 			return nil, contextErr
@@ -108,8 +107,7 @@ func sdkMultiUserLookup(req *http.Request) bool {
 	if err != nil || copy == nil {
 		return false
 	}
-	data, err := io.ReadAll(copy)
-	_ = copy.Close()
+	data, err := readSDKBody(copy)
 	if err != nil {
 		return false
 	}

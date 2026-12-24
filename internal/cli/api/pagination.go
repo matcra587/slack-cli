@@ -28,6 +28,7 @@ func callPages(cmd *cobra.Command, client *publicapi.Client, method slackcatalog
 			params["cursor"] = method.CursorInitial
 		}
 	}
+	remaining := 64 << 20
 	for pageIndex := range opts.maxPages {
 		report(pageIndex + 1)
 		cursor, _ := params["cursor"].(string)
@@ -38,6 +39,10 @@ func callPages(cmd *cobra.Command, client *publicapi.Client, method slackcatalog
 		if err := client.CallWithContext(cmd.Context(), method.Name, params, &response); err != nil {
 			return data, err
 		}
+		if len(response) > remaining {
+			return data, &publicapi.Error{Method: method.Name, Code: "response_too_large"}
+		}
+		remaining -= len(response)
 		data.Pages = append(data.Pages, response)
 		data.CompletedPages++
 		var object map[string]any

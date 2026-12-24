@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -199,8 +200,8 @@ func safeCallError(cmd *cobra.Command, err error) output.CLIError {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 			return output.CliErrorFromSlack(cmd.Context(), err, "api")
 		}
-		if rateErr, ok := errors.AsType[*slackgo.RateLimitedError](err); ok {
-			return output.CliErrorFromSlack(cmd.Context(), rateErr, "api")
+		if apiErr.StatusCode == http.StatusTooManyRequests {
+			return output.CliErrorFromSlack(cmd.Context(), err, "api")
 		}
 		code := apiErr.Code
 		if !regexp.MustCompile(`^[a-z][a-z0-9_]{0,127}$`).MatchString(code) {

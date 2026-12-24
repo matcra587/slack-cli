@@ -22,8 +22,7 @@ func guardSDKUploadResponse(req *http.Request, response *http.Response) (*http.R
 	if response.Body == nil {
 		return nil, errors.New("slack returned an empty file response")
 	}
-	body, err := io.ReadAll(response.Body)
-	_ = response.Body.Close()
+	body, err := readSDKBody(response.Body)
 	if err != nil {
 		if contextErr := req.Context().Err(); contextErr != nil {
 			return nil, contextErr

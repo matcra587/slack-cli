@@ -52,6 +52,7 @@ In human terminal sessions, paginated calls show the current page through
 
 `--paginate` fetches pages only for reviewed read methods with documented
 pagination. `--max-pages` defaults to 10 and accepts 1 through 1000.
+Responses are limited to 8 MiB per call and 64 MiB of JSON across pages.
 
 ```sh
 slick api call conversations.list --paginate --max-pages=5 --output=json

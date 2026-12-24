@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"mime"
 	"net/http"
 	"net/url"
@@ -124,4 +125,13 @@ func sdkResponseMethod(req *http.Request) string {
 		return call.method
 	}
 	return ""
+}
+
+func readSDKBody(body io.ReadCloser) ([]byte, error) {
+	defer func() { _ = body.Close() }()
+	data, err := io.ReadAll(io.LimitReader(body, defaultResponseLimit+1))
+	if int64(len(data)) > defaultResponseLimit {
+		return nil, errors.New("response exceeds Slack API size limit")
+	}
+	return data, err
 }

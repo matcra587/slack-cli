@@ -117,7 +117,8 @@ because the Slack API does not assign a message timestamp until the message fire
 ### Message sources and raw Block Kit
 
 Use exactly one body source: `--message` for an argument, or `--file` for a
-file path. `--file -` reads stdin. Paths support `~` and environment variables.
+file path. `--file -` reads stdin. Files and stdin are limited to 4 MiB.
+Paths support `~` and environment variables.
 Removing `--blocks`, or passing `--blocks=false`, restores Markdown input.
 Empty or whitespace-only bodies fail locally, including file and stdin input.
 They do not clear an existing message. Use an explicit raw `[]` to clear blocks.

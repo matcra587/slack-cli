@@ -23,8 +23,7 @@ func guardSDKHistoryResponse(req *http.Request, response *http.Response) (*http.
 	if response.Body == nil {
 		return nil, errors.New("slack returned an empty history response")
 	}
-	body, err := io.ReadAll(response.Body)
-	_ = response.Body.Close()
+	body, err := readSDKBody(response.Body)
 	if err != nil {
 		if contextErr := req.Context().Err(); contextErr != nil {
 			return nil, contextErr

@@ -255,3 +255,28 @@ func TestAnonymousCallSkipsCredentials(t *testing.T) {
 		t.Fatalf("anonymous call failed: %v %s %v", result, diag, err)
 	}
 }
+
+func TestGenericCallRejectsAmbiguousRetryAfter(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		headers   []string
+		hasTiming bool
+	}{
+		{"duplicate", []string{"1", "2"}, false}, {"negative", []string{"-1"}, false}, {"zero", []string{"0"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests.Add(1)
+				w.Header()["Retry-After"] = tc.headers
+				w.WriteHeader(http.StatusTooManyRequests)
+			}))
+			defer server.Close()
+			result, _, err := run(t, server.URL, "", nil, "api", "call", "users.info", "--field=user=U1")
+			body, _ := json.Marshal(result)
+			if err == nil || requests.Load() != 1 || !strings.Contains(string(body), "ratelimited") || strings.Contains(string(body), "retry_after_seconds") != tc.hasTiming {
+				t.Fatalf("unexpected rate limit response: %s (calls=%d)", body, requests.Load())
+			}
+		})
+	}
+}

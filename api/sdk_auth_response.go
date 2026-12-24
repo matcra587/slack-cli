@@ -22,8 +22,7 @@ func guardSDKAuthResponse(req *http.Request, response *http.Response) (*http.Res
 	if response.Body == nil {
 		return nil, errors.New("slack returned an empty authentication response")
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, defaultResponseLimit+1))
-	_ = response.Body.Close()
+	body, err := readSDKBody(response.Body)
 	if err != nil {
 		if contextErr := req.Context().Err(); contextErr != nil {
 			return nil, contextErr
@@ -35,7 +34,7 @@ func guardSDKAuthResponse(req *http.Request, response *http.Response) (*http.Res
 		Error   string `json:"error"`
 		Revoked *bool  `json:"revoked"`
 	}
-	if int64(len(body)) > defaultResponseLimit || json.Unmarshal(body, &ack) != nil || ack.OK == nil || (*ack.OK && ack.Error != "") || (!*ack.OK && strings.TrimSpace(ack.Error) == "") || (*ack.OK && method == "auth.revoke" && ack.Revoked == nil) {
+	if json.Unmarshal(body, &ack) != nil || ack.OK == nil || (*ack.OK && ack.Error != "") || (!*ack.OK && strings.TrimSpace(ack.Error) == "") || (*ack.OK && method == "auth.revoke" && ack.Revoked == nil) {
 		return nil, errors.New("slack returned an invalid authentication response")
 	}
 	response.Body = io.NopCloser(bytes.NewReader(body))

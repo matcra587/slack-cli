@@ -16,30 +16,40 @@ func guardSDKHTTPRateLimit(response *http.Response) (*http.Response, error) {
 	if response == nil || response.StatusCode != http.StatusTooManyRequests {
 		return response, nil
 	}
-	var timing *int
-	values := response.Header.Values("Retry-After")
-	if len(values) == 1 {
-		value := strings.TrimSpace(values[0])
-		if value != "" && strings.IndexFunc(value, func(r rune) bool { return r < '0' || r > '9' }) < 0 {
-			if seconds, err := strconv.Atoi(value); err == nil {
-				timing = &seconds
-				if int64(seconds) <= int64((1<<63-1)/time.Second) {
-					// Normalize only our copy; the supplied transport may reuse its headers.
-					if value != values[0] {
-						copy := *response
-						copy.Header = response.Header.Clone()
-						copy.Header.Set("Retry-After", value)
-						response = &copy
-					}
-					return response, nil
-				}
-			}
+	_, err := retryDelay(response.Header)
+	if err != nil {
+		if response.Body != nil {
+			_ = response.Body.Close()
 		}
+		return nil, err
 	}
-	if response.Body != nil {
-		_ = response.Body.Close()
+	if raw := response.Header.Get("Retry-After"); raw != strings.TrimSpace(raw) {
+		// The supplied transport may reuse its headers.
+		copy := *response
+		copy.Header = response.Header.Clone()
+		copy.Header.Set("Retry-After", strings.TrimSpace(raw))
+		response = &copy
 	}
-	return nil, sdkHTTPRateLimitError{seconds: timing}
+	return response, nil
+}
+
+func retryDelay(header http.Header) (time.Duration, error) {
+	values := header.Values("Retry-After")
+	if len(values) != 1 {
+		return 0, sdkHTTPRateLimitError{}
+	}
+	value := strings.TrimSpace(values[0])
+	if strings.IndexFunc(value, func(r rune) bool { return r < '0' || r > '9' }) >= 0 {
+		return 0, sdkHTTPRateLimitError{}
+	}
+	seconds, err := strconv.Atoi(value)
+	if err != nil {
+		return 0, sdkHTTPRateLimitError{}
+	}
+	if int64(seconds) > int64((1<<63-1)/time.Second) {
+		return 0, sdkHTTPRateLimitError{seconds: &seconds}
+	}
+	return time.Duration(seconds) * time.Second, nil
 }
 
 type sdkHTTPRateLimitError struct{ seconds *int }

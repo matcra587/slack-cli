@@ -21,7 +21,8 @@ because output failed.
 
 Token imports accept bot and user access tokens, including rotating `xoxe.`
 forms. An imported access token has no refresh token and expires on Slack’s
-schedule. Use browser OAuth to retain refresh support.
+schedule. Use browser OAuth to retain refresh support. Token files and stdin
+are limited to 64 KiB.
 
 Leave `SLACK_CLI_BASE_URL` unset for normal use. The CLI accepts Slack’s
 HTTPS API or a numeric loopback address with an explicit port for tests.

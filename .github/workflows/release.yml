@@ -49,6 +49,7 @@ jobs:
         run: |
           set -euo pipefail
 
+          [[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tags="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name')"
           exists=false
           while IFS= read -r tag; do
@@ -70,34 +71,44 @@ jobs:
         if: steps.release-state.outputs.exists != 'true'
         run: mise run release:check
 
-      - name: Run GoReleaser
+      - name: Build archives and sign checksums
         if: steps.release-state.outputs.exists != 'true'
-        run: mise exec -- goreleaser release --clean
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mise exec -- goreleaser release --clean --skip=publish
 
-      - name: Download release checksums
-        if: steps.release-state.outputs.exists == 'true'
+      - name: Verify signature and archives before upload
+        if: steps.release-state.outputs.exists != 'true'
+        working-directory: dist
+        run: &verify-archives |
+          cosign verify-blob --bundle checksums.txt.sigstore.json \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/tags/${GITHUB_REF_NAME}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-github-workflow-sha "$GITHUB_SHA" checksums.txt
+
+          version=${GITHUB_REF_NAME#v}
+          LC_ALL=C sort -k2 checksums.txt > verified-checksums.txt
+          sha256sum slick_"${version}"_{darwin_arm64,linux_amd64,linux_arm64}.tar.gz | \
+            diff -u verified-checksums.txt -
+
+      - name: Publish verified release
+        if: steps.release-state.outputs.exists != 'true'
+        working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.ref_name }}
         run: |
-          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$GITHUB_REF_NAME" --notes-file CHANGELOG.md \
+            checksums.txt checksums.txt.sigstore.json \
+            slick_"${version}"_{darwin_arm64,linux_amd64,linux_arm64}.tar.gz
 
-          mkdir -p dist
-          gh release download "${TAG_NAME}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --pattern checksums.txt \
-            --dir dist \
-            --clobber
+      - name: Download published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir published
 
-      # GitHub artifact attestations are not available for user-owned private repositories.
-      # Re-enable this if the repository becomes public or GitHub supports this repository type.
-      # - name: Attest release artifact provenance
-      #   if: steps.release-state.outputs.exists != 'true'
-      #   uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4.1.0
-      #   with:
-      #     subject-checksums: dist/checksums.txt
+      - name: Verify published signature and archives
+        working-directory: published
+        run: *verify-archives
 
       - name: Create Homebrew tap token
         id: app-token
@@ -114,6 +125,7 @@ jobs:
         uses: matcra587/github-actions/packages/homebrew-publish-formula@3b7e5c01d5ae0ccb2aeedf023c69d34b86cf2476 # homebrew/v0.1.1
         with:
           token: ${{ steps.app-token.outputs.token }}
+          checksums-file: published/checksums.txt
           tap: matcra587/homebrew-tap
           name: slick
           desc: Headless Slack CLI for agents, scripts, and CI jobs

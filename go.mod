@@ -4,6 +4,7 @@ module github.com/matcra587/slack-cli
 go 1.27.5
 
 require (
+	charm.land/bubbletea/v2 v2.4.1
 	charm.land/huh/v2 v2.0.3
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/BurntSushi/toml v1.6.0
@@ -29,7 +30,6 @@ require (
 	4d63.com/gocheckcompilerdirectives v1.4.0 // indirect
 	4d63.com/gochecknoglobals v0.2.2 // indirect
 	charm.land/bubbles/v2 v2.2.2 // indirect
-	charm.land/bubbletea/v2 v2.4.1 // indirect
 	cloud.google.com/go v0.123.0 // indirect
 	cloud.google.com/go/auth v0.24.8 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect

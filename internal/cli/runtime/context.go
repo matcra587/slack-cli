@@ -104,7 +104,7 @@ func CommandContext(cmd *cobra.Command, runtime *RootRuntime) (*clioutput.Comman
 
 	if runtime.ConfigLoadError != nil {
 		mode := outputFlags.Resolve(runtime.IsTTY, detectAgentOutputMode())
-		sl, el := clioutput.BuildBaseLoggers(runtime.Stdout, runtime.Stderr, runtime.ColorMode)
+		sl, el := clioutput.BuildBaseLoggers(runtime.Stdout, runtime.Stderr, runtime.EffectiveColorMode())
 		clioutput.ApplyRenderMode(sl, mode)
 		ctx := &clioutput.CommandContext{
 			Command:       strings.TrimPrefix(strings.ReplaceAll(cmd.CommandPath(), " ", "."), "slick."),
@@ -115,7 +115,7 @@ func CommandContext(cmd *cobra.Command, runtime *RootRuntime) (*clioutput.Comman
 			NowFunc:       runtime.Now,
 			RequestIDFunc: runtime.RequestID,
 			IsTTY:         runtime.IsTTY,
-			ColorMode:     runtime.ColorMode,
+			ColorMode:     runtime.EffectiveColorMode(),
 			Theme:         runtime.Theme,
 			StdoutLog:     sl,
 			StderrLog:     el,
@@ -150,7 +150,7 @@ func CommandContext(cmd *cobra.Command, runtime *RootRuntime) (*clioutput.Comman
 
 	mode := outputFlags.Resolve(runtime.IsTTY, detectAgentOutputMode())
 	attribution := detectAttribution(attrFlags)
-	sl, el := clioutput.BuildBaseLoggers(runtime.Stdout, runtime.Stderr, runtime.ColorMode)
+	sl, el := clioutput.BuildBaseLoggers(runtime.Stdout, runtime.Stderr, runtime.EffectiveColorMode())
 	clioutput.ApplyRenderMode(sl, mode)
 	ctx := &clioutput.CommandContext{
 		Command:       strings.TrimPrefix(strings.ReplaceAll(cmd.CommandPath(), " ", "."), "slick."),
@@ -162,7 +162,7 @@ func CommandContext(cmd *cobra.Command, runtime *RootRuntime) (*clioutput.Comman
 		NowFunc:       runtime.Now,
 		RequestIDFunc: runtime.RequestID,
 		IsTTY:         runtime.IsTTY,
-		ColorMode:     runtime.ColorMode,
+		ColorMode:     runtime.EffectiveColorMode(),
 		Theme:         runtime.Theme,
 		StdoutLog:     sl,
 		StderrLog:     el,
@@ -251,7 +251,7 @@ func LocalContextForceAgent(cmd *cobra.Command, runtime *RootRuntime, workspace 
 }
 
 func buildLocalContext(runtime *RootRuntime, workspace string, mode clioutput.RenderMode) *clioutput.CommandContext {
-	sl, el := clioutput.BuildBaseLoggers(runtime.Stdout, runtime.Stderr, runtime.ColorMode)
+	sl, el := clioutput.BuildBaseLoggers(runtime.Stdout, runtime.Stderr, runtime.EffectiveColorMode())
 	clioutput.ApplyRenderMode(sl, mode)
 	return &clioutput.CommandContext{
 		Workspace:     workspace,
@@ -261,7 +261,7 @@ func buildLocalContext(runtime *RootRuntime, workspace string, mode clioutput.Re
 		NowFunc:       runtime.Now,
 		RequestIDFunc: runtime.RequestID,
 		IsTTY:         runtime.IsTTY,
-		ColorMode:     runtime.ColorMode,
+		ColorMode:     runtime.EffectiveColorMode(),
 		Theme:         runtime.Theme,
 		StdoutLog:     sl,
 		StderrLog:     el,
@@ -272,7 +272,7 @@ func buildLocalContext(runtime *RootRuntime, workspace string, mode clioutput.Re
 // from the runtime (before a full CommandContext is available).
 func WriteRuntimeError(runtime *RootRuntime, err clioutput.CLIError) error {
 	mode := clioutput.OutputFlags{Output: runtime.OutputMode}.Resolve(runtime.IsTTY, isAgentDiscoveryLeaf(runtime.CommandName) || detectAgentOutputMode())
-	sl, el := clioutput.BuildBaseLoggers(runtime.Stdout, runtime.Stderr, runtime.ColorMode)
+	sl, el := clioutput.BuildBaseLoggers(runtime.Stdout, runtime.Stderr, runtime.EffectiveColorMode())
 	clioutput.ApplyRenderMode(sl, mode)
 	ctx := &clioutput.CommandContext{
 		Command:       runtime.CommandName,
@@ -283,7 +283,7 @@ func WriteRuntimeError(runtime *RootRuntime, err clioutput.CLIError) error {
 		NowFunc:       runtime.Now,
 		RequestIDFunc: runtime.RequestID,
 		IsTTY:         runtime.IsTTY,
-		ColorMode:     runtime.ColorMode,
+		ColorMode:     runtime.EffectiveColorMode(),
 		Theme:         runtime.Theme,
 		StdoutLog:     sl,
 		StderrLog:     el,

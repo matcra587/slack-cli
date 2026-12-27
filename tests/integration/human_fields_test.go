@@ -29,11 +29,20 @@ func TestBinaryHumanFields(t *testing.T) {
 		}
 	}))
 	defer server.Close()
+	for _, mode := range []string{"auto", "always"} {
+		t.Run("auth "+mode, func(t *testing.T) {
+			out, stderr, err := runSlackBinary(t, binary, config, server.URL, "", "auth", "status", "--output=human", "--color="+mode)
+			if err != nil || stderr != "" || strings.Contains(out, "\x1b") != (mode == "always") {
+				t.Fatalf("stdout %q stderr %q error %v", out, stderr, err)
+			}
+		})
+	}
 	for _, tc := range []struct {
 		name       string
 		args, want []string
 		deny       string
 	}{
+		{"auth", []string{"auth", "status"}, []string{"Authenticated"}, "\x1b"},
 		{"info", []string{"dnd", "info"}, []string{"dnd_enabled=false"}, "snooze_enabled="},
 		{"empty team", []string{"dnd", "team", "--users", "U789"}, []string{"No user settings"}, "map["},
 		{"team", []string{"dnd", "team", "--users", "U456,U123"}, []string{"user=U123 dnd_enabled=false snooze_enabled=true snooze_remaining=300\n", "user=U456 dnd_enabled=true\n"}, "map["},

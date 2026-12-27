@@ -247,7 +247,7 @@ func NewRootCommand(options ...RootOption) *cobra.Command {
 	renderer := help.NewRenderer(th)
 	runtime.Theme = th
 	runtime.HelpRenderer = renderer
-	root.SetHelpFunc(cobracli.HelpFunc(renderer, cobracli.Sections))
+	root.SetHelpFunc(runtime.HelpFunc(cobracli.Sections))
 	flags := root.PersistentFlags()
 	flags.StringP("workspace", "w", "", "Workspace profile")
 	flags.StringP("output", "o", clioutput.OutputAuto, "Output format: auto, human, json, compact")

@@ -13,7 +13,7 @@ import (
 func renderTable[T any](c *CommandContext, columns []table.Column[T], items []T) string {
 	ctx := c.tableContext()
 	rendered := table.NewRenderer(columns, ctx, table.WithTermWidth(c.tableWidth())).Render(items)
-	if !c.IsTTY || len(rendered.Rows) == 0 {
+	if !c.IsTTY || !c.tableStyled() || len(rendered.Rows) == 0 {
 		return rendered.String()
 	}
 	header := make([]string, len(columns))

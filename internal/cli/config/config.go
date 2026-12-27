@@ -356,9 +356,8 @@ func runInitForm(runtime *cliruntime.RootRuntime, opts *InitOptions) error {
 
 func runForm(runtime *cliruntime.RootRuntime, form *huh.Form) error {
 	form = form.
-		WithTheme(clitheme.LoginHuhTheme(clitheme.Default())).
-		WithInput(runtime.Stdin).
-		WithOutput(runtime.Stderr)
+		WithTheme(clitheme.LoginHuhTheme(clitheme.Default()))
+	runtime.ConfigureForm(form)
 	if !clioauth.UsesTerminalFiles(runtime) {
 		form.WithAccessible(true)
 	}

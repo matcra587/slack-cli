@@ -12,6 +12,9 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/gechr/clib/help"
 	"github.com/gechr/clib/theme"
 	"github.com/gechr/clog"
@@ -176,4 +179,21 @@ func (r *RootRuntime) CacheScope(profile config.WorkspaceProfile) cache.Scope {
 	}
 	key := strings.Join([]string{path, profile.Name, profile.TeamID, profile.TokenRef, override}, "\x00")
 	return cache.Scope{Name: profile.Name, Owner: fmt.Sprintf("%x", sha256.Sum256([]byte(key)))}
+}
+
+func (r *RootRuntime) EffectiveColorMode() clog.ColorMode {
+	if r.ColorMode == clog.ColorAuto && os.Getenv("NO_COLOR") != "" {
+		return clog.ColorNever
+	}
+	return r.ColorMode
+}
+
+func (r *RootRuntime) ConfigureForm(form *huh.Form) *huh.Form {
+	switch r.EffectiveColorMode() {
+	case clog.ColorNever:
+		form.WithProgramOptions(tea.WithColorProfile(colorprofile.ASCII))
+	case clog.ColorAlways:
+		form.WithProgramOptions(tea.WithColorProfile(colorprofile.TrueColor))
+	}
+	return form.WithInput(r.Stdin).WithOutput(r.Stderr)
 }

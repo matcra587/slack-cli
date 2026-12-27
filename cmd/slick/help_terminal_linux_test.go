@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	cobracli "github.com/gechr/clib/cli/cobra"
 	"golang.org/x/sys/unix"
 )
@@ -29,6 +30,12 @@ func TestHelpPreservesRealTerminalFormatting(t *testing.T) {
 					}
 					actual := captureHelpTerminal(t, path, width, true)
 					expected := captureHelpTerminal(t, path, width, false)
+					if !color {
+						if bytes.Contains(actual, []byte("\x1b")) || len(actual) == 0 {
+							t.Fatal("NO_COLOR help contains escapes or is empty")
+						}
+						expected = []byte(ansi.Strip(string(expected)))
+					}
 					if len(actual) == 0 || !bytes.Equal(actual, expected) {
 						i := 0
 						for i < len(actual) && i < len(expected) && actual[i] == expected[i] {
@@ -43,7 +50,21 @@ func TestHelpPreservesRealTerminalFormatting(t *testing.T) {
 	}
 }
 
-func captureHelpTerminal(t *testing.T, path []string, width uint16, protected bool) []byte {
+func TestPlainHelpTerminal(t *testing.T) {
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("CLICOLOR_FORCE", "1")
+	t.Setenv("NO_COLOR", "")
+	for _, path := range [][]string{nil, {"help"}, {"manifest", "template"}} {
+		for _, flags := range [][]string{{"--color=never"}, {"--color=always", "--output=json"}, {"--color=always", "--output=compact"}} {
+			out := captureHelpTerminal(t, path, 80, true, flags...)
+			if len(out) == 0 || bytes.Contains(out, []byte("\x1b")) {
+				t.Fatalf("%v %v: plain help leaked styling", path, flags)
+			}
+		}
+	}
+}
+
+func captureHelpTerminal(t *testing.T, path []string, width uint16, protected bool, flags ...string) []byte {
 	t.Helper()
 	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|unix.O_NOCTTY, 0)
 	if err != nil {
@@ -76,7 +97,7 @@ func captureHelpTerminal(t *testing.T, path []string, width uint16, protected bo
 		}
 		target.SetHelpFunc(cobracli.HelpFunc(runtime.HelpRenderer, cobracli.Sections))
 	}
-	root.SetArgs(append(append([]string(nil), path...), "--help"))
+	root.SetArgs(append(append(append([]string(nil), path...), "--help"), flags...))
 	_, runErr := executeRoot(t.Context(), root, runtime)
 	if err := slave.Close(); err != nil {
 		t.Fatal(err)

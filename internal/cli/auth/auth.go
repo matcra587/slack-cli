@@ -124,7 +124,11 @@ func (d StatusData) WritePlain(c *clioutput.CommandContext, command string, _ *c
 		if workspace.ValidationError != "" {
 			event = event.Str("validation_error", workspace.ValidationError)
 		}
-		event.Msg(authStatusMessage(c.Theme, state))
+		theme := c.Theme
+		if c.ColorMode == clog.ColorNever || c.ColorMode == clog.ColorAuto && !c.IsTTY {
+			theme = nil
+		}
+		event.Msg(authStatusMessage(theme, state))
 	}
 	return nil
 }
@@ -655,9 +659,8 @@ func runAuthLoginForm(ctx *clioutput.CommandContext, runtime *cliruntime.RootRun
 				Value(&input.AuthMethod),
 		),
 	).
-		WithTheme(clitheme.LoginHuhTheme(clitheme.Default())).
-		WithInput(runtime.Stdin).
-		WithOutput(runtime.Stderr)
+		WithTheme(clitheme.LoginHuhTheme(clitheme.Default()))
+	runtime.ConfigureForm(form)
 	if accessible {
 		form.WithAccessible(true)
 	}
@@ -690,9 +693,8 @@ func runTokenLoginForm(runtime *cliruntime.RootRuntime, input *loginInput, help 
 	form := huh.NewForm(
 		huh.NewGroup(authTokenInput(&input.Token, help["token"], accessible)),
 	).
-		WithTheme(clitheme.LoginHuhTheme(clitheme.Default())).
-		WithInput(runtime.Stdin).
-		WithOutput(runtime.Stderr)
+		WithTheme(clitheme.LoginHuhTheme(clitheme.Default()))
+	runtime.ConfigureForm(form)
 	if accessible {
 		form.WithAccessible(true)
 	}
@@ -717,9 +719,8 @@ func runOAuthLoginForm(ctx *clioutput.CommandContext, runtime *cliruntime.RootRu
 				Validate(validateOAuthRedirectField),
 		),
 	).
-		WithTheme(clitheme.LoginHuhTheme(clitheme.Default())).
-		WithInput(runtime.Stdin).
-		WithOutput(runtime.Stderr)
+		WithTheme(clitheme.LoginHuhTheme(clitheme.Default()))
+	runtime.ConfigureForm(form)
 	if accessible {
 		form.WithAccessible(true)
 	}

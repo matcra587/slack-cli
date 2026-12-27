@@ -22,6 +22,10 @@ func TestRenderTablePreservesTerminalPadding(t *testing.T) {
 		t.Fatalf("plain table = %q, want %q", plain, want)
 	}
 	c.IsTTY = true
+	if got := renderTable(c, columns, items); got != plain {
+		t.Fatalf("plain terminal table = %q", got)
+	}
+	c.ColorMode = clog.ColorAlways
 	terminal := renderTable(c, columns, items)
 	if ansi.Strip(terminal) != plain {
 		t.Fatalf("terminal table changed visible text: %q", terminal)

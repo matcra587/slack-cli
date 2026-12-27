@@ -114,12 +114,12 @@ func newTemplateCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	cmd.Flags().StringArrayVarP(&opts.RedirectURLs, "redirect-url", "r", opts.RedirectURLs, "OAuth redirect URL")
 	cmd.Flags().StringVarP(&opts.CallbackPort, "callback-port", "C", "", "Local OAuth callback port (1-65535; 0 allocates a free port)")
 	cmd.Flags().StringVarP(&opts.Format, "format", "f", "json", "Output format: json or yaml")
-	cmd.SetHelpFunc(templateHelpFunc(runtime.HelpRenderer))
+	cmd.SetHelpFunc(templateHelpFunc(runtime))
 	return cmd
 }
 
-func templateHelpFunc(renderer *help.Renderer) func(*cobra.Command, []string) {
-	return cobracli.HelpFunc(renderer, func(cmd *cobra.Command) []help.Section {
+func templateHelpFunc(runtime *cliruntime.RootRuntime) func(*cobra.Command, []string) {
+	return runtime.HelpFunc(func(cmd *cobra.Command) []help.Section {
 		sections := cobracli.Sections(cmd)
 		sections = append(sections, help.Section{
 			Title: "Templates",

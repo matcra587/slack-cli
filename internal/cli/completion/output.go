@@ -27,8 +27,8 @@ func (o *completionOutput) reset() {
 	if stderr == nil {
 		stderr = os.Stderr
 	}
-	outlog, errlog := clioutput.BuildBaseLoggers(stdout, stderr, runtime.ColorMode)
-	o.command = &clioutput.CommandContext{Stdout: stdout, Stderr: stderr, StdoutLog: outlog, StderrLog: errlog, ColorMode: runtime.ColorMode}
+	outlog, errlog := clioutput.BuildBaseLoggers(stdout, stderr, runtime.EffectiveColorMode())
+	o.command = &clioutput.CommandContext{Stdout: stdout, Stderr: stderr, StdoutLog: outlog, StderrLog: errlog, ColorMode: runtime.EffectiveColorMode()}
 	o.err = nil
 }
 

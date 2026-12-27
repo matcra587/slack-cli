@@ -220,7 +220,11 @@ func (c *CommandContext) dimCell(text string) table.Cell {
 }
 
 func (c *CommandContext) tableWidth() int {
-	if f, ok := c.OutWriter().(*os.File); ok {
+	dst := c.OutWriter()
+	if observed, ok := dst.(*plainResultWriter); ok {
+		dst = observed.dst
+	}
+	if f, ok := dst.(*os.File); ok {
 		return terminal.Width(f)
 	}
 	return 0

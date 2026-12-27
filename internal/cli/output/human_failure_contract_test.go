@@ -10,6 +10,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/gechr/clog"
+	cliconfig "github.com/matcra587/slack-cli/internal/cli/config"
 	clifile "github.com/matcra587/slack-cli/internal/cli/file"
 	clihealth "github.com/matcra587/slack-cli/internal/cli/health"
 	climessage "github.com/matcra587/slack-cli/internal/cli/message"
@@ -116,6 +117,35 @@ func (w *humanFailureWriter) Write(p []byte) (int, error) {
 }
 
 var _ io.Writer = (*humanFailureWriter)(nil)
+
+func TestConfigListStopsAfterFailedDebugHeader(t *testing.T) {
+	verbose := clog.IsVerbose()
+	clog.SetVerbose(true)
+	t.Cleanup(func() { clog.SetVerbose(verbose) })
+	data := cliconfig.ListData{Settings: []cliconfig.Entry{{Key: "default_workspace", Value: "review"}}}
+	var healthy, diagnostic bytes.Buffer
+	outlog, errlog := clioutput.BuildBaseLoggers(&healthy, &diagnostic, clog.ColorNever)
+	ctx := &clioutput.CommandContext{Mode: clioutput.RenderModePlain, Stdout: &healthy, StdoutLog: outlog, StderrLog: errlog}
+	if err := ctx.WriteResult("config.list", data); err != nil || !strings.Contains(healthy.String(), "Config listed") || !strings.Contains(healthy.String(), "review") || diagnostic.Len() != 0 {
+		t.Fatalf("expected debug header and table: %v", err)
+	}
+	for _, failure := range []string{"error", "short", "partial"} {
+		t.Run(failure, func(t *testing.T) {
+			destination := &humanFailureWriter{failure: failure}
+			var diagnostic bytes.Buffer
+			outlog, errlog := clioutput.BuildBaseLoggers(destination, &diagnostic, clog.ColorNever)
+			ctx := &clioutput.CommandContext{Mode: clioutput.RenderModePlain, Stdout: destination, StdoutLog: outlog, StderrLog: errlog}
+			err := ctx.WriteResult("config.list", data)
+			failed, ok := errors.AsType[clioutput.CommandError](err)
+			if !ok || failed.CLIError.ExitCode != clioutput.ExitCodeIO || destination.calls != 1 {
+				t.Fatalf("debug header failure: writes=%d err=%v", destination.calls, err)
+			}
+			if strings.Count(diagnostic.String(), "output_write_failed") != 1 || strings.Contains(diagnostic.String(), "synthetic-private-writer") {
+				t.Fatal("expected one safe output diagnostic")
+			}
+		})
+	}
+}
 
 func TestHumanRenderingStopsAfterFailureAndKeepsPriorOutput(t *testing.T) {
 	t.Parallel()

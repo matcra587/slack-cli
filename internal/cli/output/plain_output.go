@@ -7,13 +7,12 @@ import (
 	"github.com/gechr/clog"
 )
 
-// Clog events do not return destination errors. Capture their first failure
-// around each result renderer without replacing Stdout: tables still need the
-// original terminal file for their width calculation. Use a child logger so
-// field styles, color, and the caller's logger configuration remain intact.
+// Clog events do not return destination errors. A renderer can mix events
+// and direct writes, so both must stop at the same first failure.
 func (c *CommandContext) withPlainOutput(render func(*CommandContext) error) error {
 	destination := &plainResultWriter{dst: c.OutWriter()}
 	child := *c
+	child.Stdout = destination
 	child.StdoutLog = c.StdoutLogger().With().Logger()
 	mode := c.plainColorMode(c.StdoutLogger().Output())
 	child.StdoutLog.SetOutput(clog.NewOutput(destination, mode))

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/signal"
@@ -49,6 +50,7 @@ import (
 	"github.com/matcra587/slack-cli/internal/config"
 	"github.com/matcra587/slack-cli/internal/credentials"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 type RenderMode = clioutput.RenderMode
@@ -228,6 +230,7 @@ func NewRootCommand(options ...RootOption) *cobra.Command {
 			return cobra.NoArgs(cmd, args)
 		},
 	}
+	root.SetFlagErrorFunc(safeFlagError)
 	root.RunE = func(cmd *cobra.Command, _ []string) error {
 		ctx := cliruntime.LocalContext(cmd, runtime, "default")
 		if ctx.Mode == clioutput.RenderModePlain {
@@ -489,6 +492,34 @@ func main() {
 	}
 }
 
+func safeFlagError(_ *cobra.Command, err error) error {
+	if unknown, ok := errors.AsType[*pflag.NotExistError](err); ok {
+		name := unknown.GetSpecifiedName()
+		if unknown.GetSpecifiedShortnames() != "" {
+			return fmt.Errorf("unknown shorthand flag: %q", name)
+		}
+		return fmt.Errorf("unknown flag: --%s", clioutput.TerminalField(name))
+	}
+	if invalid, ok := errors.AsType[*pflag.InvalidValueError](err); ok {
+		return fmt.Errorf("invalid value for %s", flagNames(invalid.GetFlag()))
+	}
+	if syntax, ok := errors.AsType[*pflag.InvalidSyntaxError](err); ok {
+		name, _, _ := strings.Cut(syntax.GetSpecifiedFlag(), "=")
+		return fmt.Errorf("bad flag syntax: %s", clioutput.TerminalField(name))
+	}
+	if missing, ok := errors.AsType[*pflag.ValueRequiredError](err); ok {
+		return fmt.Errorf("flag needs an argument: %s", flagNames(missing.GetFlag()))
+	}
+	return err
+}
+
+func flagNames(flag *pflag.Flag) string {
+	if flag.Shorthand != "" && flag.ShorthandDeprecated == "" {
+		return "-" + flag.Shorthand + ", --" + flag.Name
+	}
+	return "--" + flag.Name
+}
+
 // failureOutputMode resolves the global selector before Cobra can fail parsing.
 // Known value-taking flags consume their next token so message text is not
 // mistaken for an output selector. A literal -- terminates flag processing.
@@ -513,6 +544,9 @@ func failureStringFlag(root *cobra.Command, args []string, longName, shortName, 
 			if flag == nil {
 				flag = root.PersistentFlags().Lookup(name)
 			}
+			if flag == nil {
+				flag = misplacedFlag(root, name, false)
+			}
 			if flag != nil && !attached && flag.NoOptDefVal == "" {
 				if i+1 >= len(args) {
 					continue
@@ -529,6 +563,9 @@ func failureStringFlag(root *cobra.Command, args []string, longName, shortName, 
 				flag := command.Flags().ShorthandLookup(short)
 				if flag == nil {
 					flag = root.PersistentFlags().ShorthandLookup(short)
+				}
+				if flag == nil {
+					flag = misplacedFlag(root, short, true)
 				}
 				if flag == nil {
 					break
@@ -553,6 +590,25 @@ func failureStringFlag(root *cobra.Command, args []string, longName, shortName, 
 		}
 	}
 	return selected
+}
+
+// A local flag placed before its command can hide that command from Cobra's
+// Find. Account for its value when recovering global selectors on failure.
+func misplacedFlag(parent *cobra.Command, name string, short bool) *pflag.Flag {
+	for _, child := range parent.Commands() {
+		flags := child.Flags()
+		flag := flags.Lookup(name)
+		if short {
+			flag = flags.ShorthandLookup(name)
+		}
+		if flag != nil && flag.NoOptDefVal == "" {
+			return flag
+		}
+		if nested := misplacedFlag(child, name, short); nested != nil {
+			return nested
+		}
+	}
+	return nil
 }
 
 // configureGroupDiscovery keeps explicit machine selection meaningful on groups.

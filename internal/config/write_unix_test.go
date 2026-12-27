@@ -20,11 +20,14 @@ func TestSaveFileReportsPublicationOutcome(t *testing.T) {
 		name              string
 		fileMode, dirMode os.FileMode
 		failed, published bool
+		unchanged         bool
 	}{
-		{"success", 0o600, 0o700, false, false},
-		{"read-only file", 0o400, 0o700, true, false},
-		{"read-only directory", 0o600, 0o500, true, false},
-		{"published", 0o600, 0o300, true, true},
+		{"success", 0o600, 0o700, false, false, false},
+		{"read-only file", 0o400, 0o700, true, false, false},
+		{"read-only directory", 0o600, 0o500, true, false, false},
+		{"published", 0o600, 0o300, true, true, false},
+		{"read-only directory with identical contents", 0o600, 0o500, true, false, true},
+		{"published with identical contents", 0o600, 0o300, true, true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -37,9 +40,11 @@ func TestSaveFileReportsPublicationOutcome(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			profile := cfg.Workspaces["default"]
-			profile.DefaultChannel = "C_NEW"
-			cfg.Workspaces["default"] = profile
+			if !tc.unchanged {
+				profile := cfg.Workspaces["default"]
+				profile.DefaultChannel = "C_NEW"
+				cfg.Workspaces["default"] = profile
+			}
 			if err := os.Chmod(path, tc.fileMode); err != nil {
 				t.Fatal(err)
 			}
@@ -47,7 +52,7 @@ func TestSaveFileReportsPublicationOutcome(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // Restore private fixture directory access for cleanup.
-			err = config.SaveFile(path, cfg)
+			err = config.SaveFile(dir+"/./config.toml", cfg)
 			if (err != nil) != tc.failed || config.SaveWasPublished(err) != tc.published {
 				t.Errorf("incorrect save publication outcome: published=%v failed=%v", config.SaveWasPublished(err), err != nil)
 			}
@@ -61,9 +66,9 @@ func TestSaveFileReportsPublicationOutcome(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tc.failed && !tc.published {
+			if tc.unchanged || tc.failed && !tc.published {
 				if !bytes.Equal(before, after) {
-					t.Error("unpublished write damaged prior config")
+					t.Error("save changed the expected configuration bytes")
 				}
 			} else if bytes.Equal(before, after) || !bytes.Contains(after, []byte("C_NEW")) {
 				t.Error("published config was lost")

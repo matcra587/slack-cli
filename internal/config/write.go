@@ -2,7 +2,6 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -18,57 +17,21 @@ func SaveWasPublished(err error) bool {
 
 type publishedSaveError struct{ cause error }
 
-func (e *publishedSaveError) Error() string {
-	return fmt.Sprintf("failed to sync directory after rename: %v", e.cause)
-}
+func (e *publishedSaveError) Error() string { return e.cause.Error() }
 
 func (e *publishedSaveError) Unwrap() error { return e.cause }
 
-// The shared AtomicWrite helper reports both pre-rename and post-rename errors
-// without distinguishing their outcome. Authentication needs that distinction
-// to keep the saved credential paired with the config actually published.
 func writeConfigFile(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*")
-	if err != nil {
-		return fmt.Errorf("creating config temporary file: %w", err)
+	err := xos.AtomicWrite(path, data, 0o600, xos.WithNoFollow())
+	if err == nil || !xos.IsUnix() {
+		return err
 	}
-	tmpName := tmp.Name()
-	published := false
-	defer func() {
-		if !published {
-			_ = os.Remove(tmpName)
-		}
-	}()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("writing config temporary file: %w", err)
+
+	// In gechr/x v0.8.5, only the post-rename directory sync opens or
+	// syncs the parent directory. Earlier operations use the temporary file.
+	if pe, ok := errors.AsType[*os.PathError](err); ok &&
+		(pe.Op == "open" || pe.Op == "sync") && filepath.Clean(pe.Path) == filepath.Dir(path) {
+		return &publishedSaveError{cause: err}
 	}
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("protecting config temporary file: %w", err)
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("syncing config temporary file: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("closing config temporary file: %w", err)
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return fmt.Errorf("replacing config: %w", err)
-	}
-	published = true
-	// Match the shared helper's platform policy: directory sync is Unix-only.
-	if xos.IsUnix() {
-		directory, err := os.Open(dir) //nolint:gosec // Sync the caller-selected config directory after the completed rename.
-		if err != nil {
-			return &publishedSaveError{cause: err}
-		}
-		defer func() { _ = directory.Close() }()
-		if err := directory.Sync(); err != nil {
-			return &publishedSaveError{cause: err}
-		}
-	}
-	return nil
+	return err
 }

@@ -398,7 +398,7 @@ timeouts exit 7. Result metadata names the selected target.
     Human:
 
     ```text
-    Workspace switched workspace=default authenticated=false
+    Workspace switched workspace=default
     ```
 
 === "JSON"

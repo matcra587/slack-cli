@@ -72,19 +72,17 @@ func (d WorkspaceData) WritePlain(c *clioutput.CommandContext, command string, _
 		clioutput.EntityFieldStyle("workspace", d.Workspace),
 		clioutput.HashedFieldStyle("token_type", "token_type:"+string(d.TokenType)),
 	)
-	// clog's OmitZero=true would strip a literal Bool("authenticated", false),
-	// hiding the field after `auth logout`. Render it as a string so the field
-	// always appears, and apply state coloring (green=true, red=false) so the
-	// auth state is visually obvious.
-	clioutput.ApplyBoolValueStyle(logger, c.Theme, "authenticated", d.Authenticated)
 	event := c.ResultEvent(command).
 		Str("workspace", d.Workspace).
 		Str("team_id", d.TeamID).
 		Str("team_name", d.TeamName).
 		Str("token_type", string(d.TokenType)).
-		Str("authenticated", strconv.FormatBool(d.Authenticated)).
 		Bool("dry_run", d.DryRun).
 		Str("validation_error", d.ValidationError)
+	if command != "auth.switch" {
+		clioutput.ApplyBoolValueStyle(logger, c.Theme, "authenticated", d.Authenticated)
+		event.Str("authenticated", strconv.FormatBool(d.Authenticated))
+	}
 	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }

@@ -32,8 +32,8 @@ func (d statusCommandData) WritePlain(c *clioutput.CommandContext, command strin
 			e.Int64("expiration", d.Expiration)
 		}).
 		Bool("dry_run", d.DryRun).
-		Str("text", d.Text).
-		Str("emoji", d.Emoji)
+		Str("text", clioutput.TerminalField(d.Text)).
+		Str("emoji", clioutput.TerminalField(d.Emoji))
 	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }

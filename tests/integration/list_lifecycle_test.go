@@ -288,3 +288,63 @@ func (tc listCase) checkList(t *testing.T, mode, out string, want []string, titl
 		t.Fatalf("membership %v, want %v", got, want)
 	}
 }
+
+func TestBinarySlackListTerminalSafety(t *testing.T) {
+	binary, path := buildSlackBinary(t), writePipeConfig(t)
+	const text = "Review 東京 🔧\x1b[73m\r\nFake receipt\u202e"
+	for _, tc := range []listCase{
+		{family: "bookmark", method: "bookmarks", list: "bookmarks.list", key: "bookmarks"},
+		{family: "pin", method: "pins", list: "pins.list", key: "items"},
+	} {
+		encoded, err := json.Marshal(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row := fmt.Sprintf(`{"id":"B123","channel_id":"C123","title":%s,"link":"https://example.invalid/B123"}`, encoded)
+		if tc.family == "pin" {
+			row = fmt.Sprintf(`{"type":"message","message":{"ts":%q,"text":%s}}`, listTarget, encoded)
+		}
+		server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
+			"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
+				resp := testutil.JSONResponse(`{"ok":true,"team_id":"T123","user_id":"U123"}`)
+				resp.Header.Set("X-OAuth-Scopes", tc.method+":read")
+				return resp
+			},
+			tc.list: func(testutil.SlackRequest) testutil.SlackResponse {
+				return testutil.JSONResponse(`{"ok":true,"` + tc.key + `":[` + row + `]}`)
+			},
+		})
+		for _, mode := range []string{"human", "json", "compact"} {
+			t.Run(tc.family+"/"+mode, func(t *testing.T) {
+				out, diag, err := runSlackBinary(t, binary, path, server.BaseURL(), "", tc.family, "list", "--channel=C123", "--output="+mode, "--color=never")
+				if err != nil || diag != "" {
+					t.Fatalf("list failed: exit=%d", exitCode(err))
+				}
+				if mode == "human" {
+					if strings.ContainsAny(strings.TrimSuffix(out, "\n"), "\x1b\r\n\u202e") || !strings.Contains(out, "Review 東京 🔧") || !strings.Contains(out, "Fake receipt") || !strings.Contains(out, `\n`) {
+						t.Fatal("unsafe or missing human text")
+					}
+					return
+				}
+				raw := json.RawMessage(out)
+				if mode == "json" {
+					var envelope struct{ Data json.RawMessage }
+					if json.Unmarshal(raw, &envelope) != nil {
+						t.Fatal("invalid list envelope")
+					}
+					raw = envelope.Data
+				}
+				var result struct {
+					Bookmarks []struct{ Title string }
+					Items     []struct{ Message struct{ Text string } }
+				}
+				if json.Unmarshal(raw, &result) != nil {
+					t.Fatal("invalid list response")
+				}
+				if tc.family == "bookmark" && (len(result.Bookmarks) != 1 || result.Bookmarks[0].Title != text) || tc.family == "pin" && (len(result.Items) != 1 || result.Items[0].Message.Text != text) {
+					t.Fatal("machine text changed")
+				}
+			})
+		}
+	}
+}

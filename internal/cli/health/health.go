@@ -542,9 +542,9 @@ func (d CurrentData) WritePlain(c *clioutput.CommandContext, command string, pag
 	clioutput.ApplyNumberKeyStyle(c.StdoutLogger(), "active_incidents")
 	clioutput.ApplyNumberKeyStyle(c.StdoutLogger(), "total_active_incidents")
 	event := c.ResultEvent(command).
-		Str("service", d.Service).
-		Str("updated", d.DateUpdated).
-		Str("status", d.Status).
+		Str("service", clioutput.TerminalField(d.Service)).
+		Str("updated", clioutput.TerminalField(d.DateUpdated)).
+		Str("status", clioutput.TerminalField(d.Status)).
 		Str("active_incidents", strconv.Itoa(d.ActiveIncidentCount)).
 		Str("total_active_incidents", strconv.Itoa(d.TotalActiveIncidentCount))
 	c.FinishResult(event, command, pagination)
@@ -557,7 +557,7 @@ func (d HistoryData) WritePlain(c *clioutput.CommandContext, command string, pag
 	}
 	clioutput.ApplyNumberKeyStyle(c.StdoutLogger(), "count")
 	event := c.ResultEvent(command).
-		Str("service", d.Service).
+		Str("service", clioutput.TerminalField(d.Service)).
 		Str("count", "0")
 	c.FinishResult(event, command, pagination)
 	return nil
@@ -573,10 +573,10 @@ func (d CheckData) WritePlain(c *clioutput.CommandContext, _ string, _ *clioutpu
 		message = "Slack health ok"
 	}
 	c.StdoutLogger().Info().
-		Str("service", d.Service).
-		Str("updated", d.DateUpdated).
+		Str("service", clioutput.TerminalField(d.Service)).
+		Str("updated", clioutput.TerminalField(d.DateUpdated)).
 		Str("healthy", strconv.FormatBool(d.Healthy)).
-		Str("status", d.Status).
+		Str("status", clioutput.TerminalField(d.Status)).
 		Str("api_ok", strconv.FormatBool(d.APIOK)).
 		Str("active_incidents", strconv.Itoa(d.ActiveIncidentCount)).
 		Str("total_active_incidents", strconv.Itoa(d.TotalActiveIncidentCount)).

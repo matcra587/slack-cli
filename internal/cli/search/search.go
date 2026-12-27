@@ -47,7 +47,7 @@ func (d Data) WritePlain(c *clioutput.CommandContext, command string, pagination
 	if len(d.Matches) == 0 {
 		clioutput.ApplyNumberKeyStyle(c.StdoutLogger(), "count")
 		event := c.ResultEvent(command).
-			Str("query", d.Query).
+			Str("query", clioutput.TerminalField(d.Query)).
 			Str("count", strconv.Itoa(len(d.Matches)))
 		c.FinishResult(event, command, pagination)
 		return nil

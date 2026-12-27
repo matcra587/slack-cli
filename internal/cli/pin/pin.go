@@ -26,18 +26,22 @@ type result struct {
 func (d result) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
 	if d.Items != nil {
 		for _, item := range d.Items {
-			event := c.ResultEvent(command).Str("channel", d.Channel)
+			event := c.ResultEvent(command).Str("channel", clioutput.TerminalField(d.Channel))
 			if item.Message != nil {
-				event.Str("ts", item.Message.Timestamp).Str("text", item.Message.Text)
+				event.Str("ts", clioutput.TerminalField(item.Message.Timestamp)).Str("text", clioutput.TerminalField(item.Message.Text))
 			}
 			event.Msg("Pinned message")
 		}
 		if len(d.Items) == 0 {
-			c.ResultEvent(command).Str("channel", d.Channel).Msg("No pinned messages")
+			c.ResultEvent(command).Str("channel", clioutput.TerminalField(d.Channel)).Msg("No pinned messages")
 		}
 		return nil
 	}
-	c.ResultEvent(command).Str("channel", d.Channel).Str("ts", d.Timestamp).Bool("dry_run", d.DryRun).Msg(clioutput.MutationLabel(command, d.DryRun))
+	c.ResultEvent(command).
+		Str("channel", clioutput.TerminalField(d.Channel)).
+		Str("ts", clioutput.TerminalField(d.Timestamp)).
+		Bool("dry_run", d.DryRun).
+		Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 

@@ -57,9 +57,9 @@ func (d ScheduledSendData) WritePlain(c *clioutput.CommandContext, command strin
 	}
 	event := c.ResultEventWithStyles(command, clioutput.EntityFieldStyle("channel", ref.ID))
 	event = clioutput.AddSlackConversationField(event, c, "channel", ref).
-		Str("scheduled_message_id", d.ScheduledMessageID).
+		Str("scheduled_message_id", clioutput.TerminalField(d.ScheduledMessageID)).
 		Int64("post_at", d.PostAt).
-		Str("post_at_iso", d.PostAtISO).
+		Str("post_at_iso", clioutput.TerminalField(d.PostAtISO)).
 		Bool("dry_run", d.DryRun)
 	if clog.IsVerbose() {
 		event.Bool("attribution", d.Attribution.Enabled)
@@ -121,7 +121,7 @@ func (d ScheduledDeleteData) WritePlain(c *clioutput.CommandContext, command str
 	}
 	event := c.ResultEventWithStyles(command, clioutput.EntityFieldStyle("channel", ref.ID))
 	event = clioutput.AddSlackConversationField(event, c, "channel", ref)
-	event.Str("scheduled_message_id", d.ScheduledMessageID)
+	event.Str("scheduled_message_id", clioutput.TerminalField(d.ScheduledMessageID))
 	if !d.DryRun {
 		event.Bool("deleted", d.Deleted)
 	}

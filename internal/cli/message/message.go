@@ -66,11 +66,11 @@ func (d SendData) WritePlain(c *clioutput.CommandContext, command string, _ *cli
 		When(clog.IsVerbose(), func(e *clog.Event) {
 			e.Bool("attribution", d.Attribution)
 			if d.Message.ThreadTS != nil {
-				e.Str("thread_ts", *d.Message.ThreadTS)
+				e.Str("thread_ts", clioutput.TerminalField(*d.Message.ThreadTS))
 			}
 		})
 	if d.Permalink != nil {
-		event = event.Link("permalink", *d.Permalink, c.HyperlinkText(PermalinkText(*d.Permalink)))
+		event = c.LinkField(event, "permalink", *d.Permalink, PermalinkText(*d.Permalink))
 	}
 	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil

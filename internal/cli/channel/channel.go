@@ -72,16 +72,16 @@ func (d InfoData) WritePlain(c *clioutput.CommandContext, command string, _ *cli
 	event := c.ResultEventWithStyles(command, styles...)
 	ref := clioutput.SlackConversationRefFromChannel(ch)
 	if link := c.SlackConversationURL(ref); link != "" {
-		event = event.Link("channel", link, c.HyperlinkText(ch.ID))
+		event = c.LinkField(event, "channel", link, ch.ID)
 	} else {
-		event = event.Str("channel", ch.ID)
+		event = event.Str("channel", clioutput.TerminalField(ch.ID))
 	}
 	if ch.User != nil {
-		event = event.Str("user", *ch.User)
+		event = event.Str("user", clioutput.TerminalField(*ch.User))
 	}
 	event = event.
-		Str("name", ch.Name).
-		Str("type", ch.Type)
+		Str("name", clioutput.TerminalField(ch.Name)).
+		Str("type", clioutput.TerminalField(ch.Type))
 	if ch.IsMember != nil {
 		clioutput.ApplyDimWhen(c.StdoutLogger(), c.Theme, "is_member", *ch.IsMember)
 	}
@@ -92,7 +92,7 @@ func (d InfoData) WritePlain(c *clioutput.CommandContext, command string, _ *cli
 	}
 	event = clioutput.AddBoolField(event, "is_archived", ch.IsArchived)
 	if ch.Topic != nil {
-		event = event.Str("topic", *ch.Topic)
+		event = event.Str("topic", clioutput.TerminalField(*ch.Topic))
 	}
 	event = clioutput.AddIntField(event, "num_members", ch.NumMembers)
 	event.Msg(clioutput.ActionLabel(command))

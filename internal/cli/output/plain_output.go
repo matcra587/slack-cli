@@ -55,7 +55,7 @@ func (c *CommandContext) writePlainError(cliErr CLIError) int {
 		event = event.Str("retry_after_seconds", strconv.Itoa(*cliErr.RetryAfterSeconds))
 	}
 	event = AddCLIErrorDetails(event, cliErr.Details)
-	event.Msg(cliErr.Message)
+	event.Msg(TerminalField(cliErr.Message))
 	if destination.err != nil {
 		// The diagnostic destination itself failed. Do not retry it or place a
 		// human error on stdout; the process exit remains available to the caller.

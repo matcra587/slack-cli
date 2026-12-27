@@ -83,7 +83,7 @@ func (d Data) WritePlain(c *clioutput.CommandContext, command string, _ *clioutp
 			}
 			clioutput.AddSlackTimestampFields(event, mutation.TS, c.Now()).
 				Bool("dry_run", mutation.DryRun).
-				Str("emoji", mutation.Emoji).
+				Str("emoji", clioutput.TerminalField(mutation.Emoji)).
 				Msg(clioutput.MutationLabel(command, mutation.DryRun))
 		}
 		return nil

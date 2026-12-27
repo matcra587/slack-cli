@@ -431,16 +431,16 @@ func AddPaginationFields(event *clog.Event, pagination *Pagination) *clog.Event 
 	}
 	return event.OmitZero(false).
 		When(pagination.Cursor != nil, func(e *clog.Event) {
-			e.Str("cursor", *pagination.Cursor)
+			e.Str("cursor", TerminalField(*pagination.Cursor))
 		}).
 		When(pagination.NextCursor != nil, func(e *clog.Event) {
-			e.Str("next_cursor", *pagination.NextCursor)
+			e.Str("next_cursor", TerminalField(*pagination.NextCursor))
 		}).
 		When(pagination.NextSince != nil, func(e *clog.Event) {
-			e.Str("next_since", *pagination.NextSince)
+			e.Str("next_since", TerminalField(*pagination.NextSince))
 		}).
 		When(pagination.NextUntil != nil, func(e *clog.Event) {
-			e.Str("next_until", *pagination.NextUntil)
+			e.Str("next_until", TerminalField(*pagination.NextUntil))
 		}).
 		Bool("has_more", pagination.HasMore).
 		When(pagination.MaxItems != nil, func(e *clog.Event) {
@@ -452,7 +452,7 @@ func AddPaginationFields(event *clog.Event, pagination *Pagination) *clog.Event 
 }
 
 func AddSlackTimestampFields(event *clog.Event, ts string, now time.Time) *clog.Event {
-	event = event.Str("ts", ts)
+	event = event.Str("ts", TerminalField(ts))
 	// Verbose mode surfaces the human-readable time; the default output
 	// drops it because `ts` already carries the absolute timestamp and an
 	// extra "age" or "time" column is noise for most plain-output use.
@@ -508,9 +508,17 @@ func AddCLIErrorDetails(event *clog.Event, details map[string]any) *clog.Event {
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		switch value := details[key].(type) {
+		value := details[key]
+		key = TerminalField(key)
+		switch value := value.(type) {
 		case string:
-			event = event.Str(key, value)
+			event = event.Str(key, TerminalField(value))
+		case []string:
+			items := make([]string, len(value))
+			for i, item := range value {
+				items[i] = TerminalField(item)
+			}
+			event = event.Any(key, items)
 		case bool:
 			event = event.Bool(key, value)
 		case int:

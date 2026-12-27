@@ -192,12 +192,12 @@ func AddSlackConversationField(event *clog.Event, c *CommandContext, key string,
 		return event
 	}
 	if c == nil {
-		return event.Str(key, text)
+		return event.Str(key, TerminalField(text))
 	}
 	if link := c.SlackConversationURL(ref); link != "" {
-		return event.Link(key, link, c.HyperlinkText(text))
+		return c.LinkField(event, key, link, text)
 	}
-	return event.Str(key, text)
+	return event.Str(key, TerminalField(text))
 }
 
 func (c *CommandContext) SlackConversationFields(ref SlackConversationRef) SlackConversationFields {

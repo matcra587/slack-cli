@@ -73,12 +73,12 @@ func (d WorkspaceData) WritePlain(c *clioutput.CommandContext, command string, _
 		clioutput.HashedFieldStyle("token_type", "token_type:"+string(d.TokenType)),
 	)
 	event := c.ResultEvent(command).
-		Str("workspace", d.Workspace).
-		Str("team_id", d.TeamID).
-		Str("team_name", d.TeamName).
+		Str("workspace", clioutput.TerminalField(d.Workspace)).
+		Str("team_id", clioutput.TerminalField(d.TeamID)).
+		Str("team_name", clioutput.TerminalField(d.TeamName)).
 		Str("token_type", string(d.TokenType)).
 		Bool("dry_run", d.DryRun).
-		Str("validation_error", d.ValidationError)
+		Str("validation_error", clioutput.TerminalField(d.ValidationError))
 	if command != "auth.switch" {
 		clioutput.ApplyBoolValueStyle(logger, c.Theme, "authenticated", d.Authenticated)
 		event.Str("authenticated", strconv.FormatBool(d.Authenticated))
@@ -116,13 +116,13 @@ func (d StatusData) WritePlain(c *clioutput.CommandContext, command string, _ *c
 		// state is visible in the field list as well as the message label.
 		clioutput.ApplyBoolValueStyle(logger, c.Theme, "authenticated", workspace.Authenticated)
 		event := logger.Info().
-			Str("workspace", workspace.Workspace).
-			Str("team_id", workspace.TeamID).
-			Str("team_name", workspace.TeamName).
+			Str("workspace", clioutput.TerminalField(workspace.Workspace)).
+			Str("team_id", clioutput.TerminalField(workspace.TeamID)).
+			Str("team_name", clioutput.TerminalField(workspace.TeamName)).
 			Str("token_type", string(workspace.TokenType)).
 			Str("authenticated", strconv.FormatBool(workspace.Authenticated))
 		if workspace.ValidationError != "" {
-			event = event.Str("validation_error", workspace.ValidationError)
+			event = event.Str("validation_error", clioutput.TerminalField(workspace.ValidationError))
 		}
 		theme := c.Theme
 		if c.ColorMode == clog.ColorNever || c.ColorMode == clog.ColorAuto && !c.IsTTY {
@@ -1311,26 +1311,26 @@ func runAuthLogout(cmd *cobra.Command, runtime *cliruntime.RootRuntime, workspac
 	result := WorkspaceData{Workspace: workspace, Revoked: new(false), CredentialDeleted: new(false)}
 	owned := runtime.Config != nil && runtime.Config.Workspaces[workspace].TokenRef == "keychain:slack-cli/"+workspace
 	if keepToken {
-		ctx.StderrLogger().Info().Str("workspace", workspace).Msg("--keep-token preserves the credential in keychain; the token is still valid on Slack's side until manually revoked or it naturally expires")
+		ctx.StderrLogger().Info().Str("workspace", clioutput.TerminalField(workspace)).Msg("--keep-token preserves the credential in keychain; the token is still valid on Slack's side until manually revoked or it naturally expires")
 	} else if owned {
 		token, resolveErr := resolveTokenForRevoke(cmd.Context(), runtime, workspace)
 		if resolveErr != nil {
-			ctx.StderrLogger().Warn().Str("workspace", workspace).Msg("could not resolve token for revocation; proceeding with local cleanup")
+			ctx.StderrLogger().Warn().Str("workspace", clioutput.TerminalField(workspace)).Msg("could not resolve token for revocation; proceeding with local cleanup")
 		}
 		if token != "" {
 			client := slackAuthClient(cmd, token, runtime)
 			response, revokeErr := client.SendAuthRevokeContext(cmd.Context(), token)
 			*result.Revoked = revokeErr == nil && response != nil && response.Revoked
 			if revokeErr != nil {
-				ctx.StderrLogger().Warn().Str("workspace", workspace).Msg("token revocation failed; proceeding with local cleanup")
+				ctx.StderrLogger().Warn().Str("workspace", clioutput.TerminalField(workspace)).Msg("token revocation failed; proceeding with local cleanup")
 			} else if response == nil || !response.Revoked {
-				ctx.StderrLogger().Warn().Str("workspace", workspace).Msg("Slack did not confirm token revocation; proceeding with local cleanup")
+				ctx.StderrLogger().Warn().Str("workspace", clioutput.TerminalField(workspace)).Msg("Slack did not confirm token revocation; proceeding with local cleanup")
 			}
 		}
 		if err := runtime.CredentialStore.Delete("slack-cli", workspace); err == nil {
 			*result.CredentialDeleted = true
 		} else if !errors.Is(err, config.ErrCredentialNotFound) {
-			ctx.StderrLogger().Warn().Str("workspace", workspace).Msg("keychain delete failed during logout")
+			ctx.StderrLogger().Warn().Str("workspace", clioutput.TerminalField(workspace)).Msg("keychain delete failed during logout")
 		}
 	}
 	if updated != nil {

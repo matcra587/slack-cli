@@ -36,7 +36,7 @@ type snoozeStatus struct {
 
 func (d result) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
 	writeStatus := func(user string, status slack.DNDStatus) {
-		event := c.ResultEvent(command).Str("user", user).Str("dnd_enabled", strconv.FormatBool(status.Enabled))
+		event := c.ResultEvent(command).Str("user", clioutput.TerminalField(user)).Str("dnd_enabled", strconv.FormatBool(status.Enabled))
 		if status.SnoozeEnabled {
 			event.Bool("snooze_enabled", true)
 		}
@@ -55,7 +55,7 @@ func (d result) WritePlain(c *clioutput.CommandContext, command string, _ *cliou
 		}
 		return nil
 	}
-	event := c.ResultEvent(command).Str("user", d.User).Bool("dry_run", d.DryRun)
+	event := c.ResultEvent(command).Str("user", clioutput.TerminalField(d.User)).Bool("dry_run", d.DryRun)
 	if d.Minutes > 0 {
 		event = event.Int("minutes", d.Minutes)
 	}

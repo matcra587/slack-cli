@@ -33,21 +33,28 @@ func (d result) WritePlain(c *clioutput.CommandContext, command string, _ *cliou
 	}
 	if items != nil {
 		for _, item := range items {
-			c.ResultEvent(command).Str("channel", d.Channel).Str("id", item.ID).Str("title", item.Title).Str("link", item.Link).Msg(label)
+			c.ResultEvent(command).
+				Str("channel", clioutput.TerminalField(d.Channel)).
+				Str("id", clioutput.TerminalField(item.ID)).
+				Str("title", clioutput.TerminalField(item.Title)).
+				Str("link", clioutput.TerminalField(item.Link)).
+				Msg(label)
 		}
 		if len(items) == 0 {
-			c.ResultEvent(command).Str("channel", d.Channel).Msg("No bookmarks")
+			c.ResultEvent(command).Str("channel", clioutput.TerminalField(d.Channel)).Msg("No bookmarks")
 		}
 		return nil
 	}
-	event := c.ResultEvent(command).Str("channel", d.Channel).Str("bookmark_id", d.BookmarkID)
+	event := c.ResultEvent(command).
+		Str("channel", clioutput.TerminalField(d.Channel)).
+		Str("bookmark_id", clioutput.TerminalField(d.BookmarkID))
 	for _, key := range []string{"title", "link", "emoji"} {
 		if value, ok := d.Changes[key]; ok {
 			if key == "emoji" && value == "" {
 				event.Bool("clear_emoji", true)
 				continue
 			}
-			event.Str(key, value)
+			event.Str(key, clioutput.TerminalField(value))
 		}
 	}
 	event.Bool("dry_run", d.DryRun).Msg(clioutput.MutationLabel(command, d.DryRun))

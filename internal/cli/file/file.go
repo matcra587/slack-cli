@@ -64,12 +64,12 @@ func (d UploadData) WritePlain(c *clioutput.CommandContext, command string, _ *c
 		event = clioutput.AddSlackConversationField(event, c, "channel", ref)
 	}
 	event = event.
-		Str("id", d.File.ID).
-		Str("name", d.File.Name).
+		Str("id", clioutput.TerminalField(d.File.ID)).
+		Str("name", clioutput.TerminalField(d.File.Name)).
 		Bool("attribution", d.Attribution).
 		Bool("dry_run", d.DryRun)
 	if d.File.Permalink != nil {
-		event = event.Link("permalink", *d.File.Permalink, c.HyperlinkText(climessage.PermalinkText(*d.File.Permalink)))
+		event = c.LinkField(event, "permalink", *d.File.Permalink, climessage.PermalinkText(*d.File.Permalink))
 	}
 	event = event.Str("size", human.FormatIECBytes(float64(d.File.Size)))
 	event.Msg(clioutput.MutationLabel(command, d.DryRun))

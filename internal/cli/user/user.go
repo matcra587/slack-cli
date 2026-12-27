@@ -40,14 +40,14 @@ var _ clioutput.PlainRenderer = InfoData{}
 func (d InfoData) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
 	user := d.User
 	event := c.ResultEventWithStyles(command, clioutput.EntityFieldStyle("user", user.ID)).
-		Str("user", user.ID).
-		Str("name", user.Name)
+		Str("user", clioutput.TerminalField(user.ID)).
+		Str("name", clioutput.TerminalField(user.Name))
 	if user.Deleted != nil {
 		clioutput.ApplyBoolStateStyle(c.StdoutLogger(), c.Theme, "deleted", *user.Deleted)
 	}
 	event = clioutput.AddBoolField(event, "deleted", user.Deleted)
 	if user.Timezone != nil {
-		timezone := *user.Timezone
+		timezone := clioutput.TerminalField(*user.Timezone)
 		if !c.StdoutLogger().Output().ColorsDisabled() {
 			clioutput.ApplyPreStyledKey(c.StdoutLogger(), "timezone")
 			timezone = clioutput.RenderTimezone(c.Theme, timezone)
@@ -55,10 +55,10 @@ func (d InfoData) WritePlain(c *clioutput.CommandContext, command string, _ *cli
 		event = event.Str("timezone", timezone)
 	}
 	if user.Presence != nil {
-		event = event.Str("presence", *user.Presence)
+		event = event.Str("presence", clioutput.TerminalField(*user.Presence))
 	}
 	if user.StatusText != nil {
-		event = event.Str("status_text", *user.StatusText)
+		event = event.Str("status_text", clioutput.TerminalField(*user.StatusText))
 	}
 	event.Msg(clioutput.ActionLabel(command))
 	return nil

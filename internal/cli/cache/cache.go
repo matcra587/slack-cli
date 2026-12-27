@@ -109,8 +109,8 @@ var _ clioutput.PlainRenderer = PreviewData{}
 
 func (d PreviewData) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
 	c.ResultEvent(command).
-		Str("profile", d.Profile).
-		Str("resource", d.Resource).
+		Str("profile", clioutput.TerminalField(d.Profile)).
+		Str("resource", clioutput.TerminalField(d.Resource)).
 		Bool("dry_run", d.DryRun).
 		Msg("Cache preview")
 	return nil
@@ -149,8 +149,8 @@ func writeCacheSummary(c *clioutput.CommandContext, command, profile, resource s
 		clioutput.ApplyBoolStateStyle(logger, c.Theme, "truncated", true)
 	}
 	event := c.ResultEvent(command).
-		Str("profile", profile).
-		Str("resource", resource)
+		Str("profile", clioutput.TerminalField(profile)).
+		Str("resource", clioutput.TerminalField(resource))
 	// Only show fetched_at when serving from cache; for a fresh fetch
 	// from_cache=false already says "just now".
 	if fromCache && !fetchedAt.IsZero() {
@@ -170,7 +170,10 @@ func (d ClearResourceData) WritePlain(c *clioutput.CommandContext, command strin
 	clioutput.ApplyFieldStyles(logger, c.Theme,
 		clioutput.HashedFieldStyle("profile", "workspace:"+d.Profile),
 	)
-	event := c.ResultEvent(command).Str("profile", d.Profile).Str("resource", d.Resource).Bool("cleared", d.Cleared)
+	event := c.ResultEvent(command).
+		Str("profile", clioutput.TerminalField(d.Profile)).
+		Str("resource", clioutput.TerminalField(d.Resource)).
+		Bool("cleared", d.Cleared)
 	if d.Cleared {
 		event.Msg(clioutput.ActionLabel(command))
 		return nil
@@ -187,12 +190,12 @@ func (d ClearProfileData) WritePlain(c *clioutput.CommandContext, command string
 		clioutput.HashedFieldStyle("profile", "workspace:"+d.Profile),
 	)
 	if len(d.Resources) == 0 {
-		c.ResultEvent(command).Str("profile", d.Profile).Msg("Cache already empty")
+		c.ResultEvent(command).Str("profile", clioutput.TerminalField(d.Profile)).Msg("Cache already empty")
 		return nil
 	}
 	c.ResultEvent(command).
-		Str("profile", d.Profile).
-		Str("resources", strings.Join(d.Resources, ",")).
+		Str("profile", clioutput.TerminalField(d.Profile)).
+		Str("resources", clioutput.TerminalField(strings.Join(d.Resources, ","))).
 		Int("removed_count", len(d.Resources)).
 		Msg(clioutput.ActionLabel(command))
 	return nil

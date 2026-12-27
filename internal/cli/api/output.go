@@ -59,7 +59,7 @@ func (d MethodData) WritePlain(ctx *output.CommandContext, _ string, _ *output.P
 
 func (d CallData) WritePlain(ctx *output.CommandContext, _ string, _ *output.Pagination) error {
 	if d.OutputFile != "" {
-		return ctx.WriteString("Saved response to " + d.OutputFile)
+		return ctx.WriteString("Saved response to " + output.TerminalField(d.OutputFile))
 	}
 	var value any
 	if d.DryRun {

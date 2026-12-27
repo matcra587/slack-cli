@@ -49,8 +49,7 @@ var _ clioutput.PlainRenderer = InitData{}
 
 func (d InitData) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
 	if d.Unchanged {
-		c.ResultEvent(command).
-			Link("path", d.Path, c.HyperlinkText(human.ContractHome(d.Path))).
+		c.LinkField(c.ResultEvent(command), "path", d.Path, human.ContractHome(d.Path)).
 			Msg("Config unchanged")
 		return nil
 	}
@@ -58,10 +57,9 @@ func (d InitData) WritePlain(c *clioutput.CommandContext, command string, _ *cli
 		clioutput.HashedFieldStyle("profile", "workspace:"+d.Profile),
 		clioutput.EntityFieldStyle("workspace", d.Workspace),
 	)
-	c.ResultEvent(command).
-		Link("path", d.Path, c.HyperlinkText(human.ContractHome(d.Path))).
-		Str("profile", d.Profile).
-		Str("workspace", d.Workspace).
+	c.LinkField(c.ResultEvent(command), "path", d.Path, human.ContractHome(d.Path)).
+		Str("profile", clioutput.TerminalField(d.Profile)).
+		Str("workspace", clioutput.TerminalField(d.Workspace)).
 		Bool("dry_run", d.DryRun).
 		Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
@@ -77,9 +75,7 @@ var _ clioutput.PlainRenderer = PathData{}
 
 func (d PathData) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
 	clioutput.ApplyBoolValueStyle(c.StdoutLogger(), c.Theme, "exists", d.Exists)
-	c.ResultEvent(command).
-		OmitZero(false).
-		Link("path", d.Path, c.HyperlinkText(human.ContractHome(d.Path))).
+	c.LinkField(c.ResultEvent(command).OmitZero(false), "path", d.Path, human.ContractHome(d.Path)).
 		Bool("exists", d.Exists).
 		Msg(clioutput.ActionLabel(command))
 	return nil
@@ -106,9 +102,8 @@ func (d ListData) WritePlain(c *clioutput.CommandContext, command string, _ *cli
 		clioutput.ApplyFieldStyles(c.StdoutLogger(), c.Theme,
 			clioutput.HashedFieldStyle("default_workspace", "workspace:"+d.DefaultWorkspace),
 		)
-		c.ResultEvent(command).
-			Link("path", d.Path, c.HyperlinkText(human.ContractHome(d.Path))).
-			Str("default_workspace", d.DefaultWorkspace).
+		c.LinkField(c.ResultEvent(command), "path", d.Path, human.ContractHome(d.Path)).
+			Str("default_workspace", clioutput.TerminalField(d.DefaultWorkspace)).
 			Int("settings", len(d.Settings)).
 			Msg(clioutput.ActionLabel(command))
 	}
@@ -141,8 +136,8 @@ func (d GetData) WritePlain(c *clioutput.CommandContext, command string, _ *clio
 		value = "(unset)"
 	}
 	c.ResultEvent(command).
-		Str("key", d.Key).
-		Str("value", value).
+		Str("key", clioutput.TerminalField(d.Key)).
+		Str("value", clioutput.TerminalField(value)).
 		Msg(clioutput.ActionLabel(command))
 	return nil
 }
@@ -163,12 +158,11 @@ func (d MutationData) WritePlain(c *clioutput.CommandContext, command string, _ 
 	// display. (The set/unset distinction is also encoded in the command
 	// label and the JSON envelope's meta.command.)
 	clioutput.ApplyConfigValueStyle(c.StdoutLogger(), c.Theme, "value", d.Value)
-	event := c.ResultEvent(command).
-		Link("path", d.Path, c.HyperlinkText(human.ContractHome(d.Path))).
-		Str("key", d.Key).
+	event := c.LinkField(c.ResultEvent(command), "path", d.Path, human.ContractHome(d.Path)).
+		Str("key", clioutput.TerminalField(d.Key)).
 		Bool("dry_run", d.DryRun)
 	if d.Value != "" {
-		event = event.Str("value", d.Value)
+		event = event.Str("value", clioutput.TerminalField(d.Value))
 	}
 	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil

@@ -33,7 +33,11 @@ func (d completionAction) WritePlain(c *clioutput.CommandContext, command string
 	case !d.Changed:
 		message = "No completion found"
 	}
-	event := c.ResultEvent(command).Str("path", d.Path).Str("action", d.Action).Str("shell", d.Shell).Bool("changed", d.Changed)
+	event := c.ResultEvent(command).
+		Str("path", clioutput.TerminalField(d.Path)).
+		Str("action", clioutput.TerminalField(d.Action)).
+		Str("shell", clioutput.TerminalField(d.Shell)).
+		Bool("changed", d.Changed)
 	if d.DryRun {
 		event = event.Bool("dry_run", true).Bool("would_change", d.WouldChange)
 	}

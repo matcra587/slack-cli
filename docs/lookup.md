@@ -91,7 +91,7 @@ list request. Slack still decides which conversations to return.
     Human (single channel via `--channel`):
 
     ```text
-    Channel resolved channel=C1234567890 name=deploy-bots type=channel is_member=true num_members=42
+    Channel resolved channel=C1234567890 name=deploy-bots type=channel is_member=true is_im=false is_archived=false num_members=42
     ```
 
     A `topic` field appears at the end when the channel has one set.
@@ -210,13 +210,13 @@ List mode excludes deleted and deactivated users by default. Add
     Human (single user):
 
     ```text
-    User resolved user=U123ABC name=mcraven timezone=America/Toronto status_text="Working remotely"
+    User resolved user=U123ABC name=mcraven deleted=false timezone=America/Toronto status_text="Working remotely"
     ```
 
     With `--presence`, a `presence=active|away` field joins the event:
 
     ```text
-    User resolved user=U123ABC name=mcraven timezone=America/Toronto presence=active status_text="Working remotely"
+    User resolved user=U123ABC name=mcraven deleted=false timezone=America/Toronto presence=active status_text="Working remotely"
     ```
 
     `timezone` renders Region/City with the region dim and the city bold.

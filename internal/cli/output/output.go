@@ -488,13 +488,13 @@ func parseSlackTimestamp(ts string) (time.Time, bool) {
 
 func AddBoolField(event *clog.Event, key string, value *bool) *clog.Event {
 	return event.When(value != nil, func(e *clog.Event) {
-		e.Bool(key, *value)
+		e.Str(key, strconv.FormatBool(*value))
 	})
 }
 
 func AddIntField(event *clog.Event, key string, value *int) *clog.Event {
 	return event.When(value != nil, func(e *clog.Event) {
-		e.Int(key, *value)
+		e.Str(key, strconv.Itoa(*value))
 	})
 }
 

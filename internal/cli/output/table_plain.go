@@ -260,6 +260,18 @@ func (c *CommandContext) WriteSearchTable(matches []SearchMessage, full bool) er
 			return table.TextCell(text)
 		}},
 	}
+	if full {
+		var rows []SearchMessage
+		for _, match := range matches {
+			for line := range strings.SplitSeq(match.Text, "\n") {
+				match.Text = line
+				rows = append(rows, match)
+				match = SearchMessage{}
+			}
+		}
+		// Let the terminal wrap long rows without truncating the text column.
+		return c.WriteString(table.NewRenderer(columns, c.tableContext()).Render(rows).String())
+	}
 	return c.WriteString(renderTable(c, columns, matches))
 }
 

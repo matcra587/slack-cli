@@ -21,7 +21,7 @@ func TestBinarySearchFlagsPreserveQueryPagingAndFullText(t *testing.T) {
 	binary := buildSlackBinary(t)
 	const token = "xoxp-synthetic-search-flags"
 	const tail = "END-OF-RELEASE-REVIEW"
-	text := strings.Repeat("Release review complete. ", 20) + tail
+	text := strings.Repeat("Release review complete. ", 20) + "\n👋 " + strings.Repeat("界", 150) + " " + tail
 	const ts = "1746284582.123456"
 	for _, short := range []bool{false, true} {
 		for _, mode := range []string{"json", "compact", "human"} {
@@ -158,6 +158,8 @@ func TestBinarySearchFlagsPreserveQueryPagingAndFullText(t *testing.T) {
 								if out.Len() != 0 || diagnostic.Len() == 0 {
 									t.Fatal("search failure used wrong human streams")
 								}
+							} else if sc.full && !sc.empty && (strings.Count(out.String(), tail) != 1 || strings.Count(out.String(), "界") != 150 || !strings.Contains(out.String(), "👋") || !strings.Contains(out.String(), "#release")) {
+								t.Fatal("full search lost or duplicated the multiline result")
 							} else if diagnostic.Len() != 0 || (sc.empty && !strings.Contains(out.String(), "items_returned=0")) || (!sc.empty && strings.Contains(out.String(), tail) != sc.full) {
 								t.Fatal("human search ignored full-text selection or empty-page pagination")
 							}

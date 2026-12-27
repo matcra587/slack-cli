@@ -242,6 +242,12 @@ func assertLookupTargetResult(t *testing.T, kind, mode, id string, presence bool
 		if diagnostic != "" || !strings.Contains(visible, id) || strings.Contains(visible, "presence=away") != presence {
 			t.Fatal("human lookup lost the identity or presence flag")
 		}
+		if kind == "channel" && !strings.Contains(visible, "is_member=false") {
+			t.Fatal("human lookup lost explicit false membership")
+		}
+		if kind == "user" && !strings.Contains(visible, "deleted=false") {
+			t.Fatal("human lookup lost explicit false deletion state")
+		}
 		if kind == "user" && (!strings.Contains(visible, "Europe/London") || !strings.Contains(visible, "Review complete")) {
 			t.Fatalf("human lookup lost returned timezone or status text: %q", out)
 		}

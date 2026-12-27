@@ -427,6 +427,7 @@ func TestWriteResultPlainSingletonLookupUsesClogFields(t *testing.T) {
 		"name=alerts",
 		"type=channel",
 		"is_member=true",
+		"is_archived=false",
 		"topic=\"Ops alerts\"",
 		"num_members=12",
 	} {
@@ -439,7 +440,7 @@ func TestWriteResultPlainSingletonLookupUsesClogFields(t *testing.T) {
 			t.Fatalf("stdout = %q, did not want fragment %q in non-verbose plain mode", got, fragment)
 		}
 	}
-	if strings.Contains(plain, "CHANNEL") || strings.Contains(plain, "{") || strings.Contains(plain, "is_archived=false") {
+	if strings.Contains(plain, "CHANNEL") || strings.Contains(plain, "{") || strings.Contains(plain, "is_im=") {
 		t.Fatalf("stdout = %q, want clog event output for singleton lookup", got)
 	}
 
@@ -461,6 +462,7 @@ func TestWriteResultPlainSingletonLookupUsesClogFields(t *testing.T) {
 		"User resolved",
 		"user=U7N2Q8L4P",
 		"name=matt",
+		"deleted=false",
 		"timezone=America/Toronto",
 		"presence=active",
 		"status_text=Deploying",
@@ -474,7 +476,7 @@ func TestWriteResultPlainSingletonLookupUsesClogFields(t *testing.T) {
 			t.Fatalf("stdout = %q, did not want fragment %q in non-verbose plain mode", got, fragment)
 		}
 	}
-	if strings.Contains(plain, "USER") || strings.Contains(plain, "{") || strings.Contains(plain, "deleted=false") {
+	if strings.Contains(plain, "USER") || strings.Contains(plain, "{") {
 		t.Fatalf("stdout = %q, want clog event output for singleton lookup", got)
 	}
 }

@@ -99,8 +99,11 @@ func (d Data) WritePlain(c *clioutput.CommandContext, command string, _ *clioutp
 	if clioutput.ShouldShowSlackConversationField(ref, clog.IsVerbose()) {
 		event = clioutput.AddSlackConversationField(event, c, "channel", ref)
 	}
-	clioutput.AddSlackTimestampFields(event, d.Target.TS, c.Now()).
-		Msg(clioutput.ActionLabel(command))
+	label := clioutput.ActionLabel(command)
+	if command == "react.list" {
+		label = "No reactions"
+	}
+	clioutput.AddSlackTimestampFields(event, d.Target.TS, c.Now()).Msg(label)
 	return nil
 }
 

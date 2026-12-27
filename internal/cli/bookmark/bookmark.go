@@ -26,19 +26,31 @@ type result struct {
 
 func (d result) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
 	items := d.Bookmarks
+	label := "Bookmark"
 	if d.Bookmark != nil {
 		items = []slack.Bookmark{*d.Bookmark}
+		label = clioutput.MutationLabel(command, d.DryRun)
 	}
 	if items != nil {
 		for _, item := range items {
-			c.ResultEvent(command).Str("channel", d.Channel).Str("id", item.ID).Str("title", item.Title).Str("link", item.Link).Msg("Bookmark")
+			c.ResultEvent(command).Str("channel", d.Channel).Str("id", item.ID).Str("title", item.Title).Str("link", item.Link).Msg(label)
 		}
 		if len(items) == 0 {
 			c.ResultEvent(command).Str("channel", d.Channel).Msg("No bookmarks")
 		}
 		return nil
 	}
-	c.ResultEvent(command).Str("channel", d.Channel).Str("bookmark_id", d.BookmarkID).Any("changes", d.Changes).Bool("dry_run", d.DryRun).Msg(clioutput.MutationLabel(command, d.DryRun))
+	event := c.ResultEvent(command).Str("channel", d.Channel).Str("bookmark_id", d.BookmarkID)
+	for _, key := range []string{"title", "link", "emoji"} {
+		if value, ok := d.Changes[key]; ok {
+			if key == "emoji" && value == "" {
+				event.Bool("clear_emoji", true)
+				continue
+			}
+			event.Str(key, value)
+		}
+	}
+	event.Bool("dry_run", d.DryRun).Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 

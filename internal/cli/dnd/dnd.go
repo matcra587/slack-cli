@@ -3,6 +3,9 @@ package dnd
 
 import (
 	"errors"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
@@ -32,28 +35,32 @@ type snoozeStatus struct {
 }
 
 func (d result) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
-	event := c.ResultEvent(command)
-	if d.User != "" {
-		event = event.Str("user", d.User)
+	writeStatus := func(user string, status slack.DNDStatus) {
+		event := c.ResultEvent(command).Str("user", user).Str("dnd_enabled", strconv.FormatBool(status.Enabled))
+		if status.SnoozeEnabled {
+			event.Bool("snooze_enabled", true)
+		}
+		event.Int("snooze_remaining", status.SnoozeRemaining).Msg(clioutput.ActionLabel(command))
 	}
-	event = event.Bool("dry_run", d.DryRun)
 	if d.Status != nil {
-		event = event.Bool("enabled", d.Status.Enabled).Bool("snooze_enabled", d.Status.SnoozeEnabled)
-	}
-	if d.Snooze != nil {
-		event = event.Bool("snooze_enabled", d.Snooze.Enabled)
+		writeStatus(d.User, *d.Status)
+		return nil
 	}
 	if d.Users != nil {
-		event = event.Any("users", d.Users)
+		if len(d.Users) == 0 {
+			c.ResultEvent(command).Msg("No user settings")
+		}
+		for _, user := range slices.Sorted(maps.Keys(d.Users)) {
+			writeStatus(user, d.Users[user])
+		}
+		return nil
 	}
+	event := c.ResultEvent(command).Str("user", d.User).Bool("dry_run", d.DryRun)
 	if d.Minutes > 0 {
 		event = event.Int("minutes", d.Minutes)
 	}
-	if d.Status != nil {
-		event = event.Int("snooze_remaining", d.Status.SnoozeRemaining)
-	}
 	if d.Snooze != nil {
-		event = event.Int("snooze_remaining", d.Snooze.Remaining)
+		event.Str("snooze_enabled", strconv.FormatBool(d.Snooze.Enabled)).Int("snooze_remaining", d.Snooze.Remaining)
 	}
 	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil

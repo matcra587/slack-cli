@@ -16,6 +16,14 @@ func TestBinaryHumanFields(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/auth.test":
 			writeJSON(w, `{"ok":true,"team_id":"T123","user_id":"U123"}`)
+		case "/api/dnd.info":
+			writeJSON(w, `{"ok":true,"dnd_enabled":false,"snooze_enabled":false}`)
+		case "/api/dnd.teamInfo":
+			if r.FormValue("users") == "U789" {
+				writeJSON(w, `{"ok":true,"users":{}}`)
+				return
+			}
+			writeJSON(w, `{"ok":true,"users":{"U456":{"dnd_enabled":true},"U123":{"dnd_enabled":false,"snooze_enabled":true,"snooze_remaining":300}}}`)
 		default:
 			t.Errorf("unexpected request %s", r.URL.Path)
 		}
@@ -26,6 +34,12 @@ func TestBinaryHumanFields(t *testing.T) {
 		args, want []string
 		deny       string
 	}{
+		{"info", []string{"dnd", "info"}, []string{"dnd_enabled=false"}, "snooze_enabled="},
+		{"empty team", []string{"dnd", "team", "--users", "U789"}, []string{"No user settings"}, "map["},
+		{"team", []string{"dnd", "team", "--users", "U456,U123"}, []string{"user=U123 dnd_enabled=false snooze_enabled=true snooze_remaining=300\n", "user=U456 dnd_enabled=true\n"}, "map["},
+		{"bookmark", []string{"bookmark", "add", "-c", "C123", "--title", "My guide", "--link", "https://example.org", "--dry-run"}, []string{`title="My guide"`, "link=https://example.org"}, "map["},
+		{"clear emoji", []string{"bookmark", "edit", "-c", "C123", "--id", "B123", "--emoji=", "--dry-run"}, []string{"clear_emoji=true"}, "map["},
+		{"literal emoji", []string{"bookmark", "edit", "-c", "C123", "--id", "B123", "--emoji=clear", "--dry-run"}, []string{"emoji=clear"}, "clear_emoji="},
 		{"switch", []string{"auth", "switch", "default"}, []string{"Workspace switched"}, "authenticated="},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

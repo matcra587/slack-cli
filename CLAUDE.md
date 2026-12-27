@@ -16,7 +16,10 @@ blind mutation retries.
 - Run the main check with `mise run check`.
 - Run `mise run shell:check` for shell tasks, shared helpers, and workflow tests.
 - Run `mise run mise:check` for mise formatting and task definitions.
-- Run all uncached tests with `mise run test:all`.
+- Run uncached Go tests with `mise run test:all` and the separately tagged
+  integration suite with `mise run test:integration`.
+- On Linux, run `mise run test:terminal` for Steep tests or
+  `mise run test:record` to also save synthetic GIFs under ignored `bin/steep/`.
 - Validate release config with `mise run release:check`.
 - Validate workflows with `actionlint -color .github/workflows/*.yml`.
 - Validate workflow security with
@@ -46,7 +49,8 @@ blind mutation retries.
 - `internal/ratelimit/`: Slack Web API method tiers, throttling, and 429 retry.
 - `internal/blockkit/`: Block Kit types, Markdown conversion, rendering, and
   validation.
-- `tests/integration/`: built-binary pipe and Slack HTTP tests.
+- `tests/integration/`: built-binary pipe, loopback HTTP and terminal tests.
+- `tests/live/`: isolated Slack tests with independent verification and cleanup.
 - `testdata/`: fixtures.
 
 ## Implementation Notes
@@ -78,14 +82,32 @@ blind mutation retries.
 - Slack permission failures such as `missing_scope`, `not_in_channel`, and
   `no_permission` map to structured CLI errors.
 
-## Testing Notes
+## Testing
 
-- Use `tests/integration/` for built-binary behavior, pipe contracts, stdout and
-  stderr separation, retry behavior, and fake Slack HTTP requests.
-- Use `internal/testutil.NewSlackServer` for command tests that need Slack API
-  request recording.
-- Release workflow changes are covered by `mise run release:check`,
-  `actionlint`, and `zizmor`.
+Test offline by default. Choose the smallest test that observes the behavior.
+Use Go unit tests for local logic and `tests/integration/` for built-binary
+contracts. Check stdout and stderr separately, decode machine envelopes and
+assert exit codes.
+
+Use `internal/testutil.NewSlackServer` when a command test needs Slack requests.
+Check loopback request values, counts and retries, then verify the resulting
+state. Compare the meaning of human, JSON and compact output. For dry runs,
+confirm no mutation occurred and no receipt claims the action completed.
+
+For a regression, reproduce the named failure before the fix and rerun it
+afterwards. Cover relevant negative cases, including empty output or duplicate
+writes. Use deterministic synthetic fixtures that distinguish absent fields,
+null and empty values. Use focused helpers and table cases for shared checks.
+
+Use Steep when behavior depends on a terminal. Wait for visible state or a
+request before sending keys. Avoid sleeps. Check the exit, displayed result
+and independent effect. Prefer semantic assertions. Review snapshot diffs
+when testing layout. Record only synthetic sessions and omit raw responses
+and real identifiers.
+
+Follow [the live test runbook](tests/live/README.md) for explicitly approved,
+isolated Slack tests. Check release workflow changes with
+`mise run release:check`, `actionlint` and `zizmor`.
 
 ## Live Slack Runbooks
 

@@ -58,6 +58,21 @@ run = "go test -v -race -cover ./..."
 description = "Run integration tests"
 run = "go test -v -tags=integration ./tests/integration -count=1 -timeout 300s"
 
+[tasks."test:terminal"]
+description = "Run offline Slick terminal tests on Linux"
+env = { SLICK_TEST_RECORD = "0" }
+run = """
+if [ "$(uname -s)" != Linux ]; then
+  echo "Terminal tests require Linux" >&2
+  exit 1
+fi
+go test -v -tags=integration -run '^TestTerminal' -count=1 ./tests/integration
+"""
+
+[tasks."test:record"]
+description = "Record synthetic terminal tests as GIFs in bin/steep on Linux"
+run = [{ task = "test:terminal", env = { SLICK_TEST_RECORD = "1" } }]
+
 [tasks."test:workflows"]
 description = "Test release CI gates without GitHub access"
 run = "bash tests/workflows/await-ci.sh"

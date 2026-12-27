@@ -23,6 +23,50 @@ actionlint -color .github/workflows/*.yml
 zizmor --persona pedantic --offline --no-progress --color never .github/
 ```
 
+## Testing
+
+Test offline by default. `mise run test:all` runs uncached Go tests. Run
+`mise run test:integration` separately for tests behind the `integration`
+build tag.
+
+For a regression, run the smallest relevant test before the fix. Confirm
+the named case fails for the expected reason, then rerun it after the fix.
+Choose the test by what a caller can observe.
+
+*   **Local logic** belongs in a Go unit test. Use table cases when inputs
+    share assertions. Keep absent fields, null and empty values distinct.
+*   **Slack requests** in command tests can use `testutil.NewSlackServer`
+    with synthetic responses. Check request values and counts, including
+    retries. Verify the resulting state and confirm dry runs make no writes. The
+    [reaction tests](cmd/slick/reaction_contract_test.go) check the target,
+    an empty result and rejection before any request.
+*   **Pipe contracts** need the built binary. Check exit status, decoded
+    stdout and stderr independently. Check that human, JSON and compact
+    output convey the same result. A dry-run receipt should describe the
+    planned action without implying completion. The
+    [parse tests](tests/integration/parse_metadata_test.go) cover failures
+    across output formats.
+*   **Terminal behavior** needs a PTY. The
+    [Steep tests](tests/integration/terminal_linux_test.go) wait for prompts
+    or a poll before sending keys and check the exit and result. Verify
+    saved files or server state separately. Prefer semantic assertions and
+    review snapshot diffs when testing layout.
+
+To rerun one terminal case on Linux, use the named test.
+
+```bash
+go test -tags=integration -count=1 -run '^TestTerminalWatchCancel$' -v ./tests/integration
+```
+
+Run `mise run test:terminal` for the Linux terminal suite. To record the
+synthetic sessions, use `mise run test:record` and review the GIFs in the
+ignored `bin/steep/` directory. Keep real identifiers and raw responses out
+of recordings and fixtures.
+
+For explicitly approved live checks, follow the
+[isolated Slack runbook](tests/live/README.md) for target verification and
+cleanup.
+
 ## Documentation
 
 Mise installs Zensical with uv and a private Python runtime. When updating
@@ -77,10 +121,10 @@ mise run deps:update
 | `internal/ratelimit/` | Slack Web API method tiers, throttling, 429 retry |
 | `internal/version/` | Build-time `-X` ldflag receivers for `slick version` |
 | `docs/` | Published docs site (Zensical, sources under `docs/`, built to `site/`) |
-| `tests/integration/` | Built-binary pipe contracts and fake-Slack HTTP tests |
+| `tests/integration/` | Built-binary pipe, loopback HTTP and terminal tests |
 | `tests/live/` | Optional tests against a real Slack workspace (`mise run test:live`) |
 | `testdata/` | Fixtures consumed by unit and integration tests |
-| `.mise/tasks/` and `tasks.toml` | Local task definitions |
+| `mise/tasks/` and `mise/conf.d/tasks.development.toml` | Local task definitions |
 
 ## Conventions
 

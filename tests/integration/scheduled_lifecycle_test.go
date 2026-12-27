@@ -232,6 +232,46 @@ func TestBinaryScheduledCancellationLifecycle(t *testing.T) {
 							t.Fatalf("unexpected scheduled state for %s: present=%t want=%t", id, ok, want)
 						}
 					}
+					checkTarget := func(want ...string) {
+						t.Helper()
+						out := call("list selected channel", 0, "message", "scheduled", "list", channelFlag, "release")
+						if mode == "human" {
+							if len(want) == 0 && !strings.Contains(out, "count=0") {
+								t.Fatal("empty schedule lacked a zero count")
+							}
+							for _, id := range []string{"Q4", "Q5", "Q_UNRELATED"} {
+								if strings.Contains(out, id) != slices.Contains(want, id) {
+									t.Fatal("human schedule membership differs")
+								}
+							}
+							return
+						}
+						raw := json.RawMessage(out)
+						if mode == "json" {
+							var frame struct{ Data json.RawMessage }
+							if err := json.Unmarshal(raw, &frame); err != nil {
+								t.Fatal(err)
+							}
+							raw = frame.Data
+						}
+						var data struct {
+							Rows []struct{ ID, Channel string } `json:"scheduled_messages"`
+						}
+						if json.Unmarshal(raw, &data) != nil || data.Rows == nil || len(data.Rows) != len(want) {
+							t.Fatal("invalid schedule list")
+						}
+						var got []string
+						for _, row := range data.Rows {
+							if row.Channel != "C_TARGET" {
+								t.Fatal("schedule crossed channel boundary")
+							}
+							got = append(got, row.ID)
+						}
+						slices.Sort(got)
+						if !slices.Equal(got, want) {
+							t.Fatal("schedule list lost or duplicated a row")
+						}
+					}
 					create("Q1")
 					assertPresent("Q1", true)
 					listed := call("list created and existing", 0, "message", "scheduled", "list")
@@ -339,6 +379,14 @@ func TestBinaryScheduledCancellationLifecycle(t *testing.T) {
 					if created != 3 {
 						t.Fatal("creation unexpectedly retried")
 					}
+					checkTarget()
+					create("Q4")
+					create("Q5")
+					checkTarget("Q4", "Q5")
+					attempt("cancel first", 0, 1, cancelArgs("Q4")...)
+					checkTarget("Q5")
+					attempt("cancel last", 0, 1, cancelArgs("Q5")...)
+					checkTarget()
 				})
 			}
 		}

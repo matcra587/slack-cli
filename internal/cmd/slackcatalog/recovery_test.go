@@ -11,9 +11,7 @@ import (
 func TestFailedRollbackRetainsPriorBytesForRecovery(t *testing.T) {
 	directory := t.TempDir()
 	first, second := filepath.Join(directory, "methods.json"), filepath.Join(directory, "sdk.json")
-	if err := os.WriteFile(first, []byte("prior generation"), 0o640); err != nil {
-		t.Fatal(err)
-	}
+	writePriorGeneration(t, first, "prior generation")
 	calls := 0
 	err := publishJSON([]jsonOutput{{first, map[string]bool{"new": true}}, {second, map[string]bool{"new": true}}}, func(source, target string) error {
 		calls++
@@ -41,7 +39,7 @@ func TestFailedRollbackRetainsPriorBytesForRecovery(t *testing.T) {
 		if string(body) == "prior generation" {
 			recovered = true
 			info, _ := file.Info()
-			if info.Mode().Perm() != 0o640 {
+			if info.Mode().Perm() != priorGenerationMode {
 				t.Fatal("recovery backup permissions changed")
 			}
 		}

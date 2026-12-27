@@ -8,6 +8,18 @@ import (
 	"testing"
 )
 
+const priorGenerationMode = 0o400
+
+func writePriorGeneration(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, priorGenerationMode); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSecondOutputFailurePreservesPriorGeneration(t *testing.T) {
 	for _, firstExists := range []bool{false, true} {
 		t.Run(map[bool]string{true: "replace", false: "create"}[firstExists], func(t *testing.T) {
@@ -15,9 +27,7 @@ func TestSecondOutputFailurePreservesPriorGeneration(t *testing.T) {
 			methods := filepath.Join(directory, "methods.json")
 			coverage := filepath.Join(directory, "sdk.json")
 			if firstExists {
-				if err := os.WriteFile(methods, []byte("prior methods"), 0o640); err != nil {
-					t.Fatal(err)
-				}
+				writePriorGeneration(t, methods, "prior methods")
 			}
 			if err := os.WriteFile(coverage, []byte("prior coverage"), 0o600); err != nil {
 				t.Fatal(err)
@@ -43,7 +53,7 @@ func TestSecondOutputFailurePreservesPriorGeneration(t *testing.T) {
 					t.Fatalf("prior methods lost: %s %v", body, err)
 				}
 				info, _ := os.Stat(methods)
-				if info.Mode().Perm() != 0o640 {
+				if info.Mode().Perm() != priorGenerationMode {
 					t.Fatal("prior file permissions changed")
 				}
 			} else if !os.IsNotExist(err) {

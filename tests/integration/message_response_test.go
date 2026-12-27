@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/slack-go/slack"
 )
 
 func TestBinaryMessageAcknowledgementsFailSafelyAndRecover(t *testing.T) {
@@ -327,5 +329,76 @@ func TestBinaryEmptyScheduledPageKeepsContinuation(t *testing.T) {
 				t.Fatal("empty scheduled page became missing data or lost continuation")
 			}
 		})
+	}
+}
+
+func TestBinaryLostPostAcknowledgementReconcilesExactlyOnce(t *testing.T) {
+	const timestamp = "1746284582.123456"
+	const text = "Review ready"
+	var posts, deletes atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Error(err)
+		}
+		switch r.URL.Path {
+		case "/api/auth.test":
+			writeAuthTest(w, "T123")
+		case "/api/conversations.info":
+			writeJSON(w, `{"ok":true,"channel":{"id":"C123","name":"review"}}`)
+		case "/api/chat.postMessage":
+			if posts.Add(1) != 1 || r.Form.Get("channel") != "C123" || r.Form.Get("text") != text {
+				t.Error("unexpected or repeated post")
+			}
+			conn, _, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if err := conn.Close(); err != nil {
+				t.Error(err)
+			}
+		case "/api/conversations.history":
+			if r.Form.Get("channel") != "C123" || r.Form.Get("token") != "xoxb-test" {
+				t.Error("unexpected reconciliation target")
+			}
+			if posts.Load() == 1 && deletes.Load() == 0 {
+				writeJSON(w, `{"ok":true,"messages":[{"ts":"1746284582.123456","user":"U123","text":"Review ready"}]}`)
+			} else {
+				writeJSON(w, `{"ok":true,"messages":[]}`)
+			}
+		case "/api/chat.delete":
+			if deletes.Add(1) != 1 || r.Form.Get("channel") != "C123" || r.Form.Get("ts") != timestamp {
+				t.Error("unexpected or repeated cleanup")
+			}
+			writeJSON(w, `{"ok":true,"channel":"C123","ts":"1746284582.123456"}`)
+		default:
+			t.Errorf("unexpected method %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+	binary, path := buildSlackBinary(t), writePipeConfig(t)
+	out, diag, err := runSlackBinary(t, binary, path, server.URL, "", "message", "send",
+		"--channel=C123", "--message="+text, "--no-attribution", "--output=json", "--no-throttle")
+	if exitCode(err) != 5 || posts.Load() != 1 {
+		t.Fatal("lost acknowledgement was retried or treated as success")
+	}
+	assertMessageFailure(t, out, diag, "json", "message.send", 5)
+	client := slack.New("xoxb-test", slack.OptionAPIURL(server.URL+"/api/"))
+	read := func() []slack.Message {
+		t.Helper()
+		result, err := client.GetConversationHistoryContext(t.Context(), &slack.GetConversationHistoryParameters{ChannelID: "C123"})
+		if err != nil || result.HasMore {
+			t.Fatal("independent read failed or was incomplete")
+		}
+		return result.Messages
+	}
+	found := read()
+	if len(found) != 1 || found[0].User != "U123" || found[0].Text != text || found[0].Timestamp != timestamp {
+		t.Fatal("could not reconcile the exact message")
+	}
+	out, diag, err = runSlackBinary(t, binary, path, server.URL, "", "message", "delete",
+		"--channel=C123", "--timestamp="+found[0].Timestamp, "--force", "--output=json", "--no-throttle")
+	if err != nil || diag != "" || !strings.Contains(out, timestamp) || deletes.Load() != 1 || len(read()) != 0 {
+		t.Fatal("reconciled message was not removed")
 	}
 }

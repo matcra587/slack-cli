@@ -198,7 +198,8 @@ func completionHandler(
 			return
 		case "config_key":
 			for _, candidate := range cliconfig.KeyCompletions(cfg) {
-				value, desc, _ := strings.Cut(candidate, "\t")
+				// The description follows the last tab, even if the profile name contains one.
+				value, desc, _ := strings.CutLast(candidate, "\t")
 				output.print(shell, value, desc)
 			}
 			return

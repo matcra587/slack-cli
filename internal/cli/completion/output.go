@@ -2,6 +2,8 @@ package completion
 
 import (
 	"os"
+	"strings"
+	"unicode"
 
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
@@ -33,12 +35,17 @@ func (o *completionOutput) reset() {
 }
 
 func (o *completionOutput) print(shell, value, description string) {
-	if o.err != nil || value == "" {
+	if o.err != nil || value == "" || strings.IndexFunc(value, unicode.IsControl) >= 0 {
 		return
 	}
 	line := value
 	if shell == "fish" && description != "" {
-		line += "\t" + description
+		line += "\t" + strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return ' '
+			}
+			return r
+		}, description)
 	}
 	o.err = o.command.WriteString(line)
 }

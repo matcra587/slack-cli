@@ -3,6 +3,7 @@ package completion_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -79,6 +80,49 @@ func TestRuntimeCompletionWorkspaceSelectionCanBeRemoved(t *testing.T) {
 	captureSlackCompletion(t, handler, "zsh", "channel", nil)
 	if !slices.Equal(selected, []string{"Other", "default"}) {
 		t.Fatal("completion kept old workspace after selector removal")
+	}
+}
+
+func TestRuntimeCompletionKeepsCandidatesOnOneLine(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	cfg := &config.Config{
+		SchemaVersion:    config.SchemaVersion,
+		DefaultWorkspace: "Équipe 東京",
+		Workspaces:       map[string]config.WorkspaceProfile{},
+	}
+	for _, name := range []string{cfg.DefaultWorkspace, "split\nline", "tab\tfield", "return\rfield", "escape\x1b[31m"} {
+		cfg.Workspaces[name] = config.WorkspaceProfile{Name: name}
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	var out, diagnostic bytes.Buffer
+	runtime := &cliruntime.RootRuntime{Config: cfg, Stdout: &out, Stderr: &diagnostic}
+	handler := clicompletion.HandlerForRuntime(runtime)
+	var expected bytes.Buffer
+	clean := *cfg
+	clean.Workspaces = map[string]config.WorkspaceProfile{cfg.DefaultWorkspace: cfg.Workspaces[cfg.DefaultWorkspace]}
+	cleanHandler := clicompletion.HandlerForRuntime(&cliruntime.RootRuntime{Config: &clean, Stdout: &expected, Stderr: &diagnostic})
+	for _, shell := range []string{"bash", "elvish", "fish", "nu", "pwsh", "zsh"} {
+		for _, kind := range []string{"workspace", "config_key"} {
+			out.Reset()
+			expected.Reset()
+			handler(shell, kind, nil)
+			cleanHandler(shell, kind, nil)
+			if expected.Len() == 0 || out.String() != expected.String() || diagnostic.Len() != 0 {
+				t.Errorf("%s %s completion: got %q, want %q, stderr=%q", shell, kind, out.String(), expected.String(), diagnostic.String())
+			}
+		}
+	}
+
+	scope := runtime.CacheScope(cfg.Workspaces[cfg.DefaultWorkspace])
+	if _, err := scope.Write("users", json.RawMessage(`{"users":[{"id":"U123","name":"東京\nReview\tready\rnow"},{"id":"U456","name":"Équipe"}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	handler("fish", "user", nil)
+	if out.String() != "U123\t東京 Review ready now\nU456\tÉquipe\n" || diagnostic.Len() != 0 {
+		t.Errorf("fish user completion: stdout=%q stderr=%q", out.String(), diagnostic.String())
 	}
 }
 

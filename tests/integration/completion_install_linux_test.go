@@ -86,6 +86,9 @@ func TestBinaryCompletionFailedUpdatePreservesPriorScript(t *testing.T) {
 			if err := os.WriteFile(priorPath, prior, 0o640); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.Chmod(priorPath, 0o640); err != nil { //nolint:gosec // Synthetic script tests preservation of an existing group-read mode regardless of umask.
+				t.Fatal(err)
+			}
 			unrelated := filepath.Join(parent, "unrelated.settings")
 			settings := []byte("synthetic unrelated settings\n")
 			if err := os.WriteFile(unrelated, settings, 0o600); err != nil {

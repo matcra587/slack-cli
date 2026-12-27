@@ -39,14 +39,21 @@ type InitOptions struct {
 // InitData is the result returned by `slick config init`.
 type InitData struct {
 	Path      string `json:"path"`
-	Profile   string `json:"profile"`
-	Workspace string `json:"workspace"`
+	Profile   string `json:"profile,omitempty"`
+	Workspace string `json:"workspace,omitempty"`
+	Unchanged bool   `json:"unchanged,omitempty"`
 	DryRun    bool   `json:"dry_run,omitempty"`
 }
 
 var _ clioutput.PlainRenderer = InitData{}
 
 func (d InitData) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
+	if d.Unchanged {
+		c.ResultEvent(command).
+			Link("path", d.Path, c.HyperlinkText(human.ContractHome(d.Path))).
+			Msg("Config unchanged")
+		return nil
+	}
 	clioutput.ApplyFieldStyles(c.StdoutLogger(), c.Theme,
 		clioutput.HashedFieldStyle("profile", "workspace:"+d.Profile),
 		clioutput.EntityFieldStyle("workspace", d.Workspace),
@@ -252,7 +259,7 @@ func runInit(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts InitOptio
 			return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 		}
 		if !overwrite {
-			return ctx.WriteResult("config.init", InitData{Path: path, Profile: opts.Profile, Workspace: opts.Profile})
+			return ctx.WriteResult("config.init", InitData{Path: path, Unchanged: true})
 		}
 	}
 

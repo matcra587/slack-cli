@@ -181,6 +181,28 @@ func TestConfigInitTTYPromptsBeforeOverwritingExistingConfig(t *testing.T) {
 	if strings.Contains(stdout, "written=") {
 		t.Fatalf("stdout = %s, should not include written field", stdout)
 	}
+	for _, mode := range []string{"json", "compact"} {
+		t.Run(mode, func(t *testing.T) {
+			out, _, err := executeRoot(t, nil, configPath, config.NewMemoryCredentialStore(), lineReader("n\n"), true,
+				[]string{"config", "init", "--profile", "replacement", "--output=" + mode})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var result map[string]any
+			if err := json.Unmarshal([]byte(out), &result); err != nil {
+				t.Fatal(err)
+			}
+			if mode == "json" {
+				if result["ok"] != true {
+					t.Fatal("decline was not a successful operation")
+				}
+				result, _ = result["data"].(map[string]any)
+			}
+			if result["unchanged"] != true || result["path"] != configPath || len(result) != 2 {
+				t.Fatalf("unexpected decline receipt: %v", result)
+			}
+		})
+	}
 	raw, err := os.ReadFile(configPath)
 	if err != nil {
 		t.Fatalf("read config: %v", err)

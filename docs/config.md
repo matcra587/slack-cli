@@ -59,6 +59,10 @@ in an interactive terminal. With `--force`, the entire file is replaced with
 one profile and the supplied preferences. Other profiles, aliases, and credential
 references are removed from the config. Use `config set` for targeted changes.
 
+Choosing **Keep existing** exits successfully with `Config unchanged`. JSON
+and compact output report `unchanged: true` and the path, without claiming
+that the requested profile was initialized.
+
 === "Default"
 
     Initialize the default profile:

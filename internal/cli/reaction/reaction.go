@@ -71,7 +71,6 @@ func (d Data) EnrichResult(c *clioutput.CommandContext) any {
 }
 
 func (d Data) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
-	label := clioutput.ActionLabel(command)
 	if len(d.Mutations) > 0 {
 		for _, mutation := range d.Mutations {
 			ref := mutation.ChannelRef
@@ -85,7 +84,7 @@ func (d Data) WritePlain(c *clioutput.CommandContext, command string, _ *clioutp
 			clioutput.AddSlackTimestampFields(event, mutation.TS, c.Now()).
 				Bool("dry_run", mutation.DryRun).
 				Str("emoji", mutation.Emoji).
-				Msg(label)
+				Msg(clioutput.MutationLabel(command, mutation.DryRun))
 		}
 		return nil
 	}
@@ -101,7 +100,7 @@ func (d Data) WritePlain(c *clioutput.CommandContext, command string, _ *clioutp
 		event = clioutput.AddSlackConversationField(event, c, "channel", ref)
 	}
 	clioutput.AddSlackTimestampFields(event, d.Target.TS, c.Now()).
-		Msg(label)
+		Msg(clioutput.ActionLabel(command))
 	return nil
 }
 

@@ -99,13 +99,13 @@ replay it automatically; check your status before deciding whether to try again.
     Human (no expiration set):
 
     ```text
-    Status set dry_run=true text="In a meeting" emoji=:calendar:
+    Dry run · Set your status dry_run=true text="In a meeting" emoji=:calendar:
     ```
 
     Human (with `--expires-in 2h`):
 
     ```text
-    Status set expiration=1747152000 dry_run=true text="Heads down" emoji=:headphones:
+    Dry run · Set your status expiration=1747152000 dry_run=true text="Heads down" emoji=:headphones:
     ```
 
 === "JSON"
@@ -149,7 +149,7 @@ slick status clear --dry-run
     Human:
 
     ```text
-    Status cleared dry_run=true
+    Dry run · Clear your status dry_run=true
     ```
 
 === "JSON"

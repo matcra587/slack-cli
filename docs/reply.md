@@ -48,7 +48,7 @@ readable fallback text. See [message source behavior](message.md#message-sources
     Human (`--dry-run`):
 
     ```text
-    Reply posted channel=C1234567890 ts=dry-run dry_run=true
+    Dry run · Post a reply channel=C1234567890 ts=dry-run dry_run=true
     ```
 
     A real reply uses Slack’s returned `ts` and adds `permalink=...` when

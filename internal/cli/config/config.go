@@ -56,7 +56,7 @@ func (d InitData) WritePlain(c *clioutput.CommandContext, command string, _ *cli
 		Str("profile", d.Profile).
 		Str("workspace", d.Workspace).
 		Bool("dry_run", d.DryRun).
-		Msg(clioutput.ActionLabel(command))
+		Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 
@@ -163,7 +163,7 @@ func (d MutationData) WritePlain(c *clioutput.CommandContext, command string, _ 
 	if d.Value != "" {
 		event = event.Str("value", d.Value)
 	}
-	event.Msg(clioutput.ActionLabel(command))
+	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 

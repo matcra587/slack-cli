@@ -106,7 +106,7 @@ display title; setting `--title` does not replace the filename.
     `dry_run=true`; no Slack call is made:
 
     ```text
-    File uploaded channel=C1234567890 id=dry-run name=report.txt dry_run=true size="13 B"
+    Dry run · Upload a file channel=C1234567890 id=dry-run name=report.txt dry_run=true size="13 B"
     ```
 
 === "JSON"

@@ -81,7 +81,7 @@ Emoji names accept both `thumbsup` and `:thumbsup:` forms.
     Human (`--dry-run`, single emoji):
 
     ```text
-    Reaction added channel=C7N2Q8L4P ts=1746284582.123456 dry_run=true emoji=thumbsup
+    Dry run · Add a reaction channel=C7N2Q8L4P ts=1746284582.123456 dry_run=true emoji=thumbsup
     ```
 
     Human (real, multiple emoji — one event line per emoji, in argument order):

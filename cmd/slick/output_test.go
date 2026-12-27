@@ -248,12 +248,12 @@ func TestWriteResultPlainActionOutputsUseConciseClogFields(t *testing.T) {
 				DryRun:  true,
 			},
 			want: []string{
-				"Message deleted",
+				"Dry run · Delete a message",
 				"channel=C7N2Q8L4P",
 				"ts=1746284582.123456",
 				"dry_run=true",
 			},
-			deny: []string{"INF", "command=message.delete", "deleted="},
+			deny: []string{"Message deleted", "INF", "command=message.delete", "deleted="},
 		},
 		{
 			name: "file upload",
@@ -268,14 +268,26 @@ func TestWriteResultPlainActionOutputsUseConciseClogFields(t *testing.T) {
 				DryRun: true,
 			},
 			want: []string{
-				"File uploaded",
+				"Dry run · Upload a file",
 				"channel=C7N2Q8L4P",
 				"id=F123",
 				"name=report.txt",
 				`size="128 B"`,
 				"dry_run=true",
 			},
-			deny: []string{"INF", "command=file.upload", "file_id=", "file_name=", "size_human="},
+			deny: []string{"File uploaded", "INF", "command=file.upload", "file_id=", "file_name=", "size_human="},
+		},
+		{
+			name: "react add dry run",
+			cmd:  "react.add",
+			data: reactionCommandData{Mutations: []reactionResult{{
+				Channel: "C123",
+				TS:      "1746284582.123456",
+				Emoji:   "thumbsup",
+				DryRun:  true,
+			}}},
+			want: []string{"Dry run · Add a reaction", "dry_run=true", "emoji=thumbsup"},
+			deny: []string{"Reaction added"},
 		},
 		{
 			name: "react add",

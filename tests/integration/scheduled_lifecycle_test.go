@@ -299,7 +299,10 @@ func TestBinaryScheduledCancellationLifecycle(t *testing.T) {
 					if !strings.Contains(listed, "Updated outside slick") {
 						t.Fatal("listing concealed external changes")
 					}
-					attempt("cancel without force", 0, 1, cancelArgs("Q1")...)
+					receipt := attempt("cancel without force", 0, 1, cancelArgs("Q1")...)
+					if mode != "human" && !strings.Contains(receipt, `"deleted":true`) {
+						t.Fatal("successful cancellation must report deleted=true")
+					}
 					assertPresent("Q1", false)
 					attempt("already canceled", 2, 1, cancelArgs("Q1")...)
 					mu.Lock()

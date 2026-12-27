@@ -85,7 +85,7 @@ func (d WorkspaceData) WritePlain(c *clioutput.CommandContext, command string, _
 		Str("authenticated", strconv.FormatBool(d.Authenticated)).
 		Bool("dry_run", d.DryRun).
 		Str("validation_error", d.ValidationError)
-	event.Msg(clioutput.ActionLabel(command))
+	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 

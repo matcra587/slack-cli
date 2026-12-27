@@ -37,7 +37,7 @@ func (d result) WritePlain(c *clioutput.CommandContext, command string, _ *cliou
 		}
 		return nil
 	}
-	c.ResultEvent(command).Str("channel", d.Channel).Str("ts", d.Timestamp).Bool("dry_run", d.DryRun).Msg(clioutput.ActionLabel(command))
+	c.ResultEvent(command).Str("channel", d.Channel).Str("ts", d.Timestamp).Bool("dry_run", d.DryRun).Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 

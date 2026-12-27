@@ -38,7 +38,7 @@ func (d result) WritePlain(c *clioutput.CommandContext, command string, _ *cliou
 		}
 		return nil
 	}
-	c.ResultEvent(command).Str("channel", d.Channel).Str("bookmark_id", d.BookmarkID).Any("changes", d.Changes).Bool("dry_run", d.DryRun).Msg(clioutput.ActionLabel(command))
+	c.ResultEvent(command).Str("channel", d.Channel).Str("bookmark_id", d.BookmarkID).Any("changes", d.Changes).Bool("dry_run", d.DryRun).Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 

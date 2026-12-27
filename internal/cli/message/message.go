@@ -72,7 +72,7 @@ func (d SendData) WritePlain(c *clioutput.CommandContext, command string, _ *cli
 	if d.Permalink != nil {
 		event = event.Link("permalink", *d.Permalink, c.HyperlinkText(PermalinkText(*d.Permalink)))
 	}
-	event.Msg(clioutput.ActionLabel(command))
+	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 
@@ -110,7 +110,7 @@ func (d DeleteData) WritePlain(c *clioutput.CommandContext, command string, _ *c
 	}
 	event = clioutput.AddSlackTimestampFields(event, d.TS, c.Now()).
 		Bool("dry_run", d.DryRun)
-	event.Msg(clioutput.ActionLabel(command))
+	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 

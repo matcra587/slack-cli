@@ -175,6 +175,49 @@ func ActionLabel(command string) string {
 	return command
 }
 
+// MutationLabel describes a planned action for a dry run.
+func MutationLabel(command string, dryRun bool) string {
+	if !dryRun {
+		return ActionLabel(command)
+	}
+	if label, ok := previewLabels[command]; ok {
+		return DryRunLabel(label)
+	}
+	return DryRunLabel(command)
+}
+
+// DryRunLabel prefixes a planned action with the preview indicator.
+func DryRunLabel(action string) string {
+	return "Dry run · " + action
+}
+
+var previewLabels = map[string]string{
+	"message.send":             "Send a message",
+	"message.edit":             "Edit a message",
+	"message.delete":           "Delete a message",
+	"message.scheduled.delete": "Delete a scheduled message",
+	"reply":                    "Post a reply",
+	"file.upload":              "Upload a file",
+	"react.add":                "Add a reaction",
+	"react.remove":             "Remove a reaction",
+	"status.set":               "Set your status",
+	"status.clear":             "Clear your status",
+	"pin.add":                  "Pin a message",
+	"pin.remove":               "Unpin a message",
+	"bookmark.add":             "Add a bookmark",
+	"bookmark.edit":            "Edit a bookmark",
+	"bookmark.remove":          "Remove a bookmark",
+	"dnd.snooze":               "Snooze notifications",
+	"dnd.end-snooze":           "End the notification snooze",
+	"dnd.end":                  "End the Do Not Disturb session",
+	"auth.login":               "Log in",
+	"auth.logout":              "Log out",
+	"auth.switch":              "Switch the workspace",
+	"config.init":              "Initialize the config",
+	"config.set":               "Set a config value",
+	"config.unset":             "Unset a config value",
+}
+
 // CommandActionLabels returns a copy of the registered action labels keyed
 // by dotted command id (e.g. "message.send" -> "Message sent"). Exported
 // for the cmd/slick TestCommandActionLabelCoverage regression test that

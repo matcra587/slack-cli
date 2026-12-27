@@ -233,7 +233,7 @@ instead.
     and `dry_run=true` joins the event:
 
     ```text
-    Message sent channel=C7N2Q8L4P ts=dry-run dry_run=true
+    Dry run · Send a message channel=C7N2Q8L4P ts=dry-run dry_run=true
     ```
 
 === "JSON"
@@ -370,7 +370,7 @@ input.
     `--dry-run`:
 
     ```text
-    Message edited channel=C7N2Q8L4P ts=1746284582.123456 dry_run=true
+    Dry run · Edit a message channel=C7N2Q8L4P ts=1746284582.123456 dry_run=true
     ```
 
 === "JSON"
@@ -421,7 +421,7 @@ slick message delete --channel C1234567890 --timestamp 1746284582.123456 --force
 === "Human"
 
     ```text
-    Message deleted channel=C7N2Q8L4P ts=1746284582.123456 dry_run=true
+    Dry run · Delete a message channel=C7N2Q8L4P ts=1746284582.123456 dry_run=true
     ```
 
 === "JSON"
@@ -538,6 +538,7 @@ truncated.
 
 Delete a pending scheduled message by exact channel and scheduled-message ID.
 No `--force` flag is required.
+JSON and compact previews report `deleted: false` and `dry_run: true`.
 
 ```sh
 slick message scheduled delete --channel C1234567890 --scheduled-id Q123 --dry-run

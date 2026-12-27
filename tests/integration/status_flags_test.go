@@ -181,7 +181,14 @@ func assertStatusFlagSuccess(t *testing.T, out, mode, action, text, emoji string
 		t.Fatal("status output exposed private profile field or credentials")
 	}
 	if mode == "human" {
-		if !strings.Contains(out, "Status ") {
+		label := "Status "
+		if dry {
+			label = "Dry run · Set your status"
+			if action == "clear" {
+				label = "Dry run · Clear your status"
+			}
+		}
+		if !strings.Contains(out, label) {
 			t.Fatal("status lost human action output")
 		}
 		if expiration != 0 && !strings.Contains(out, fmt.Sprintf("expiration=%d", expiration)) {

@@ -55,7 +55,7 @@ func (d result) WritePlain(c *clioutput.CommandContext, command string, _ *cliou
 	if d.Snooze != nil {
 		event = event.Int("snooze_remaining", d.Snooze.Remaining)
 	}
-	event.Msg(clioutput.ActionLabel(command))
+	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 

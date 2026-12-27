@@ -72,7 +72,7 @@ func (d UploadData) WritePlain(c *clioutput.CommandContext, command string, _ *c
 		event = event.Link("permalink", *d.File.Permalink, c.HyperlinkText(climessage.PermalinkText(*d.File.Permalink)))
 	}
 	event = event.Str("size", human.FormatIECBytes(float64(d.File.Size)))
-	event.Msg(clioutput.ActionLabel(command))
+	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 

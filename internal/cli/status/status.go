@@ -34,7 +34,7 @@ func (d statusCommandData) WritePlain(c *clioutput.CommandContext, command strin
 		Bool("dry_run", d.DryRun).
 		Str("text", d.Text).
 		Str("emoji", d.Emoji)
-	event.Msg(clioutput.ActionLabel(command))
+	event.Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 

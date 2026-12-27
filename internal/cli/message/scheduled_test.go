@@ -263,7 +263,7 @@ func TestScheduledSendPlainOutputUsesScheduledActionLabel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Execute returned error: %v\nstderr=%s", err, stderr)
 	}
-	if !strings.Contains(stdout, "Message scheduled") || strings.Contains(stdout, "Message sent") {
+	if !strings.Contains(stdout, "Dry run · Schedule a message") || strings.Contains(stdout, "Message scheduled") || strings.Contains(stdout, "Message sent") {
 		t.Fatalf("stdout = %q, want scheduled-send action label only", stdout)
 	}
 	if !strings.Contains(stdout, "scheduled_message_id=Q-dry-run") || !strings.Contains(stdout, "dry_run=true") {
@@ -494,7 +494,7 @@ func TestScheduledDeleteDryRunSkipsSlackMutation(t *testing.T) {
 	if got := len(server.Requests("chat.deleteScheduledMessage")); got != 0 {
 		t.Fatalf("chat.deleteScheduledMessage requests = %d, want 0", got)
 	}
-	if !strings.Contains(stdout, `"deleted":true`) || !strings.Contains(stdout, `"dry_run":true`) {
+	if !strings.Contains(stdout, `"deleted":false`) || !strings.Contains(stdout, `"dry_run":true`) {
 		t.Fatalf("stdout = %s, want dry-run scheduled delete envelope", stdout)
 	}
 }

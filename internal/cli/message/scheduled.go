@@ -64,7 +64,11 @@ func (d ScheduledSendData) WritePlain(c *clioutput.CommandContext, command strin
 	if clog.IsVerbose() {
 		event.Bool("attribution", d.Attribution.Enabled)
 	}
-	event.Msg("Message scheduled")
+	label := "Message scheduled"
+	if d.DryRun {
+		label = clioutput.DryRunLabel("Schedule a message")
+	}
+	event.Msg(label)
 	return nil
 }
 
@@ -117,11 +121,13 @@ func (d ScheduledDeleteData) WritePlain(c *clioutput.CommandContext, command str
 	}
 	event := c.ResultEventWithStyles(command, clioutput.EntityFieldStyle("channel", ref.ID))
 	event = clioutput.AddSlackConversationField(event, c, "channel", ref)
+	event.Str("scheduled_message_id", d.ScheduledMessageID)
+	if !d.DryRun {
+		event.Bool("deleted", d.Deleted)
+	}
 	event.
-		Str("scheduled_message_id", d.ScheduledMessageID).
-		Bool("deleted", d.Deleted).
 		Bool("dry_run", d.DryRun).
-		Msg(clioutput.ActionLabel(command))
+		Msg(clioutput.MutationLabel(command, d.DryRun))
 	return nil
 }
 
@@ -300,7 +306,6 @@ func runScheduledDelete(cmd *cobra.Command, runtime *cliruntime.RootRuntime, cha
 	data := ScheduledDeleteData{
 		Channel:            channel,
 		ScheduledMessageID: scheduledID,
-		Deleted:            true,
 		DryRun:             dryRun,
 	}
 	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, runtime.CacheScope(profile), data.Channel)

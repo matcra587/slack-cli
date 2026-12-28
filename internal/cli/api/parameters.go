@@ -57,20 +57,24 @@ func containsCredential(value any) bool {
 	switch value := value.(type) {
 	case map[string]any:
 		for key, child := range value {
-			normalized := strings.ToLower(strings.NewReplacer("-", "", "_", "").Replace(strings.TrimSpace(key)))
-			switch normalized {
-			case "token", "accesstoken", "refreshtoken", "clientsecret", "password", "authorization", "botaccesstoken", "useraccesstoken", "apptoken", "apikey", "privatekey", "secret":
-				return true
-			}
-			if strings.HasSuffix(normalized, "password") || strings.HasSuffix(normalized, "secret") || strings.HasSuffix(normalized, "token") {
-				return true
-			}
-			if containsCredential(child) {
+			if credentialKey(key) || containsCredential(child) {
 				return true
 			}
 		}
 	case []any:
 		return slices.ContainsFunc(value, containsCredential)
+	}
+	return false
+}
+
+func credentialKey(key string) bool {
+	normalized := strings.ToLower(strings.NewReplacer("-", "", "_", "").Replace(strings.TrimSpace(key)))
+	switch normalized {
+	case "token", "accesstoken", "refreshtoken", "clientsecret", "password", "authorization", "botaccesstoken", "useraccesstoken", "apptoken", "apikey", "privatekey", "secret":
+		return true
+	}
+	if strings.HasSuffix(normalized, "password") || strings.HasSuffix(normalized, "secret") || strings.HasSuffix(normalized, "token") {
+		return true
 	}
 	return false
 }

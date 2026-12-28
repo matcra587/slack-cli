@@ -12,21 +12,21 @@ import (
 	"github.com/matcra587/slack-cli/internal/ratelimit"
 )
 
-func TestThrottlerPacesRequestsPerTier(t *testing.T) {
+func TestThrottlerPacesRequestsPerMethod(t *testing.T) {
 	clock := &fakeClock{now: time.Unix(100, 0)}
 	throttler := ratelimit.NewThrottler(
 		ratelimit.WithClock(clock),
 		ratelimit.WithTierInterval(ratelimit.Tier4, time.Second),
 	)
 
-	if err := throttler.Wait(context.Background(), ratelimit.Tier4); err != nil {
+	if err := throttler.Wait(context.Background(), "users.info"); err != nil {
 		t.Fatalf("first Wait returned error: %v", err)
 	}
 	if len(clock.sleeps) != 0 {
 		t.Fatalf("first Wait slept: %#v", clock.sleeps)
 	}
 
-	if err := throttler.Wait(context.Background(), ratelimit.Tier4); err != nil {
+	if err := throttler.Wait(context.Background(), "users.info"); err != nil {
 		t.Fatalf("second Wait returned error: %v", err)
 	}
 	if len(clock.sleeps) != 1 || clock.sleeps[0] != time.Second {
@@ -42,10 +42,10 @@ func TestThrottlerCanBeDisabled(t *testing.T) {
 		ratelimit.WithTierInterval(ratelimit.Tier1, time.Minute),
 	)
 
-	if err := throttler.Wait(context.Background(), ratelimit.Tier1); err != nil {
+	if err := throttler.Wait(context.Background(), "admin.example"); err != nil {
 		t.Fatalf("first Wait returned error: %v", err)
 	}
-	if err := throttler.Wait(context.Background(), ratelimit.Tier1); err != nil {
+	if err := throttler.Wait(context.Background(), "admin.example"); err != nil {
 		t.Fatalf("second Wait returned error: %v", err)
 	}
 	if len(clock.sleeps) != 0 {
@@ -75,7 +75,7 @@ func TestThrottlerConcurrentCallsKeepSpacing(t *testing.T) {
 		var calls sync.WaitGroup
 		for range 12 {
 			calls.Go(func() {
-				if err := throttler.Wait(t.Context(), ratelimit.Tier4); err != nil {
+				if err := throttler.Wait(t.Context(), "users.info"); err != nil {
 					t.Error(err)
 					return
 				}
@@ -103,18 +103,18 @@ func TestThrottlerConcurrentCallsKeepSpacing(t *testing.T) {
 func TestThrottlerQueuedCallerCanCancel(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		throttler := ratelimit.NewThrottler(ratelimit.WithTierInterval(ratelimit.Tier4, time.Hour))
-		if err := throttler.Wait(t.Context(), ratelimit.Tier4); err != nil {
+		if err := throttler.Wait(t.Context(), "users.info"); err != nil {
 			t.Fatal(err)
 		}
 		firstCtx, cancelFirst := context.WithCancel(t.Context())
 		defer cancelFirst()
 		first := make(chan error, 1)
-		go func() { first <- throttler.Wait(firstCtx, ratelimit.Tier4) }()
+		go func() { first <- throttler.Wait(firstCtx, "users.info") }()
 		synctest.Wait()
 		secondCtx, cancelSecond := context.WithCancel(t.Context())
 		defer cancelSecond()
 		second := make(chan error, 1)
-		go func() { second <- throttler.Wait(secondCtx, ratelimit.Tier4) }()
+		go func() { second <- throttler.Wait(secondCtx, "users.info") }()
 		synctest.Wait()
 		cancelSecond()
 		synctest.Wait()

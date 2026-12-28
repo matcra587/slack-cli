@@ -18,12 +18,20 @@ It does not prove that your workspace or token can use a method.
 ## Call a method
 
 Authenticated calls use the selected workspace’s credentials. Public methods
-such as `api.test` skip credential lookup and send no token. Repeat `--field` for
+`api.test` and `blocks.validate` skip credential lookup and send no token. Repeat `--field` for
 string parameters, or use `--input` for a JSON object with typed values.
 
 ```sh
 slick api call users.info --field user=U1234567890 --output=json
 slick api call conversations.history --input request.json --output=json
+```
+
+For [`blocks.validate`](https://docs.slack.dev/reference/methods/blocks.validate/),
+supply exactly one of `blocks`, `message` or `view`. Validation sends the payload
+to Slack. Add `--dry-run` to check the parameters locally without submitting it.
+
+```sh
+printf '%s\n' '{"blocks":[{"type":"divider"}]}' | slick api call blocks.validate --input=-
 ```
 
 Use `--input=-` to read JSON from stdin. Input is limited to 4 MiB. Credential
@@ -43,7 +51,8 @@ Before a write to a workspace with a saved team ID, slick checks the effective
 token with `auth.test`. A missing or different team ID stops the write.
 Generic calls never retry automatically, including mutations and rate limits.
 Methods with unsupported authentication, transport, or response requirements
-are rejected before sending a request.
+are rejected before sending a request. Discovery marks methods requiring an
+app-level token or a forbidden credential parameter as unavailable.
 
 ## Pagination and response files
 
@@ -62,6 +71,10 @@ Paginated results include `pages`, `completed_pages`, and `complete`. A bounded
 result preserves `next_cursor` or `next_page` when more results remain. If a
 later request fails, the error includes completed-page and resume metadata;
 the invocation fails instead of reporting partial success.
+
+For `search.all`, Slick follows both files and messages until both collections
+finish. For `team.accessLogs` use `count` and `page` for classic pagination
+or `limit` and `cursor` for cursor pagination. Keep the two schemes separate.
 
 Both `--input` and `--output-file` require a nonblank value when supplied.
 Use `--output-file` to save a response in a new private file. Existing paths

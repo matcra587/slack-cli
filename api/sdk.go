@@ -30,6 +30,10 @@ type SDKOptions struct {
 // Native SDK options run last and follow their SDK semantics. The returned client
 // exposes every operation in the SDK version selected by slick's Go module.
 func NewSDKClient(token string, opts SDKOptions, options ...slackgo.Option) *slackgo.Client {
+	return newSDKClient(token, opts, ratelimit.NewThrottler(ratelimit.WithDisabled(opts.NoThrottle)), options...)
+}
+
+func newSDKClient(token string, opts SDKOptions, throttler *ratelimit.Throttler, options ...slackgo.Option) *slackgo.Client {
 	log := opts.Log
 	if log == nil {
 		log = io.Discard
@@ -40,8 +44,7 @@ func NewSDKClient(token string, opts SDKOptions, options ...slackgo.Option) *sla
 	}
 	transport := sdkRateLimitTransport{
 		base:      base,
-		throttler: ratelimit.NewThrottler(),
-		disabled:  opts.NoThrottle,
+		throttler: throttler,
 	}
 	httpClient := &http.Client{}
 	if opts.HTTPClient != nil {
@@ -99,17 +102,16 @@ func (a *sdkLogAdapter) Output(_ int, s string) error {
 type sdkRateLimitTransport struct {
 	base      http.RoundTripper
 	throttler *ratelimit.Throttler
-	disabled  bool
 }
 
 func (t sdkRateLimitTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
 	call, _ := ctx.Value(sdkCallKey{}).(*sdkCall)
-	if call != nil && !t.disabled {
+	if call != nil {
 		// HTTP-client timeouts include pacing. Redirect hops share this
 		// reservation; a separate SDK retry receives a new logical call.
 		call.pacing.Do(func() {
-			call.pacingErr = t.throttler.Wait(ctx, ratelimit.TierForMethod(call.method))
+			call.pacingErr = t.throttler.Wait(ctx, call.method)
 		})
 		if call.pacingErr != nil {
 			return nil, call.pacingErr

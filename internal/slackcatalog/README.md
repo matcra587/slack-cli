@@ -2,7 +2,7 @@
 
 This package records request metadata from Slack's official method pages and the public client methods in the pinned Go SDK. It supports API discovery and conservative execution decisions. It is not a mock Slack service or proof that an endpoint works with a particular account.
 
-The snapshot contains 357 official method pages and 10 additional endpoint names found in slack-go/slack v0.36.0. The SDK inventory lists all 514 exported `*Client` methods, including aliases, configuration helpers, pagination constructors, and non-Web-API operations. Those counts describe different surfaces and should not be compared as a coverage percentage.
+The snapshot contains 384 official method pages and 8 additional endpoint names found in slack-go/slack v0.36.0. The SDK inventory lists all 514 exported `*Client` methods, including aliases, configuration helpers, pagination constructors, and non-Web-API operations. Those counts describe different surfaces and should not be compared as a coverage percentage.
 
 Tests compare the inventory with the SDK version in `go.mod` and the compiled SDK method set. They also check that the public `api.Client` preserves every native method's arguments and results. An SDK upgrade therefore requires reviewing and refreshing the inventory.
 
@@ -17,6 +17,21 @@ Tests compare the inventory with the SDK version in `go.mod` and the compiled SD
 *   `SensitiveResponse` identifies credential-bearing or credential-management operations. Callers must protect these results and must not include them in general logs or caches.
 *   The SDK call graph follows static function calls, endpoint literals, and constants. Explicit mappings cover deferred pagination and legacy workspace-admin URL builders. An empty endpoint list does not prove that a method performs no network requests.
 *   The snapshot records metadata, not a claim that every paragraph, conditional permission rule, limit, or response variant was reviewed. Tests use selected documented contracts and isolated fixtures; live behavior requires separate verification.
+
+## Compare with Slack’s published contracts
+
+Run this opt-in check from the repository root. It fetches Slack’s public
+scope index, sitemap and method pages without workspace credentials.
+It reports added or removed names and changes to parsed request contracts,
+including required arguments, token scopes, rate tiers and pagination.
+It ignores prose and source hashes and leaves tracked files untouched.
+
+```sh
+go test -tags=slackdocs -count=1 -timeout=6m -v ./internal/cmd/slackcatalog -run '^TestPublishedSlackContracts$'
+```
+
+Review the reported methods and their execution policy before refreshing.
+The regular unit and integration suites use the embedded snapshot offline.
 
 ## Refresh OAuth scope completions
 

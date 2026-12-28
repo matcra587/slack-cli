@@ -58,6 +58,9 @@ func TestCallRejectsAmbiguousAcknowledgementsAcrossCatalog(t *testing.T) {
 		}
 		t.Run(method.Name, func(t *testing.T) {
 			params := make(map[string]any)
+			if method.Name == "blocks.validate" {
+				params["blocks"] = `[{"type":"divider"}]`
+			}
 			for _, name := range method.Required {
 				params[name] = "fixture"
 			}

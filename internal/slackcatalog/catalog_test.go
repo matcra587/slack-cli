@@ -36,6 +36,10 @@ func TestCatalogContainsPublishedContracts(t *testing.T) {
 		name, verb, required, scope, initial string
 		readOnly                             bool
 	}{
+		{"apps.event.authorizations.list", "POST", "event_context", "authorizations:read", "", true},
+		{"apps.managed.permissions.set", "POST", "permissions", "app_configurations:write", "", false},
+		{"slackbot.skillSets.info", "POST", "skill_set_id", "skills:read", "", true},
+		{"todos.update", "POST", "todo_id", "todos:write", "", false},
 		{"conversations.history", "GET", "channel", "channels:history", "", true},
 		{"chat.postMessage", "POST", "channel", "chat:write", "", false},
 		{"canvases.getContent", "POST", "canvas_id", "canvases:read", "", true},
@@ -91,7 +95,7 @@ func TestCatalogSnapshotIsCompleteAndOrdered(t *testing.T) {
 	t.Parallel()
 	metadata := slackcatalog.Provenance()
 	methods := slackcatalog.All()
-	if metadata.OfficialMethods != 357 || metadata.SDKClientMethods != 514 || metadata.SDKVersion != "v0.36.0" {
+	if metadata.OfficialMethods != 384 || metadata.SDKClientMethods != 514 || metadata.SDKVersion != "v0.36.0" {
 		t.Fatalf("unexpected source coverage: %#v", metadata)
 	}
 	if len(methods) < metadata.OfficialMethods {
@@ -135,7 +139,7 @@ func TestUnknownAndStatefulMethodsAreNotReads(t *testing.T) {
 
 func TestCredentialAndTransportExceptionsAreExplicit(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"oauth.v2.access", "apps.auth.external.get", "apps.connections.open", "apps.manifest.create", "apps.token.rotate", "rtm.connect"} {
+	for _, name := range []string{"apps.managedInstall", "oauth.v2.access", "apps.auth.external.get", "apps.connections.open", "apps.manifest.create", "apps.token.rotate", "rtm.connect"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			method := slackcatalog.Method{Name: name, Source: "official"}

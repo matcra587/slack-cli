@@ -1,11 +1,106 @@
 {
-  "generated_at": "2026-11-17",
+  "generated_at": "2026-12-28",
   "index_url": "https://docs.slack.dev/llms-sitemap.md",
-  "index_hash": "139331979a3110264eb4ec8fc10cb73cc93fd4901ff7fcfeecf8d35902921838",
+  "index_hash": "80987b960303c0d9591129b5ec21cd75b968a8d393f3389fe4bd85692e86d3c1",
   "sdk_version": "v0.36.0",
-  "official_methods": 357,
+  "official_methods": 384,
   "sdk_client_methods": 514,
   "methods": [
+    {
+      "name": "admin.analytics.channels.activity",
+      "description": "Retrieves activity metrics for each channel of an organization or workspace for one day.",
+      "url": "https://docs.slack.dev/reference/methods/admin.analytics.channels.activity",
+      "http_method": "GET",
+      "rate_limit": "t2",
+      "scopes": {
+        "user": [
+          "admin.analytics:read"
+        ]
+      },
+      "arguments": [
+        {
+          "name": "date"
+        },
+        {
+          "name": "team_id",
+          "type": "string"
+        },
+        {
+          "name": "privacy",
+          "type": "string",
+          "default": "public"
+        },
+        {
+          "name": "channel_ids",
+          "type": "array"
+        },
+        {
+          "name": "cursor",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "100"
+        }
+      ],
+      "read_only": true,
+      "pagination": "cursor",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "c8ed1102020e139d3908b2a1790d7f9948ee8cefa1dedc18cdc39fd2152350ed",
+      "source": "official"
+    },
+    {
+      "name": "admin.analytics.channels.metadata",
+      "description": "Retrieves name, sharing, and member count metadata for each channel of an organization or workspace.",
+      "url": "https://docs.slack.dev/reference/methods/admin.analytics.channels.metadata",
+      "http_method": "GET",
+      "rate_limit": "t2",
+      "scopes": {
+        "user": [
+          "admin.analytics:read"
+        ]
+      },
+      "arguments": [
+        {
+          "name": "team_id",
+          "type": "string"
+        },
+        {
+          "name": "privacy",
+          "type": "string",
+          "default": "public"
+        },
+        {
+          "name": "query",
+          "type": "string"
+        },
+        {
+          "name": "cursor",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "100"
+        }
+      ],
+      "read_only": true,
+      "pagination": "cursor",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "11db95357bfca0c325de4ce99abbf1b134b04db182025494ea6a579899c615be",
+      "source": "official"
+    },
     {
       "name": "admin.analytics.getFile",
       "description": "Retrieve analytics data for a given date, presented as a compressed JSON file",
@@ -43,7 +138,101 @@
       "authentication": "bearer",
       "response_format": "binary",
       "unsupported_reason": "returns a compressed file instead of a JSON response",
-      "source_hash": "b16f9e007c52b4ee6cdf3c55880577d709ecbbd47381d14d7fe6b8cd8b80a3e4",
+      "source_hash": "4e194ff97830f55575489d34f41a2eeb532decab2973009437b7585d77bf56e4",
+      "source": "official"
+    },
+    {
+      "name": "admin.analytics.members.activity",
+      "description": "Retrieves activity metrics for each member of an organization or workspace for one day.",
+      "url": "https://docs.slack.dev/reference/methods/admin.analytics.members.activity",
+      "http_method": "GET",
+      "rate_limit": "t2",
+      "scopes": {
+        "user": [
+          "admin.analytics:read"
+        ]
+      },
+      "arguments": [
+        {
+          "name": "date"
+        },
+        {
+          "name": "team_id",
+          "type": "string"
+        },
+        {
+          "name": "member_types",
+          "type": "array"
+        },
+        {
+          "name": "user_ids",
+          "type": "array"
+        },
+        {
+          "name": "cursor",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "100"
+        }
+      ],
+      "read_only": true,
+      "pagination": "cursor",
+      "content_types": [
+        "application/x-www-form-urlencoded"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "3405b484c550c490c787039c5f6058ffe5d71ef3869811af004679f5d4d3787d",
+      "source": "official"
+    },
+    {
+      "name": "admin.analytics.members.metadata",
+      "description": "Retrieves profile metadata for each member of an organization or workspace.",
+      "url": "https://docs.slack.dev/reference/methods/admin.analytics.members.metadata",
+      "http_method": "GET",
+      "rate_limit": "t2",
+      "scopes": {
+        "user": [
+          "admin.analytics:read"
+        ]
+      },
+      "arguments": [
+        {
+          "name": "include_deactivated_since"
+        },
+        {
+          "name": "team_id",
+          "type": "string"
+        },
+        {
+          "name": "member_types",
+          "type": "array"
+        },
+        {
+          "name": "query",
+          "type": "string"
+        },
+        {
+          "name": "cursor",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "100"
+        }
+      ],
+      "read_only": true,
+      "pagination": "cursor",
+      "content_types": [
+        "application/x-www-form-urlencoded"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "9d7c61980649b49e767fa88a24596f2f828235880e14ac03b5d43bb62876fc2f",
       "source": "official"
     },
     {
@@ -91,7 +280,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "85eff31a1499a8e7469beb32fc38b1461e17aaf12eec49298640dba225d65281",
+      "source_hash": "d6385a24f62cacdb8459123c399701df27691c55245be68ca8dae76313623a78",
       "source": "official"
     },
     {
@@ -134,7 +323,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f44e6fe75ad542fe9df908187442f8fcc166731a382bd222196b672cd7d25cab",
+      "source_hash": "02fa1afda1ae3f4c291908cf2857f752e297022d403cd6346221f1f1208d991d",
       "source": "official"
     },
     {
@@ -169,7 +358,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "00c3ad348429e1a5e5af64c6be0e7e8d4a3457b9e930e9de8f759f7253ea3a11",
+      "source_hash": "e2903c9a4c58380012579b6f1f7f499b06b6568915eb5288d498fd31f0648034",
       "source": "official"
     },
     {
@@ -204,7 +393,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "9fb72cf5e584f8d83ef3b45ffe2332d50f28f368db4a481099b853aa9bfa2983",
+      "source_hash": "3acc3b6a683c11d18f08cdd4fc00116adc4ff4275ce7d11b3bab285203052b10",
       "source": "official"
     },
     {
@@ -278,7 +467,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "a086138bd356ef515eaddbcb05613f92bd42117b7863caf60728df32bf5cf8dd",
+      "source_hash": "bd51142f86e6f03dd9441b310ddc25e16bd1684a79072bedd20d3b793b3c5cdd",
       "source": "official"
     },
     {
@@ -329,7 +518,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "74364381a260b0eb688ebd1be06fad7bef75fc3860ff78ffef429e3e61e3e517",
+      "source_hash": "3412a1963c9b3fd03ca01ec3992345902f521b4647ba0079388fb08363017d35",
       "source": "official"
     },
     {
@@ -372,7 +561,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6ab5e190e5aa5e01dc9f682588045e877dd35c30297f3b154a5c4e7dcd351df2",
+      "source_hash": "4a73cd2e9b473799220664bbe2946a17fadc858019335573048a1e3bda72482b",
       "source": "official",
       "sdk_methods": [
         "AdminAppsApprovedList",
@@ -414,7 +603,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "fd5e52ffdc37221424a7ff0a31373f40013f366a8c475dffa76968e3e94f4e70",
+      "source_hash": "0fdbf04100ac942e3d8d46104a18241456f9f0ac2eac7460479f31951c64165d",
       "source": "official"
     },
     {
@@ -446,7 +635,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2e31026cb9f071b526efb709952c069a1df6183278ec050679adaf58452142e6",
+      "source_hash": "145ddde072bfdfa8e2dfd4edce56b3b7380d363505849121b23b6e5b65ee73a0",
       "source": "official"
     },
     {
@@ -489,7 +678,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "0f61542308844cf88ecdf02943d6c76f7770257c8e114e45aacc6f098c1f28ce",
+      "source_hash": "31ae286e91a321d32f25dec50153cc45654f47f4e50aff7c40bbcab13d5d4c8f",
       "source": "official"
     },
     {
@@ -522,7 +711,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "25942c9c6d3ad376315bd3533040dfc510aa3d60cb8582cfe5bece35b5bd7454",
+      "source_hash": "6711ea04d8c13e87062001efb8ba5e1eb43740d2bffc1c38909469ab6004af86",
       "source": "official"
     },
     {
@@ -554,7 +743,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "3cdd326857dcd304e43ffb6f9d978b2587a6f61947e8b616633f7ca16e75b562",
+      "source_hash": "1769bc30c80f7c81ed7205494be36b6c9d2bc618ff676429e313db15d492e530",
       "source": "official"
     },
     {
@@ -606,7 +795,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "fd4ed04d4f8ef7ba43b65b39fa5f7d3303a5a3d9519c0252674b39ad192e4919",
+      "source_hash": "31772339d008e7cd17d9c53b0dbe5bdf08e693de567c070e54ea5a6e85bf3647",
       "source": "official"
     },
     {
@@ -650,7 +839,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "63b73e7148d54c88f00596cea0d943f657469bc35f1abc4e50f3571fb8dd1cfd",
+      "source_hash": "cf7347ec228a1dd1c442889787d134f6c9cb06752f059ed88db8aff16bd3c12c",
       "source": "official"
     },
     {
@@ -682,7 +871,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "9884a31bfb1823dc8d2d4cd32a62313904740ef26307be149415262865c1dcc9",
+      "source_hash": "9c2c556672371d4b845031d3b400c5be91f3028a9703d109da5ec0bbca46555a",
       "source": "official"
     },
     {
@@ -726,7 +915,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "98f2cc2c7dd3f42e4841df5e9988c915118d62450069e26d41a6c715de386199",
+      "source_hash": "e5bd6954902452f5a837c5059364b386d342a46b3b73a24acfbf83391fb39b0b",
       "source": "official"
     },
     {
@@ -780,7 +969,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f849d079b5c49e7872909fd0b5cd9bcd423c510c8fe4885a25ff701aa24cd780",
+      "source_hash": "1ec81f7745b363900e4b3cca6eec640cb2704d1e6da36d6dd05ae76db331dde8",
       "source": "official"
     },
     {
@@ -818,7 +1007,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "43c3d3f1f4c437a09658aff79f18f215c3483d7510b174d93885cfe4cfcd29c5",
+      "source_hash": "3f2f6e09723e4018073c9941433e46ff2dac519250f906cde6f28f725f2dac5c",
       "source": "official"
     },
     {
@@ -861,7 +1050,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "091c054d38cbb86880ce9f2eb595e7e6507745f0fe7302aa7619c10cc64ebfbc",
+      "source_hash": "3391275fc82fc3623adf561cc6d8ca0fc18bcbb4b5dcd641458b02402a0dedaa",
       "source": "official",
       "sdk_methods": [
         "AdminAppsRequestsList",
@@ -903,7 +1092,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ccbb8be71395a648e83c22fd78e7c84ec7bcb59d6ae6f4f4a7c75a8d851ea0e8",
+      "source_hash": "0190e43de56c6084ff61ca45e5e067e7938f960d0b6873054f758d1ed4ee9dbc",
       "source": "official"
     },
     {
@@ -945,7 +1134,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6014321d550d6829da995be1eb3da28e929a1f409f1ca50767b9813bd0590b1a",
+      "source_hash": "e49ed345cf034c8e957d87a02d1351ad09d2b2451157ac9ebb888f8b896093da",
       "source": "official",
       "sdk_methods": [
         "AdminAppsRestrictedList",
@@ -989,7 +1178,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "b7be0ea072b8c0adb876641a183b37ea629d8888616c0a4157f7307493aa32f2",
+      "source_hash": "3d92a80e380d701ba009c9c4014c5b440d9a68ceb1e8ee2ad27426e9f365117d",
       "source": "official"
     },
     {
@@ -1011,7 +1200,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "44e49c24085c77adb9da554853519135211a686b9b15038bce07391c843c3bab",
+      "source_hash": "33e521a26d1eb12bc02bb4cb3a7bc80d426ec50d1304dedba1f2df2b17699f14",
       "source": "official"
     },
     {
@@ -1043,7 +1232,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "022d6f8ed691de67ff32ace123204528dec60cf793aaf9453771601f9c272d79",
+      "source_hash": "a38b001334b23ec22e11a1fc6f693bc269ee1bc46a1dd50abccbdaa64d0dc14f",
       "source": "official"
     },
     {
@@ -1086,7 +1275,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "52c4687c8eeb20a343d08bd81e6ac722c927bd93d01c6a311a8676a25db5f00e",
+      "source_hash": "3599e33298c8d971a840459488f35595485929f90d44de4211d1e646b7a161c3",
       "source": "official"
     },
     {
@@ -1130,7 +1319,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4933e26a5d0db0bc8e70e13fbc1a798c9e301dc6d121f3973d8c5098b1e9ca38",
+      "source_hash": "657f115936cc65a9083b0d867454e7d80c3893a06007154e230bcedeabf794c6",
       "source": "official"
     },
     {
@@ -1173,7 +1362,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4fac97732542b1c40fb53249843ff1e624dfad95b166d06e112d40350e73966a",
+      "source_hash": "3a382700af84bdff2b7d616cc9a962d0bb494d871c9cd8eb85014284339bd70e",
       "source": "official"
     },
     {
@@ -1215,7 +1404,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "c421df70be61172f9c2f07de101b66e06d14a3cbeb567c82978523461a6e91af",
+      "source_hash": "f4cc3901d880302db35fa36df8e2f26aca3bc2fcf8354e932b62926464fae1e9",
       "source": "official"
     },
     {
@@ -1245,7 +1434,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "49524014ca7b010a01c62dad92cb484a6e837eb0a6836fa5b56eddd4ae3295ae",
+      "source_hash": "17b497c431998ec98623cc6fc075a06c9490d8c5e3d573b1a69ffb67cd52f65b",
       "source": "official"
     },
     {
@@ -1277,7 +1466,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "aceaae4ca8ac96444dc282b0d252b87302ba1d41849e610b4aad7317c7c297fb",
+      "source_hash": "636fdf324108997b6ff5db97afde5147a6bca4213b755a59f97482d85bc0b245",
       "source": "official"
     },
     {
@@ -1324,7 +1513,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "64c4baeeb158aafcd52d6e487f415c3899d598ba922fceb983f68fc6798bd57c",
+      "source_hash": "0db98cde887f908366dc346be171e2430a472144ce0500fe7263779b48e4900f",
       "source": "official"
     },
     {
@@ -1355,7 +1544,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "c00a8c4c5aac41007235444bbe6cef27b67f52ce8d31904235729e2909d0f2fc",
+      "source_hash": "d00ebfb4f3d1890f801285b070ea9862246fd36f76b81c3a398383b97f47d970",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsArchive"
@@ -1389,7 +1578,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "377702a95190ecfd0a6d3f0800fe9c1878331435c290f02013360ba9f00722d4",
+      "source_hash": "f15306b50b501a79ad0b4b4d3e1752ff74ad3a188f51112c29cb57e9720f5cf7",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsBulkArchive"
@@ -1423,7 +1612,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "05f82f004c6e352105e8aed5a387bcae4a6debaadfc195ce45e677536faef915",
+      "source_hash": "bbac85f9acf24dddb2d241636206aa65d46f9c08f26e37efdf80c1a945614ced",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsBulkDelete"
@@ -1463,7 +1652,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "9708411775ede98360a46bb9e9139c36b698f2b277a960680208b0e607d83f8f",
+      "source_hash": "ceb4b218d18024c94333097ab829dc91f4687bbeacac5508a76558c466711d15",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsBulkMove"
@@ -1503,7 +1692,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "d9af591e47ba201b2da8867cfb3efda1c60afd2092b5bcb5448559cbff45996d",
+      "source_hash": "f5abc43c3dfa2ecbbb2aa1bf5bcc43722dba88e9f491b23f07024f0368a1b916",
       "source": "official"
     },
     {
@@ -1540,7 +1729,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "051971139bc172cbbf01e43321cc8fb79d70fa1c31b649f19022b892b62f0f97",
+      "source_hash": "c4ab31dddc5d97473548822717ded17ce6973b4078efcf25df9aa8a5fdf084a7",
       "source": "official"
     },
     {
@@ -1575,7 +1764,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4bc1839b09baa2422cf7e7b117856ab926333b783ddfc21161101ea5a1749d91",
+      "source_hash": "05241c3051c3e4c05328ac3fad1bd0f16a1d3ec1c092eea65ce0b4ccee5f6ea1",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsConvertToPrivate"
@@ -1609,7 +1798,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "b4f436ad7fac36bad57f88ac773d48019165a42401d8a1c807541205ee3bcb8b",
+      "source_hash": "07e1dd0d6b29a2b4436250342dda18f8e43bcfa16e767274ca2f380bdf86d48d",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsConvertToPublic"
@@ -1662,7 +1851,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "13ca6dd94f1d8f2f9f50f5fbb233fde017450043e25870c8944aca78b4e03040",
+      "source_hash": "69fa1f50b70e2a896c737e5e2f28e9226bafe1306aff621f08eb8cb1edb7e8e3",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsCreate"
@@ -1708,7 +1897,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "76440e1befa7c55f522f0d200bc5216902f16a555474761f89fdea62d9e45918",
+      "source_hash": "5b255dd888d09d1953a5a8b394717dd059eedb75a29b75c03bc0946b1dfd903e",
       "source": "official"
     },
     {
@@ -1739,7 +1928,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ae6ad27bbfa074926c3552c8acfa66bc9a84cd9bc25db937a19700ff83c8c0d6",
+      "source_hash": "9ae2d3566124cac93232a80e829b7605ce1e8d74a17777f4164abc85c7ef3f5b",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsDelete"
@@ -1777,7 +1966,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "770009a7670b18b36cb65b3faf4e6df086f95953ecdca5d1b917452f0567352b",
+      "source_hash": "66f55a0a1aeb315eff4450e3c610762091cdba0cd5ad64d6d94b045853d096d3",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsDisconnectShared"
@@ -1820,7 +2009,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ab4a1dc248959bd2eb062ed25680d1624ae2ea5e81d8c13eaca96c3f61741a0b",
+      "source_hash": "decda3e5789595dbbe0a181e9c9815dff417b6fe3ced047de94f7e345cc36e34",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsEKMListOriginalConnectedChannelInfo"
@@ -1854,7 +2043,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "76194101e90e768669750e6773aaec44a96a31c45f1d76db2ff6624711d42665",
+      "source_hash": "96a78ca7deed4890aaac89c57777482ff082bb8090f1b4234f86d00e858f7b32",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsGetConversationPrefs"
@@ -1889,7 +2078,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "bbef7718c5c9ad6e6ea581a003b6c8ea42acea2ea88030a00967babbe6bf34e5",
+      "source_hash": "42a879aefbd1ba04b26d10a3bb4e4eabf865cfa3e8b39a1605b2e1bbe303f047",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsGetCustomRetention"
@@ -1932,7 +2121,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "a72a4aa566af5f5347e4b052cc45e17c7ab64267cb7830ac4d4c0d4f58c99234",
+      "source_hash": "8005b944ee78f2f9077a844e86b53cffa6bf1afc991e83659561dd4482a869ed",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsGetTeams"
@@ -1972,7 +2161,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "698335f1143b7b9b646c4401fdd3e74c1de04df75682a0c5d1bedc0f600b9a94",
+      "source_hash": "abaa1dc2ad3c304f9499b43658771c7f42f830ed2be4d3bee4cdce6002e45102",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsInvite"
@@ -2012,7 +2201,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "0c0acc4a20e8d97a2a6ddffe94207f2ae7ff8dab506ae8ce11811d24fb24345a",
+      "source_hash": "5c744233b5b81b7ea4bb8ee3995ccdc69874208e78197f4e2f4ba280a562aa44",
       "source": "official"
     },
     {
@@ -2056,7 +2245,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2150fe29171e3037bae2909f7e9e64713bdcb7209feedddbee9e8cdf2100da74",
+      "source_hash": "f1fd8b475024123bce7376d4e5e20cb2f868806cc1119d283eb04091d1faa82d",
       "source": "official"
     },
     {
@@ -2108,7 +2297,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6534e6df0cfc88343aaa9fa2dfb66e73b5fb519e8a8087d305bc63064a59496a",
+      "source_hash": "01b9c1fb956ee4dad8b5cd51b9d60011b3116cf0035e0122212217a18c588179",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsLookup"
@@ -2143,7 +2332,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "88ca61ab3a8643f315353ea3db91d80295721c2ce63a01de5df0ffaf9457ec79",
+      "source_hash": "1b8a243587285adbb300a6636fac09809552af5d5afaa66088460dea40f2c988",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsRemoveCustomRetention"
@@ -2183,7 +2372,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2232b7ddc2c742c6207c3151ae25516f7a9dc0e0dfe9228b35a4ecb6621a82e5",
+      "source_hash": "f2eb3678a2f02539f152b7091d7cd7b4ee64462875cfcf7e2b37a5772d7781c1",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsRename"
@@ -2224,7 +2413,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "9b952891667e096c2eb79d9c5856167bab1771aabf0fdea549879313703acb0f",
+      "source_hash": "0456151d44b5d06d3fd2a3429bf3c7eb905a624335b2fa0364a88f78db924245",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsRestrictAccessAddGroup"
@@ -2260,7 +2449,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "56e1054b5ee79c02b6dfe98715661fe322094491986fab7b2c20ae5198d0873a",
+      "source_hash": "17440045ebb082a6a479205c896c3ddc22406887b9f21aafa8c496c06b006a2e",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsRestrictAccessListGroups"
@@ -2303,7 +2492,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "a3a04138642111edc8182ea26c3e2585708e084a46f1a6047ba2a2ebc2553cbc",
+      "source_hash": "6715a0ba29f3498429e75662c74c7c3ea7e0cde161ec46ad562a9a6643949d16",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsRestrictAccessRemoveGroup"
@@ -2369,7 +2558,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "364dfd8ac07a477aaefefd90a58507181bb8e1e2ab99607686d1e2618027d78d",
+      "source_hash": "573c642442e2db541e24c5637b47b98316b3f44a3f771e744158d8778a9df189",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsSearch"
@@ -2410,7 +2599,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "004658c5e5acbc86606fff24ade4b2a4f5fdcf8f0d613f808fda58d7eb86f7d0",
+      "source_hash": "57af1cbb863ab5e7cdf6dbc3a6867ebb0047d055315f97900e24acafb36ae415",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsSetConversationPrefs"
@@ -2451,7 +2640,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "0612e3082f60b6a96dac34163bc9e50be983962323f87648bb329e1db37abed9",
+      "source_hash": "20daa72c8ba00b85afff8618d3264a1aede364889186afa848a7f29b7a91ed0f",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsSetCustomRetention"
@@ -2498,7 +2687,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "a4202bd9ee6201a6c84839c1d469ff0de7148f9217473258f1553285696bb825",
+      "source_hash": "f7995fb36ae262a9627ef9352f470f8f17f8148042504be90f4c1951e404ea82",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsSetTeams"
@@ -2532,7 +2721,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f7af8ed1b7f1f0410119109a72c7d2d3f3a824e0cc0b8e2b3a55b11be9a2c3cf",
+      "source_hash": "afcabf8be6e1af4deca9c208765f299e1b0d561b3c176098a61e2aeab2d86300",
       "source": "official",
       "sdk_methods": [
         "AdminConversationsUnarchive"
@@ -2573,7 +2762,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "821d75c2d868fda83fa490b9d8d36f7be06f616a01aeda509f1a7cd0b996e60f",
+      "source_hash": "ccf9daf50b935d91ed604947a13dc496f73c969a43cf224ed95eb730b0464e35",
       "source": "official"
     },
     {
@@ -2608,7 +2797,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "10ea2f4c376cda98e3bc75208fa93935b770e03da346d4e504a31171595c8259",
+      "source_hash": "75b67b72efc21d971fab3f0e42536af48b7054f6b203844636c5a22d23d02033",
       "source": "official"
     },
     {
@@ -2645,7 +2834,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "d3062baa09b66ee636e38bf62a5b2e7f7259a545dc83b301493f3c2a46c31d36",
+      "source_hash": "d4808bcb65a9cf15ea6a0c25680ed7fa9c8fe93d70774d06952630e604f3855e",
       "source": "official"
     },
     {
@@ -2677,7 +2866,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "acaf0e7d348413c3aa70fd8f4d61c92551e72eaf6bd44d5d8d205d3eac6e4797",
+      "source_hash": "4fc5756dad20533b6c6cedb94b020fbb0de07ab74b0dc536c0fd7e9282978f81",
       "source": "official"
     },
     {
@@ -2708,7 +2897,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "0b51eb51b529740d6406ab4b829dfe36f5bd394452f44737dd5767883a78a44d",
+      "source_hash": "5e06749457f8e3b9ae091c3f56b1437f2419d5631ba9100a2de9d3428db4794d",
       "source": "official"
     },
     {
@@ -2745,7 +2934,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ab9db94add159fcdba8020d42a46cb219ce053d39c61c9b5ef09f7881e708430",
+      "source_hash": "dc4a82cb05788a727b3ad865a44d7652ee7f2fda219059ba2ac71dab3ebaa5e5",
       "source": "official"
     },
     {
@@ -2793,7 +2982,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "790a0126f61af244e75d48dd8667fe363baac54ef5a34d6c399b16edf53f569a",
+      "source_hash": "a73337ddee3a8bfa8b0d9ff4d6e5ea607f169ba063f47e24c7550e24164c56d6",
       "source": "official"
     },
     {
@@ -2825,7 +3014,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "0ba5f2b1f1964764b5fe474b478fe9936f7c3ebd47b11f4d395c2f85480d23eb",
+      "source_hash": "6094963e1d225636fa1368fc23dac22eeeb720759f64f6249e661d3151edb3b3",
       "source": "official"
     },
     {
@@ -2869,7 +3058,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "8727d9c1df072baa5604d7080ce3ea0dad06fdb2d5bfeb17ed1d66c8eebf1724",
+      "source_hash": "54644ff2facde492ad0551f83389d3bf3c2822bb9c3012262ef915c54e07d07f",
       "source": "official"
     },
     {
@@ -2905,7 +3094,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "386b14f34a3402cdd69a269fed5c85d085dae640033893755c37a4cff025bf0d",
+      "source_hash": "e097e5f708385c9b2a4fdc89a7d838bf6a4cbe612a1e362cb5eaa49730d1981f",
       "source": "official"
     },
     {
@@ -2942,7 +3131,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6f1580eeee1f76f08bdc29c937ff810a33aa9380c2364d30a03c5a9d12a34f03",
+      "source_hash": "72651adf948819636e3eae01ac673756d8cc736dcb61d841e2c080cbe95ce422",
       "source": "official"
     },
     {
@@ -2978,7 +3167,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "8190be22b805590d893757861d0179099054df4792763de14a5a4f3fc518019b",
+      "source_hash": "bf0ac44fef6bd7cdbf78527bbfda8847809c449e16d893be96d5f458a73f6e24",
       "source": "official"
     },
     {
@@ -3014,7 +3203,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "5be00fc830dd4d1ce24bd7a58ee0a917bb24868e2cb6170dd5c91f2d172ab9dc",
+      "source_hash": "17924e7087d17662e98bd7ac2f72108f52853a18b6b1bb34bb215a06608d9fa2",
       "source": "official"
     },
     {
@@ -3051,7 +3240,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6fa85f80d0a2249a719a92ede70d4780f39c144f4dd2c7f3ae7a1bae537b45f2",
+      "source_hash": "1fbff87e87e6ef83cef948b7b14e1ad49679c77bd2e640113d82c1f2e7a7868b",
       "source": "official"
     },
     {
@@ -3095,7 +3284,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "80e5d1c092626217012082eb46a73cc2f653134123b2b0c8edf7f4219c6ec7a8",
+      "source_hash": "bc1e81dc82f0b41e0b7605959b026707eaa27e2282c5d8f43e87796b329a7e9b",
       "source": "official",
       "sdk_methods": [
         "AdminRolesAddAssignments"
@@ -3142,7 +3331,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "a651da2d7078d67c486d4c67eec4fcc8bdc20615631e7428646d912bc0c3c57c",
+      "source_hash": "25b58c29ca2b3ba5735195c431998e2f390a4b149f63be391f756cd7a564bf1f",
       "source": "official",
       "sdk_methods": [
         "AdminRolesListAssignments"
@@ -3189,7 +3378,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "caaae6e5e87b146316d36bf30d1eb6ab33096c63186d2603cb5e46488fac9826",
+      "source_hash": "4a4b73cc5253917e2c78d7857a0f2f2c8e6dc091e38ac995512c2ad9077cfc98",
       "source": "official",
       "sdk_methods": [
         "AdminRolesRemoveAssignments"
@@ -3243,6 +3432,10 @@
           "name": "sort_dir",
           "type": "string",
           "default": "asc"
+        },
+        {
+          "name": "custom_category_id",
+          "type": "string"
         }
       ],
       "read_only": true,
@@ -3253,7 +3446,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "91787ed76fd0c0712aaa470ec1b300b99c5bafee0ef2f134780325879b283a95",
+      "source_hash": "bdc47a57b53a4c81127dbc5782aebef150095a29a1a6795cc86da2c436d4641c",
       "source": "official",
       "sdk_methods": [
         "AdminSlackbotSkillsList",
@@ -3289,7 +3482,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "fe88d321a2f75effd9148c14a2348311279cd392d8d0681f8fb28586189abda3",
+      "source_hash": "fddb3bf731373ec5171f03ab3dcfa54d6432211091e91acb52c0621868f159e1",
       "source": "official",
       "sdk_methods": [
         "AdminSlackbotSkillsPublish",
@@ -3335,7 +3528,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "5d8228454f24fcd57efa5ab97a0f365618accdcbff423855e8357d7aab05755f",
+      "source_hash": "8a4290144e14e1bf86ad945a388476ed3ef165757fbf598f77002e350c40f718",
       "source": "official",
       "sdk_methods": [
         "AdminSlackbotSkillsSetAutoEnabled",
@@ -3371,7 +3564,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4acaf8d0e381da50f3693e94b6c5bb5cccc75348c9459bbcb5f8a951c1ec9542",
+      "source_hash": "8aa442890ebf992af97ce848838d5278a72ccecc9268d16615d70db5707aa3f9",
       "source": "official",
       "sdk_methods": [
         "AdminSlackbotSkillsUnpublish",
@@ -3413,7 +3606,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "3ea66958f8d2bd2bbd44b0b4f1942519c4f8ed15c7fb55e0b242ff446b4e0f1f",
+      "source_hash": "dacba3ff1fbfc1fced54bff1905f1a2eb93d3707fa2e9a614945b6d84009d3f1",
       "source": "official"
     },
     {
@@ -3459,7 +3652,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "cf89af119cc4a1cdb88ce145b655e79a6917247a5b340d029ea305f8704486d7",
+      "source_hash": "b58a7ea26290aa59d6950420b3148fff303dbf1017a0b4aea19616130b1210c2",
       "source": "official"
     },
     {
@@ -3492,7 +3685,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "c7c79f5128bcf3b6c91977ed8f2ec0bf17655f7b70a52ddf540d33b8ed24f5e1",
+      "source_hash": "ac839efcfefaa902b78eb894b73130118261a8b1a13bf4d5ec9e9e16996e4b3c",
       "source": "official",
       "sdk_methods": [
         "AdminTeamsList"
@@ -3534,7 +3727,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "38a21f51878c7cf26d3083922bcdc7f1df8e7b710f0a2aa8a8d2b35380096999",
+      "source_hash": "0cf2b6950b89bce0ffdaecfa039ecb46706f353264821b15b49db713ea9b81f3",
       "source": "official"
     },
     {
@@ -3565,7 +3758,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "55d40afa4d386e100a2197563cf1cd119bda94183f025df45c3e7c63d4ae2880",
+      "source_hash": "9a5df05e29d86baefa919333bc1920ab47499135f5e6e99816e5fd3361193b48",
       "source": "official",
       "sdk_methods": [
         "AdminTeamsSettingsInfo"
@@ -3604,7 +3797,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4a329fcf04e639a194662826a6362b5d3075e1aee147704c0074b51753bcb6a1",
+      "source_hash": "0c9e6a193713eb395eb630b5110f64adf2c3fec6d57e3d76c859c1dc4c856cad",
       "source": "official",
       "sdk_methods": [
         "AdminTeamsSettingsSetDefaultChannels"
@@ -3644,7 +3837,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "7fad36ddf320e1b56601238b8ce234fa42584cf60b3735601468f2b26ffd6605",
+      "source_hash": "093e63cfbc700954434659febfe8765fbc373c00aa86dbdc90b76a2df2977cac",
       "source": "official",
       "sdk_methods": [
         "AdminTeamsSettingsSetDescription"
@@ -3684,7 +3877,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "07a76d446b2bef889a46c8c75ab7139c5ee2fd305a491a1b94b847df4ecd8ba8",
+      "source_hash": "821081230d8ac3adf1ef907330b6320268604f8fd1671c1e7f467300ceb4535e",
       "source": "official",
       "sdk_methods": [
         "AdminTeamsSettingsSetDiscoverability"
@@ -3723,7 +3916,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ab4e995d8e3456d86bd3e38b4be709aa999b016825d252bab3a0ee7912b3d5d4",
+      "source_hash": "08be411f10e646d1ea810d47f6add6eece18816c1bcf9563c872f61e13446bc3",
       "source": "official",
       "sdk_methods": [
         "AdminTeamsSettingsSetIcon"
@@ -3763,7 +3956,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "94574c1a10fc70d734e12bb456438b4ea152776852bc351a183ca7be10d591cb",
+      "source_hash": "0e859d120da2ec4ef59ef1d7b8f722ffe2e99b69fbd1783fc4dd1577dbc3b187",
       "source": "official",
       "sdk_methods": [
         "AdminTeamsSettingsSetName"
@@ -3808,7 +4001,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "dd9d5cd5c12b4f1bc17c8a1e5308dcf315b12b66f9e7667732dfaa9204bbf180",
+      "source_hash": "3ff79bdc1384acc66c5b25f9cd0d5e8e73c38b04b76381d6147602dbe7da4625",
       "source": "official"
     },
     {
@@ -3851,7 +4044,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "c417cf2cc0f18e1e2d679c4e527eabb41af3f583d7d5df3639e93d6e11eb2f86",
+      "source_hash": "79405f0705c4c8b8b5f5196824cf8f83866668709f53cb62ed93f789905af572",
       "source": "official"
     },
     {
@@ -3889,7 +4082,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "350378a11a9c39d0c734362d393495ec6e687aa63c626c97c22aff0d15646417",
+      "source_hash": "25cf8f6ce41dbf6b0f39f8c8b1d8bb78eb787286e47b01254e1434a7a83e9e22",
       "source": "official"
     },
     {
@@ -3933,7 +4126,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2b1344140b4e0d9be46fd62043a0f65055263198c85e9b47cf79bc313da2b0ed",
+      "source_hash": "0b48749a8239f0d7966214f2f283f08604d24e803a65190d4050b257cdfa792f",
       "source": "official"
     },
     {
@@ -3965,7 +4158,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4697c7f6a99591c8ae9defe935d0110d067adbfa32cf310f2c27f8df0e703142",
+      "source_hash": "0cc157951d0361ed3ac4321bb8371ef7a255a0e15e17e6fb8c1c6c513682fddc",
       "source": "official"
     },
     {
@@ -4004,7 +4197,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "aa15b130a0b62d74cd6c2d072c2990cdcf90b00fa2e3c030726023bc0a82a3c2",
+      "source_hash": "a49b70c84ee6bf38e50363c2977094cfcf437d6fe9ef3ae5cdda2532f3ac19e6",
       "source": "official"
     },
     {
@@ -4042,7 +4235,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6ed5e2e30e5990d02223bc96ff833d9a5d345eb3465edaecd6e315440e692da1",
+      "source_hash": "3830fc7ad698f63d2ccfa11a5ba48b5b7661929c756f65e1db5d66a41b96b136",
       "source": "official"
     },
     {
@@ -4080,7 +4273,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "d272357dd16ea853211592a1f928029fa14a6232ebab8c19da373007d398d748",
+      "source_hash": "4be18c53fee4eb7267658e29c0d430d4db0a55e0ba247b2e98c89caebcb8443c",
       "source": "official"
     },
     {
@@ -4118,7 +4311,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ec9146efa9d943cea7876ff3e371f604bfedebb0eadd498c91e7ae4fc048a04f",
+      "source_hash": "7ac46161cc664be17d159c48c7447f237f55b3c03ba07f35a0bbdb3e10fc067d",
       "source": "official"
     },
     {
@@ -4166,7 +4359,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ba21b611c3c82c378051ba87cbecf912f730b1ae1eaed671aa5b3fc8260f978a",
+      "source_hash": "a7d8408c1a985774c6ad1aa1af1fe58bbe53745d5807cf86c759bc2fea8c0345",
       "source": "official"
     },
     {
@@ -4201,7 +4394,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "c2dc0c558d12615376db4f702d2436ea2ce5cb8e15c7e4118ef927658bdd00aa",
+      "source_hash": "e0f1fd2ca39b12c95734acbe5a85b6a1df63e207073528ea474299a748fa3a46",
       "source": "official"
     },
     {
@@ -4237,7 +4430,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "8281e6d12cd37a38c66f218ff9e2d49dc4a122be5f143b151d11847bb6347df4",
+      "source_hash": "4ca4e4898293b2edad0676bed095ea0819e863d7bfa96e27e1841c06bdc238c5",
       "source": "official",
       "sdk_methods": [
         "AdminUsersAccessPause",
@@ -4277,7 +4470,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "36a17bbc4cb7bdfa70900d041e86fd131995a536b884d10c8bbad4393e440d8b",
+      "source_hash": "56d286ff2f9a3420dd21b509445048003017fb71af6b28a129b8e8ce94eba3ce",
       "source": "official",
       "sdk_methods": [
         "AdminUsersAccessResume",
@@ -4329,7 +4522,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4c7f0dd0af5c1ec6e93ed5aefa8221ed6b1f9dc2af995701343ba2b4ba2ac570",
+      "source_hash": "483fcc27fcb3f6605d0ebfa17cd2d678425b0f256fd68d96c639d3235b7e75dc",
       "source": "official",
       "sdk_methods": [
         "AdminUsersAssign",
@@ -4365,7 +4558,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "24643840119a1725a7b3fc9e4e81e7aedac4517aba07e6114cbca10a0ef92108",
+      "source_hash": "62082b7461ae88280cde3c91c740968b24fe43e84c12fae00224604b24fe7aaf",
       "source": "official"
     },
     {
@@ -4398,7 +4591,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1f83f4912e6b75687d111c5cb688c2160d4849df8c6e8b477ed0ab0ee38c944e",
+      "source_hash": "f9b705da16fe9348b55cd78051fe4b36d2cefef143cc3b56889512789d176d8c",
       "source": "official",
       "sdk_methods": [
         "AdminUsersGetExpiration",
@@ -4473,7 +4666,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "3f3b049a1f57c9470132167fe6a8d85de90563dd20f14c3b804932d24320cc47",
+      "source_hash": "074cef48ff035399f337e5f00a009688b2bebdf70c162f267d239e4e1dc5f155",
       "source": "official",
       "sdk_methods": [
         "AdminUsersInvite",
@@ -4533,7 +4726,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "e9b16bcac4638f889525aaa5c12e852efedae538db6a0e1e499f682937ea56d8",
+      "source_hash": "147ed5bfdbc30eb6f3b4b998139b87de2494113bd1141aa5daa4b714d189eb4f",
       "source": "official",
       "sdk_methods": [
         "AdminUsersList"
@@ -4573,7 +4766,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "60bce159163d919de270fe89bb6809ccbaadaf28c23f8575394c5e4ec1f1ed59",
+      "source_hash": "21c9dc971696ff269cedc5a01083907049ef5dcb367877b15886452e49850149",
       "source": "official",
       "sdk_methods": [
         "AdminUsersRemove",
@@ -4609,7 +4802,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1975442cfdd0cd2d624ee53721d37f1a9b9df88e37d1585a14eb43622f46f68d",
+      "source_hash": "2f9daa378f179cb11be108474dac9d8ed8ac836a1b664bca4155f6c76c3f5a0b",
       "source": "official",
       "sdk_methods": [
         "AdminUsersSessionClearSettings",
@@ -4645,7 +4838,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "094713300ff595313e4a8f9b3674fe5011ab3fc7f2ae8091e7a91ef3beb05fb1",
+      "source_hash": "c172d309233458a311072f8606223da488326499d9db8c7d2827a31d48f5f00e",
       "source": "official",
       "sdk_methods": [
         "AdminUsersSessionGetSettings",
@@ -4686,7 +4879,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "08700d8a09a15896ca6de2e0bf9986952705290b1b019c4fb5e6120a69561e6a",
+      "source_hash": "c7d4982afc33c9ea72d1742c3211b3e5e8b03420c006fe3d8afe39a34b98040b",
       "source": "official"
     },
     {
@@ -4727,7 +4920,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "59996392b46b65536e680a10e47231b447dd2dd0c669c664698f2f584be3ff77",
+      "source_hash": "4f4824198f40e59d532f968dbe2b16249c7d282a123e014f5b0be822bc2190b7",
       "source": "official",
       "sdk_methods": [
         "AdminUsersSessionList",
@@ -4771,7 +4964,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "e80b527dc7282a1ebf34c6310996b3e8e6d8884ceefcf863249b5a321e9d870f",
+      "source_hash": "fab5dce34dcd41320240eef040ec940bd64040ac127a1c57c9cda9cd48c7d09f",
       "source": "official",
       "sdk_methods": [
         "AdminUsersSessionReset",
@@ -4815,7 +5008,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "96ee405844ab5cef1176087abbb5daeaccb737a40cf3370d407253be2ebda097",
+      "source_hash": "3796b07d2858c8cba1ea038236a9b4be379b7e7e18a7565159e7ee596e620767",
       "source": "official",
       "sdk_methods": [
         "AdminUsersSessionResetBulk",
@@ -4859,7 +5052,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ac1dd1cb27813c69d554593ef771ab2c8b2a3cecc196cfff94342d0723589156",
+      "source_hash": "d7b5386cdf93b78298bd483c1bd9101650cee6d534049dab34b10c814ee95f6e",
       "source": "official",
       "sdk_methods": [
         "AdminUsersSessionSetSettings",
@@ -4900,7 +5093,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "71975a03fbb5e0d16c105fe04280c5a000fc5695aa1ebf06554765fbf99b0009",
+      "source_hash": "c2fd2a1feea65ed8c79f3190d47631a1e3fecd90e3628aded049f81fefce21ca",
       "source": "official",
       "sdk_methods": [
         "AdminUsersSetAdmin",
@@ -4945,7 +5138,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4920b440cc4ee78e33309609a0f401221f1d43a082949ad1f8bdcd4616c065f1",
+      "source_hash": "5d7a7a543eeeb0491c29d2a7a865c2092f8ca87eab5d313140eb75a088140640",
       "source": "official",
       "sdk_methods": [
         "AdminUsersSetExpiration",
@@ -4985,7 +5178,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "b97685dd90a2f74415b1d4491d5b6b033f8686499b3675068ebff85572a87940",
+      "source_hash": "cab074a47d3ae6ecfe5153296af05878d3fc6ab3b9b2ba8c5252fc08a6eea31b",
       "source": "official",
       "sdk_methods": [
         "AdminUsersSetOwner",
@@ -5026,7 +5219,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "00ddcda4f119108606824c03347bc3fc9b4820b692ddaf65e2681b130c1eec0a",
+      "source_hash": "cef8802b8654b757daa26d2631dc85556d3323b8d9f3138356c922b62e4d5544",
       "source": "official",
       "sdk_methods": [
         "AdminUsersSetRegular",
@@ -5061,7 +5254,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "199ede33aa1b73991bedebf64820616e8912b0839cdbb405cc0cc4cce40e566d",
+      "source_hash": "e33fd8c74c7a1ac03de01ca711ed2a24b73a6e3ac7f36d473af545456687b629",
       "source": "official",
       "sdk_methods": [
         "AdminUsersUnsupportedVersionsExport",
@@ -5103,7 +5296,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "7c139e4cc84d9f07cd19451386cfce2ebc4495ef4391e64fffa4966a3aae887d",
+      "source_hash": "bee476f3b829a2e373b310dd9bc8e25d6278238b7fa6d67740ae00ba15b44acd",
       "source": "official"
     },
     {
@@ -5141,7 +5334,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "c6b8c13a45b177f5a851fbac22428b82886f2d8a0aa2aa908b076b2b8ac5c4b6",
+      "source_hash": "0c54e90045613ac093e9ac1df54b326039e1244880d44176ac12174ce0439dd1",
       "source": "official"
     },
     {
@@ -5178,7 +5371,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "06cd45c36f27efdbfd408322503e4a84ac792427918320ecabc1fe8231c817ad",
+      "source_hash": "0e233228885a8202baf1092dc49c3421936f7135464628d326d4638ddd8adb1d",
       "source": "official"
     },
     {
@@ -5262,7 +5455,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6113aeaab4d57bf1559387b72f74143abae0022157c459cf51878305d2a77419",
+      "source_hash": "18a76e53dfc724fede4f1e99ebd4bc7d922010ab2613b3768e60e8a975491a91",
       "source": "official"
     },
     {
@@ -5294,7 +5487,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4541b27194a192f13497e215e7611cdb5900b1e109a5bf7a08c603a5e26a7999",
+      "source_hash": "5d6b173131d04da585b5cc4d9dd0167bfdc93c7e0e8bfd9e6cf3cffa8803a26c",
       "source": "official"
     },
     {
@@ -5337,7 +5530,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "59b7649ecd4c1014cbb3316e465319a953c91bfb5641510ab4058e31fba9d1cd",
+      "source_hash": "e7715468325d03a8417d954d2e7e21c863dd135eeb3bd6fd4e167515c05f79cc",
       "source": "official"
     },
     {
@@ -5369,7 +5562,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "b82309a882ed2866f935cb2268937deb5e055c52bcbfe11c5b25ce5916bfd6aa",
+      "source_hash": "4fdc906d032c30a2bed2213c1f7f4974e7d5f2eef975749e5e74f5b5e198b3c9",
       "source": "official"
     },
     {
@@ -5404,7 +5597,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "90666641e7c3570b419d3239543ed0b46018dd2c0bf37bc8e03752cd3e5c1609",
+      "source_hash": "e291c5f7207797dac53d5c794ad5ba0f1a95b86ce35ae6d34660acef838062de",
       "source": "official",
       "sdk_methods": [
         "ArchiveAgentConversation",
@@ -5459,7 +5652,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4785de3084afc534304ee032a4497599e816765f912940997cea31399bc45a90",
+      "source_hash": "6d03c8928b110fcad464c217b5cf628f0b062e87e499a8e62a9ccf8e0f2022c3",
       "source": "official",
       "sdk_methods": [
         "CreateAgentConversation",
@@ -5509,7 +5702,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "fc8ef9f20457d117d4dc1ce6e6638f540624f0ec0e5bbdbfff4b33920bcc615b",
+      "source_hash": "8b5309c2d6c6d637b028ce40e677d03999fa0dc59d653f43cd289834516a41a2",
       "source": "official",
       "sdk_methods": [
         "GetAgentConversationCanvas",
@@ -5544,7 +5737,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4019e49cd941e20f3a98df1df5ee88e796f5fcf5ce825c9586286d38534fa1bc",
+      "source_hash": "6863025ee7e6c702c411826ea3ed154758398de18d13a7de9c78d92dca0c26fb",
       "source": "official",
       "sdk_methods": [
         "ListAgentConversationViews",
@@ -5587,7 +5780,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "adb950bafe70ef1c06fe3419a5f5d22734f50aaf15f173f113cdc0ce72ea2919",
+      "source_hash": "c9e71956db914cabc9bdd253f78e88aa3569e2e49201f830ced58c0b073e50b3",
       "source": "official",
       "sdk_methods": [
         "RemoveAgentConversationView",
@@ -5634,7 +5827,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "88a05a9e64ecef2b4360f78c66e46b559f82bc813520187f9e9109ff91ea9a03",
+      "source_hash": "159e21edb0d772bf91cfe11c379eb82445646ff6bb52ec6043768e3a7805ec0f",
       "source": "official",
       "sdk_methods": [
         "SetAgentConversationCanvasContent",
@@ -5675,7 +5868,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "d3ef140d88101f76d32a1ce2ee4d0ee1e18afb76295dbe0f049b84c16d6e1dc9",
+      "source_hash": "cabcb20665a64aa4a68e9b99280adac3d98e616f734ad5e61776a587333c55f5",
       "source": "official",
       "sdk_methods": [
         "SetAgentConversationCommands",
@@ -5726,7 +5919,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "22098bdc8c3178a0ab2cb9295aa504aede02254ecb1163551d16e264037d6c80",
+      "source_hash": "ba56fa9ccd330d46fc58f2ded12501afd3e06abc4445b2d6f36fafa07fe35fa8",
       "source": "official",
       "sdk_methods": [
         "SetAgentConversationProperties",
@@ -5735,7 +5928,7 @@
     },
     {
       "name": "agents.conversations.setView",
-      "description": "Creates or updates a view in a code channel. Views can render HTML, diffs, Block Kit, or canvases as tabs alongside the conversation.",
+      "description": "Creates or updates a view in a code channel. Views can render HTML, diffs, Block Kit, canvases, Slack Lists, or GitHub pull requests as tabs alongside the conversation.",
       "url": "https://docs.slack.dev/reference/methods/agents.conversations.setView",
       "http_method": "POST",
       "scopes": {
@@ -5765,10 +5958,20 @@
           "type": "string"
         },
         {
+          "name": "file_id"
+        },
+        {
           "name": "blocks"
         },
         {
           "name": "canvas_id"
+        },
+        {
+          "name": "list_id"
+        },
+        {
+          "name": "pr_url",
+          "type": "string"
         },
         {
           "name": "access_level",
@@ -5807,7 +6010,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "113d9b9e9e9047f5a7c1412823b471d4870505504c60fdabca4eea1021588241",
+      "source_hash": "d31bdd0fe7e24aa634d003f5bd0c8cce791fe13e70982e47bb43293f0634e34b",
       "source": "official",
       "sdk_methods": [
         "SetAgentConversationView",
@@ -5851,7 +6054,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "9b5438325cbca1871929b48e3236a0b8ed964f460813ce2c0c2e739e12d2e4cc",
+      "source_hash": "0b4d3a0dc741169578f1efd8cc266d90c2e9851e8312f702734205f2e3eed7d6",
       "source": "official",
       "sdk_methods": [
         "RenameAgentSession",
@@ -5863,7 +6066,7 @@
       "description": "Set an agent session's lifecycle status, creating the session if needed.",
       "url": "https://docs.slack.dev/reference/methods/agents.sessions.setStatus",
       "http_method": "POST",
-      "rate_limit": "t3",
+      "rate_limit": "t5",
       "scopes": {
         "bot": [
           "chat:write"
@@ -5915,7 +6118,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "5b6b43651f440ccb8ddd26657ee7aeb2e7a5342566a04e94f7f8ebb0709e595b",
+      "source_hash": "e2cf239745690ec2c80d6b41a95027bc8508bc2a998c87d6c545d65669afa155",
       "source": "official",
       "sdk_methods": [
         "SetAgentSessionStatus",
@@ -5942,7 +6145,7 @@
       ],
       "authentication": "none",
       "response_format": "json",
-      "source_hash": "096361c7594c935adec4b1822563880a7939898d21018f47f18d94ea3f96343b",
+      "source_hash": "8b614fbc78870fa836b36401fb30e4da23f287a2d0b81d15b850f6d7b46a646e",
       "source": "official"
     },
     {
@@ -6020,7 +6223,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f9504ddb7567b838a7f195559bbdaa05fcf5dc10ef3d7cb78ac98835560fbd6d",
+      "source_hash": "973aa6a104c3b9a7a722ce95adcb8b30cb8d4c7d59558dc2ce9ca8f94c66a918",
       "source": "official"
     },
     {
@@ -6052,7 +6255,7 @@
       "authentication": "bearer",
       "response_format": "json",
       "sensitive_response": true,
-      "source_hash": "fc8b5bec4e449ea5f63d152a9c63ff74b0eb437c3d26db509f86c75ae55e132d",
+      "source_hash": "3cccae0a39d5bf5a4fbbdf8b2a7bc5d65d71c14825f3de357affc74e6a90f3d3",
       "source": "official"
     },
     {
@@ -6084,7 +6287,162 @@
       "authentication": "bearer",
       "response_format": "json",
       "sensitive_response": true,
-      "source_hash": "c1f4062d7a10239345a1bb41469618d5c9757a2133addea68c2ff76a8ee0ff89",
+      "source_hash": "c357a492a26e300a39eb705f7e9a55780f2543cd3534da28521aa43f5df66b8a",
+      "source": "official"
+    },
+    {
+      "name": "apps.collaborators.add",
+      "description": "Add a collaborator to a managed app",
+      "url": "https://docs.slack.dev/reference/methods/apps.collaborators.add",
+      "http_method": "POST",
+      "rate_limit": "t2",
+      "scopes": {
+        "configuration": [
+          "app_configurations:write"
+        ],
+        "user": [
+          "app_configurations:write"
+        ]
+      },
+      "required": [
+        "app_id",
+        "user_id"
+      ],
+      "arguments": [
+        {
+          "name": "app_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "93c6a5eb96a0d466c922ad52c008debc6b8debdbbc8e9fb8248152d131afe41a",
+      "source": "official"
+    },
+    {
+      "name": "apps.collaborators.list",
+      "description": "List collaborators for a managed app",
+      "url": "https://docs.slack.dev/reference/methods/apps.collaborators.list",
+      "http_method": "POST",
+      "rate_limit": "t2",
+      "scopes": {
+        "configuration": [
+          "app_configurations:read"
+        ],
+        "user": [
+          "app_configurations:read"
+        ]
+      },
+      "required": [
+        "app_id"
+      ],
+      "arguments": [
+        {
+          "name": "app_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "100"
+        },
+        {
+          "name": "cursor",
+          "type": "string"
+        }
+      ],
+      "read_only": true,
+      "pagination": "cursor",
+      "content_types": [
+        "application/x-www-form-urlencoded"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "693363a248a0ca0e9ba92bf7add3ab8a6648d1dcbf0b0213402fdc89c6dc2354",
+      "source": "official"
+    },
+    {
+      "name": "apps.collaborators.remove",
+      "description": "Remove a collaborator from a managed app",
+      "url": "https://docs.slack.dev/reference/methods/apps.collaborators.remove",
+      "http_method": "POST",
+      "rate_limit": "t1",
+      "scopes": {
+        "configuration": [
+          "app_configurations:write"
+        ],
+        "user": [
+          "app_configurations:write"
+        ]
+      },
+      "required": [
+        "app_id",
+        "user_id"
+      ],
+      "arguments": [
+        {
+          "name": "app_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "bd3c2da1abe6a0f5caecd8b27909509de79002497e1cdabc4082c6060227f71d",
+      "source": "official"
+    },
+    {
+      "name": "apps.connectManager",
+      "description": "Connect an existing app to the calling manager app",
+      "url": "https://docs.slack.dev/reference/methods/apps.connectManager",
+      "http_method": "POST",
+      "rate_limit": "t1",
+      "scopes": {
+        "user": [
+          "app_configurations:write"
+        ]
+      },
+      "required": [
+        "app_id"
+      ],
+      "arguments": [
+        {
+          "name": "app_id",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "37463ce4b29fe7cb5d64e493f3e00e3d75290fa6d025892a9341096787261199",
       "source": "official"
     },
     {
@@ -6093,6 +6451,11 @@
       "url": "https://docs.slack.dev/reference/methods/apps.connections.open",
       "http_method": "POST",
       "rate_limit": "t3",
+      "scopes": {
+        "app_level": [
+          "connections:write"
+        ]
+      },
       "read_only": false,
       "pagination": "none",
       "content_types": [
@@ -6103,7 +6466,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "requires an app-level token; generic calls support workspace bearer authentication only",
-      "source_hash": "dcde2e9283efb00a23d801c857ef1fc95e6abeeab2fefd19bba3f8e3e0b4c754",
+      "source_hash": "aa62df02655277ce9771420f83595e8fb86b24bc2a6d2e2f318b93f1edf83ce0",
       "source": "official",
       "sdk_methods": [
         "StartSocketModeContext"
@@ -6147,7 +6510,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1dd912a13952fe436a730b0468d45881529d23d3e2892b84f56baaf34377d40f",
+      "source_hash": "de3705698b2186753ba9a43b77ebfd844cb03a956e83f8602fb7bd7a176434a0",
       "source": "official"
     },
     {
@@ -6188,7 +6551,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "b4f5540722729c7999b97946a52f7bed7d6cb64893bfbbeb3452bae72c939e5d",
+      "source_hash": "9528033def9628d9ccee4fa6d9a96ed95175d8093d47bff9387951c3e7c63ca6",
       "source": "official"
     },
     {
@@ -6229,7 +6592,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "b53ff356ce605a6a63bb192311ddcca4934d103f8a260c64c5a9efc17a728b43",
+      "source_hash": "24362782cc9b4e3283d840267549e964878c462b44a874f14990f98d3b135d95",
       "source": "official"
     },
     {
@@ -6276,7 +6639,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ca1aa8e2d4f8abaa3023fb0b30487e4ed79f796ca01211c2935c616d69108a9b",
+      "source_hash": "3c0569c314e71a2214c3a97deb27db8cf59d82b56c3b0522292b89eda48fe763",
       "source": "official"
     },
     {
@@ -6317,7 +6680,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "92bea82daeb0d37ac8156cd86bae205a0c7bc86710b505bbda5bd31241077d3f",
+      "source_hash": "fa4652e1673eb783bb2dfd197a178c025920cbeaff589f193324e551169b1378",
       "source": "official"
     },
     {
@@ -6358,7 +6721,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "86c511ea4f0231b7fe728a5c48879ef89f85ea4d873e2fa240d745c346444a42",
+      "source_hash": "d29ddcaa6a369557e076de5a36f930921fb57662de89e14d04c8ed3c6e29664c",
       "source": "official"
     },
     {
@@ -6399,7 +6762,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "34bab89ce80574671c47f56aff5294fb6c6a5ee0841e0045e18a020310393af3",
+      "source_hash": "3f2e4243dcb54cfaf34980dc53fc073b7fec454c1f675e3150a524c32ec3017f",
       "source": "official"
     },
     {
@@ -6455,7 +6818,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "60a38fdbb7d3c66e66f70378cc9398dd60758dd287e01eadd379d87daabc1e45",
+      "source_hash": "96533aa8222bc2524f5967a8dd68a0ff1414eeb7ba9a916143a0953286dcd204",
       "source": "official"
     },
     {
@@ -6496,7 +6859,42 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f43f07148b5604fe3d9c647fdf9c60a35ca49f2c50586bd5245d0ed22da035f9",
+      "source_hash": "4beb01cbb5fa531421c4c8879839476b90e231ca31de63750414ba6616b1ea97",
+      "source": "official"
+    },
+    {
+      "name": "apps.disconnectManager",
+      "description": "Disconnect the manager app from a managed app",
+      "url": "https://docs.slack.dev/reference/methods/apps.disconnectManager",
+      "http_method": "POST",
+      "rate_limit": "t1",
+      "scopes": {
+        "bot": [
+          "app_configurations:write"
+        ],
+        "user": [
+          "app_configurations:write"
+        ]
+      },
+      "required": [
+        "app_id"
+      ],
+      "arguments": [
+        {
+          "name": "app_id",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "cff6c0ec4f92b71c659bcd4c5e3f6f6d9b31ce9701b90fc465db510686ec5a1a",
       "source": "official"
     },
     {
@@ -6505,6 +6903,11 @@
       "url": "https://docs.slack.dev/reference/methods/apps.event.authorizations.list",
       "http_method": "POST",
       "rate_limit": "t5",
+      "scopes": {
+        "app_level": [
+          "authorizations:read"
+        ]
+      },
       "required": [
         "event_context"
       ],
@@ -6529,9 +6932,10 @@
         "application/x-www-form-urlencoded",
         "application/json"
       ],
-      "authentication": "bearer",
+      "authentication": "app",
       "response_format": "json",
-      "source_hash": "c9ab616148afdbed0181cf55d37207dc8bb55a2d17b7b3d4927280cbfe63e1b9",
+      "unsupported_reason": "requires an app-level token; generic calls support workspace bearer authentication only",
+      "source_hash": "36d3ea3892e97fa58498e2ca3d2ecd8535a6b9175f82963f98e7fd32ab8ea22a",
       "source": "official",
       "sdk_methods": [
         "ListEventAuthorizations",
@@ -6545,6 +6949,9 @@
       "http_method": "POST",
       "rate_limit": "t2",
       "scopes": {
+        "bot": [
+          "app_configurations:write"
+        ],
         "user": [
           "app_configurations:write"
         ]
@@ -6574,7 +6981,7 @@
       "authentication": "bearer",
       "response_format": "json",
       "unsupported_reason": "requires a multipart file upload; use the typed SDK operation",
-      "source_hash": "f1b9e4a9f6eb350f3a7f8a1c87743d1f3f87bb89a4719530db136b1e72b32642",
+      "source_hash": "b32db4fa110a185793c4b0a018bdc2cc8ba48d9c69a10e82818ea7413ceeb182",
       "source": "official",
       "sdk_methods": [
         "SetAppIcon",
@@ -6587,6 +6994,14 @@
       "url": "https://docs.slack.dev/reference/methods/apps.managed.permissions.set",
       "http_method": "POST",
       "rate_limit": "t2",
+      "scopes": {
+        "bot": [
+          "app_configurations:write"
+        ],
+        "user": [
+          "app_configurations:write"
+        ]
+      },
       "required": [
         "app_id",
         "permissions"
@@ -6600,6 +7015,14 @@
           "name": "permissions",
           "type": "string",
           "required": true
+        },
+        {
+          "name": "user_ids",
+          "type": "array"
+        },
+        {
+          "name": "usergroup_ids",
+          "type": "array"
         }
       ],
       "read_only": false,
@@ -6610,7 +7033,116 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "9f7e6cd8f85eeb0008c101e0f89c06f8d4c7c35ab56dd560ac467c363d6f6228",
+      "source_hash": "355f590e48b31874e025a2f510a6fbe770f4dfc5774a0427061ac19d6d6748e5",
+      "source": "official"
+    },
+    {
+      "name": "apps.managed.teamAccess.revoke",
+      "description": "Revoke a managed app's access to workspaces in an org",
+      "url": "https://docs.slack.dev/reference/methods/apps.managed.teamAccess.revoke",
+      "http_method": "POST",
+      "rate_limit": "t2",
+      "scopes": {
+        "bot": [
+          "managed_apps:install"
+        ],
+        "user": [
+          "managed_apps:install"
+        ]
+      },
+      "required": [
+        "app_id",
+        "team_ids"
+      ],
+      "arguments": [
+        {
+          "name": "app_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "team_ids",
+          "type": "array",
+          "required": true
+        },
+        {
+          "name": "exclude_future_workspaces",
+          "type": "boolean"
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "20cc425f851edec2d7a4c83bdf3d0d87bb038510a28c295165a24e77cfaa1aa1",
+      "source": "official"
+    },
+    {
+      "name": "apps.managedInstall",
+      "description": "Install a managed app on behalf of a manager app",
+      "url": "https://docs.slack.dev/reference/methods/apps.managedInstall",
+      "http_method": "POST",
+      "rate_limit": "t2",
+      "scopes": {
+        "bot": [
+          "managed_apps:install"
+        ],
+        "user": [
+          "managed_apps:install"
+        ]
+      },
+      "required": [
+        "app_id"
+      ],
+      "arguments": [
+        {
+          "name": "app_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "team_id",
+          "type": "string"
+        },
+        {
+          "name": "team_ids",
+          "type": "array"
+        },
+        {
+          "name": "exclude_future_workspaces",
+          "type": "boolean"
+        },
+        {
+          "name": "bot_scopes",
+          "type": "array"
+        },
+        {
+          "name": "user_scopes",
+          "type": "array"
+        },
+        {
+          "name": "request_approval",
+          "type": "boolean"
+        },
+        {
+          "name": "approval_request_reason",
+          "type": "string"
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "sensitive_response": true,
+      "source_hash": "f4842f9050ab905df20fb93419f1e8efb9fd0d4862d1f5790aca30012db49822",
       "source": "official"
     },
     {
@@ -6619,6 +7151,14 @@
       "url": "https://docs.slack.dev/reference/methods/apps.manifest.create",
       "http_method": "POST",
       "rate_limit": "t2",
+      "scopes": {
+        "configuration": [
+          "app_configurations:write"
+        ],
+        "user": [
+          "app_configurations:write"
+        ]
+      },
       "required": [
         "manifest"
       ],
@@ -6631,6 +7171,10 @@
         {
           "name": "team_id",
           "type": "string"
+        },
+        {
+          "name": "generate_app_token",
+          "type": "boolean"
         }
       ],
       "read_only": false,
@@ -6643,7 +7187,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "requires a configuration token; generic calls support workspace bearer authentication only",
-      "source_hash": "96d0dad01ed177649a9d6a5cd763cbd408b51e5676caec8f34a44239d66bed04",
+      "source_hash": "73a17ba28b67993d62c534228221c978fa947415c86fa80f305ed2420729e532",
       "source": "official",
       "sdk_methods": [
         "CreateManifest",
@@ -6658,6 +7202,17 @@
       "url": "https://docs.slack.dev/reference/methods/apps.manifest.delete",
       "http_method": "POST",
       "rate_limit": "t2",
+      "scopes": {
+        "bot": [
+          "app_configurations:write"
+        ],
+        "configuration": [
+          "app_configurations:write"
+        ],
+        "user": [
+          "app_configurations:write"
+        ]
+      },
       "required": [
         "app_id"
       ],
@@ -6676,7 +7231,7 @@
       "authentication": "configuration",
       "response_format": "json",
       "unsupported_reason": "requires a configuration token; generic calls support workspace bearer authentication only",
-      "source_hash": "da83ba931e6b13b64323a8c9ae3ea9a1b09a96abba7f51edf21f873eac53e16e",
+      "source_hash": "02cfe7296aac2596244aa5c2fce80348dddf382c750e5d1c3cccc72f8cdb4405",
       "source": "official",
       "sdk_methods": [
         "DeleteManifest",
@@ -6689,6 +7244,17 @@
       "url": "https://docs.slack.dev/reference/methods/apps.manifest.export",
       "http_method": "POST",
       "rate_limit": "t3",
+      "scopes": {
+        "bot": [
+          "app_configurations:read"
+        ],
+        "configuration": [
+          "app_configurations:read"
+        ],
+        "user": [
+          "app_configurations:read"
+        ]
+      },
       "required": [
         "app_id"
       ],
@@ -6708,7 +7274,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "requires a configuration token; generic calls support workspace bearer authentication only",
-      "source_hash": "761405c4586dd0b0f80c90299714bcd59f89a19344ab350fe63b0d09bc24a62d",
+      "source_hash": "6e420a64dbd5a89ae14f0381e535b2fade534894641426e0236f7af9b199bb96",
       "source": "official",
       "sdk_methods": [
         "ExportManifest",
@@ -6723,6 +7289,17 @@
       "url": "https://docs.slack.dev/reference/methods/apps.manifest.update",
       "http_method": "POST",
       "rate_limit": "t2",
+      "scopes": {
+        "bot": [
+          "app_configurations:write"
+        ],
+        "configuration": [
+          "app_configurations:write"
+        ],
+        "user": [
+          "app_configurations:write"
+        ]
+      },
       "required": [
         "manifest",
         "app_id"
@@ -6747,7 +7324,7 @@
       "authentication": "configuration",
       "response_format": "json",
       "unsupported_reason": "requires a configuration token; generic calls support workspace bearer authentication only",
-      "source_hash": "4cb40e377f3833560169a5e1e0a7d3c3ead4cf20b7d50c6f3352b1ae0fd0dbd1",
+      "source_hash": "36b4360824e4edab25c96a7e1e0b0d5225207d3c1f49575966f92ebfb760f36b",
       "source": "official",
       "sdk_methods": [
         "UpdateManifest",
@@ -6762,6 +7339,17 @@
       "url": "https://docs.slack.dev/reference/methods/apps.manifest.validate",
       "http_method": "POST",
       "rate_limit": "t3",
+      "scopes": {
+        "bot": [
+          "app_configurations:write"
+        ],
+        "configuration": [
+          "app_configurations:write"
+        ],
+        "user": [
+          "app_configurations:write"
+        ]
+      },
       "required": [
         "manifest"
       ],
@@ -6784,7 +7372,7 @@
       "authentication": "configuration",
       "response_format": "json",
       "unsupported_reason": "requires a configuration token; generic calls support workspace bearer authentication only",
-      "source_hash": "8d92f59b77c415ca4d08f22a131c5509c82ecd4b8e70352fbf669552c6cb4acd",
+      "source_hash": "88a4e562d2de65ee896cd2c531869d640bdee6a890918481286ea581e074218a",
       "source": "official",
       "sdk_methods": [
         "ValidateManifest",
@@ -6822,7 +7410,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ca0023d4ff8cd7010d570efb9328e42af2d9d9942088f9b4b2918eeed76c2bcb",
+      "source_hash": "3e53d80a070da26c0e7c3a6007e5eae46312550d704a402234a743605c3369f7",
       "source": "official",
       "sdk_methods": [
         "UninstallApp",
@@ -6831,15 +7419,30 @@
     },
     {
       "name": "apps.user.connection.bulkUpdate",
-      "description": "Endpoint referenced by the pinned Go SDK; not indexed in Slack's current method documentation.",
-      "url": "https://github.com/slack-go/slack/tree/v0.36.0/apps_user_connection.go",
+      "description": "Updates the connection status between an app and many users in one call.",
+      "url": "https://docs.slack.dev/reference/methods/apps.user.connection.bulkUpdate",
+      "http_method": "POST",
+      "rate_limit": "t2",
+      "arguments": [
+        {
+          "name": "connected_user_ids",
+          "type": "array"
+        },
+        {
+          "name": "disconnected_user_ids",
+          "type": "array"
+        }
+      ],
       "read_only": false,
-      "pagination": "unknown",
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
       "authentication": "bearer",
       "response_format": "json",
-      "unsupported_reason": "SDK endpoint is absent from Slack's current method index; its request contract needs review",
-      "source_hash": "7aee40ced780831d5e8c3de4a889e752a681355485e007aa22c7242eea33a78c",
-      "source": "sdk",
+      "source_hash": "bb7b88b45514bb12827f7fea2f0cbf555391aa12e7042beef9e3024262125adb",
+      "source": "official",
       "sdk_methods": [
         "BulkUpdateUserConnections",
         "BulkUpdateUserConnectionsContext"
@@ -6847,15 +7450,38 @@
     },
     {
       "name": "apps.user.connection.requestAuth",
-      "description": "Endpoint referenced by the pinned Go SDK; not indexed in Slack's current method documentation.",
-      "url": "https://github.com/slack-go/slack/tree/v0.36.0/apps_user_connection.go",
+      "description": "Opens or updates a standardized authentication modal for the calling app.",
+      "url": "https://docs.slack.dev/reference/methods/apps.user.connection.requestAuth",
+      "http_method": "POST",
+      "rate_limit": "t2",
+      "required": [
+        "primary_provider"
+      ],
+      "arguments": [
+        {
+          "name": "primary_provider",
+          "type": "object",
+          "required": true
+        },
+        {
+          "name": "trigger_id",
+          "type": "string"
+        },
+        {
+          "name": "user_id",
+          "type": "string"
+        }
+      ],
       "read_only": false,
-      "pagination": "unknown",
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
       "authentication": "bearer",
       "response_format": "json",
-      "unsupported_reason": "SDK endpoint is absent from Slack's current method index; its request contract needs review",
-      "source_hash": "7aee40ced780831d5e8c3de4a889e752a681355485e007aa22c7242eea33a78c",
-      "source": "sdk",
+      "source_hash": "82ba4ef33362e0e542eb5c078f10964a0ecf38a92947df4cafabf52019f977c7",
+      "source": "official",
       "sdk_methods": [
         "RequestUserConnectionAuth",
         "RequestUserConnectionAuthContext"
@@ -6867,11 +7493,6 @@
       "url": "https://docs.slack.dev/reference/methods/apps.user.connection.update",
       "http_method": "POST",
       "rate_limit": "t2",
-      "scopes": {
-        "user": [
-          "users:write"
-        ]
-      },
       "required": [
         "user_id",
         "status"
@@ -6896,7 +7517,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f9b905590c4fdbe05608d3e4af484963a6267eb6d7cd9204f9bba92ab327fb3f",
+      "source_hash": "fa1330a63ddbda5b015f178a7678a5df7c439ec0ab3e524b9f1a2c42668fb35a",
       "source": "official"
     },
     {
@@ -7017,7 +7638,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "03646de52ff144695186435bb791cb9a0454ae2aa74ca159803fffa2887e5d17",
+      "source_hash": "63d505d32faf050c0c7840ef26aef5e3994e50d1aa1413ce02d80f3a0853086c",
       "source": "official",
       "sdk_methods": [
         "SearchAssistantContext",
@@ -7046,7 +7667,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "34775665945f91895c910250e432f59e4528b6402ee8d6210c30c54006eb6782",
+      "source_hash": "13bc58b922ca7269572a317291a4f9bbc27cdb2634e5494062a69054f0d0ab25",
       "source": "official"
     },
     {
@@ -7106,7 +7727,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "d1442325f8c8398b1475f4c692f0abd1357858a6c75d73a6c2ef7b8172866311",
+      "source_hash": "8ddc94742d0edaf13a4de445820467fc89a3199080065a6e734cffb659c3f23a",
       "source": "official",
       "sdk_methods": [
         "SetAssistantThreadsStatus",
@@ -7154,7 +7775,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f019a2d3d9492b191d05450746242a52d962045d6a69c44bdc2552568dc6f87e",
+      "source_hash": "42cb5e20562e6b584c50a71517bd4e2fa5445f0103a8e46aa80e1c60cf66aa2e",
       "source": "official",
       "sdk_methods": [
         "SetAssistantThreadsSuggestedPrompts",
@@ -7201,7 +7822,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "61632a8cd856efbff5e5fcc7200b3c8b7dc533cbec92e57ea0d3f43c5263c12c",
+      "source_hash": "53aff2f9a4c1d000d1e38e4ea7c90d5f0cec50a005841c24cc94c1a56bfb7860",
       "source": "official",
       "sdk_methods": [
         "SetAssistantThreadsTitle",
@@ -7227,7 +7848,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "718b616ead7f0e2647d5c4822829173deb56252772852a50961bec68273ddd4c",
+      "source_hash": "bb351db789a54db4ff438a76aa5927c0967bd3e13b52ff025917632498e6d435",
       "source": "official",
       "sdk_methods": [
         "SendAuthRevoke",
@@ -7263,7 +7884,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1b37ad9dadb3c972fcf2e1a993b4b6fa79ce4d9ca2bd6949030cc4c941159619",
+      "source_hash": "d500187a4aae048557413ca4db2ebb634a2c29dbb41396b470fec0b4ac00dbe3",
       "source": "official",
       "sdk_methods": [
         "ListTeams",
@@ -7284,7 +7905,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "66daeb294c692bceee0f11b504bfbf432bdb443fd2c7d01b337a3a4814df0b26",
+      "source_hash": "2842445911c83a8582c18c7aeed5331b6726b8c364d84a60c3daf7317788783f",
       "source": "official",
       "sdk_methods": [
         "AuthTest",
@@ -7310,15 +7931,15 @@
           "type": "string"
         }
       ],
-      "read_only": false,
+      "read_only": true,
       "pagination": "none",
       "content_types": [
         "application/x-www-form-urlencoded",
         "application/json"
       ],
-      "authentication": "bearer",
+      "authentication": "none",
       "response_format": "json",
-      "source_hash": "676a69800540e021b1a51f27314b9bce089f8c4e658657c4268ed64f5959b1f6",
+      "source_hash": "ed08245dd3538152edbb0fecda8123740bb521fa4e37f4cadc21f7991b4035b2",
       "source": "official"
     },
     {
@@ -7383,7 +8004,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2af5612a4ccac906c6e8fd323b940eaa4cdec864cf4733eaf5036cc48b521472",
+      "source_hash": "fd9ac7d607f13ea0d15d958103e1cdbd9658c1fed39b69e78e701ee4efd49431",
       "source": "official",
       "sdk_methods": [
         "AddBookmark",
@@ -7434,7 +8055,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "909bdf31c0a019372fce8e8fed5c6c71cbf0e074bfe59a7818e4a5b180fca7c4",
+      "source_hash": "2baed9aed4ba6d1e8462e5ffd759b4f7bce71853f912d911080c4e703734c879",
       "source": "official",
       "sdk_methods": [
         "EditBookmark",
@@ -7459,6 +8080,10 @@
         {
           "name": "channel_id",
           "type": "string"
+        },
+        {
+          "name": "include_folders",
+          "type": "boolean"
         }
       ],
       "read_only": true,
@@ -7469,7 +8094,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "88b60f6c56211c9de40325e7654f5487a93b88a7c0f834ff4f7cd770323d737c",
+      "source_hash": "f1bba096d8d5336f27a5d6647ce7db0e356848eaa34cff8a13a6c39c4c06e46d",
       "source": "official",
       "sdk_methods": [
         "ListBookmarks",
@@ -7512,7 +8137,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "93a97e3bc9b639970208526472822d4b803b037922addb62c58609a27a8ae3dc",
+      "source_hash": "2157e9426c8c907f35660220a272b894cddfeea9141dd7b886209e39a23f3105",
       "source": "official",
       "sdk_methods": [
         "RemoveBookmark",
@@ -7550,7 +8175,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "b031d20cc574918e57a28d0948c690785ae0be557cc7fc584a38bbab4830db1b",
+      "source_hash": "191f5d6ef68565e0e613e02a3e774c6a86213135f21b33ead978ff85b1dad8ee",
       "source": "official",
       "sdk_methods": [
         "GetBotInfo",
@@ -7619,7 +8244,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1955e7c4ee623cdaed5c720e7f551ce90b2311ac4328724f60224f47538ffa31",
+      "source_hash": "770d9a1ee9ae8f58e81d494a2d889c17f07f42bf5938f6a0e84b4be851c81c38",
       "source": "official",
       "sdk_methods": [
         "AddCall",
@@ -7662,7 +8287,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "046aceca3a251a925a5af276fff52d37017e30dc49ba1cc9945a7005390a56f0",
+      "source_hash": "84a13496d6332005b6f5d2c2d5fb847404896be5e20da2aa83ab39771f701cab",
       "source": "official",
       "sdk_methods": [
         "EndCall",
@@ -7701,7 +8326,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4eddc274d5fa00d80944a9d3c6f70e03d6a2e74dd8b5ca06af260c8b3058f5e8",
+      "source_hash": "b30a838a1c835528ef5c9c47863063111f7c02c4bf0a0510ba696c0637c28318",
       "source": "official",
       "sdk_methods": [
         "GetCall",
@@ -7746,7 +8371,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "38cb05fc59fd4ba616ce2b60947a4aedea279fc5e1b257907613fc1ac8e5e5e3",
+      "source_hash": "25ab642f727d777f06c688b2fb2a0ce4375f40961df93ccf685e319aac29c01d",
       "source": "official",
       "sdk_methods": [
         "CallAddParticipants",
@@ -7791,7 +8416,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6be465670f4b88ef45ba5b30231035d9edafd41dc58ba2cbe822172ce35a7f95",
+      "source_hash": "2b60c0960b448cbc6308e9c0d5a08e5e4033237fa91a82aba4b72d75b4bf18e1",
       "source": "official",
       "sdk_methods": [
         "CallRemoveParticipants",
@@ -7842,7 +8467,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1bd743bf79105123b4ae9a9ca4db85edaa4aeaaed5e6324d3e84e70bb50f5d20",
+      "source_hash": "5d747935b49c05f8e8714cd26ff5d230fa59cd719e1afed77c385a5b6cd865bd",
       "source": "official",
       "sdk_methods": [
         "UpdateCall",
@@ -7888,7 +8513,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "08e7a9aed1230a2987e5542b333eff162550b1aff1b5a35f9c38d3bf48622015",
+      "source_hash": "222def137f60eeb71f44cd880542b19f024a7a6b80f80ec799645d47a43d1755",
       "source": "official",
       "sdk_methods": [
         "DeleteCanvasAccess",
@@ -7939,7 +8564,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "87959a33d92046c62e308f9b13be881c74ceef186d954259bc51e474e2466fab",
+      "source_hash": "9a0cead27e2b74eb89a2199862796b62c925adfb7e022116da205b117a5a891a",
       "source": "official",
       "sdk_methods": [
         "SetCanvasAccess",
@@ -7981,7 +8606,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "cae936e1d73c92f2d90f8ad3ab26942b22ca73350381c912c1e68675334ee19f",
+      "source_hash": "0d2530e0fa299dda102a1676c33d5d2e441aea7e97089c7e53b79c8360507969",
       "source": "official",
       "sdk_methods": [
         "CreateCanvas",
@@ -8019,7 +8644,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "0cb994ffd09f6105979aa0deff74e4e8d07e22515f6e7120ca3dfc72938ea3e6",
+      "source_hash": "96ca55935d6e2a798bbde4fac4fd58953b27a5a918a62570ed6cb6e4e39e0cae",
       "source": "official",
       "sdk_methods": [
         "DeleteCanvas",
@@ -8063,7 +8688,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "afa375d97fbde06b2fcbd4e1967c9dadc112c06a5571763df8b3bde0e0a866cc",
+      "source_hash": "d3cb6cd977f646e40f02540e04bc634882a610481176752f12fb5c472640cfd9",
       "source": "official",
       "sdk_methods": [
         "EditCanvas",
@@ -8106,7 +8731,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "5429d283b16ec4d30384b5af91718838ab4357205db4ace67ecc8a45c1b0d9fc",
+      "source_hash": "e7af2819321fcb626e1cb1a6641af513139e378be8a6066b79b2e1130c7e316a",
       "source": "official",
       "sdk_methods": [
         "GetCanvasContent",
@@ -8149,7 +8774,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "52c5376598d7d66a01cc252532d0df92d0b5341e85be88bea246b8df982affdf",
+      "source_hash": "871a3f02747c53ad6aece14ac20856d5bd4f16e876e102e4b485b6e3d8355bd0",
       "source": "official",
       "sdk_methods": [
         "LookupCanvasSections",
@@ -8198,7 +8823,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6c7519f8afc3e9a89f62cd08eeb258bced7a68760ba2880d71e7e532a433e67d",
+      "source_hash": "92386f3352b792313f255fcc0d2ee36322b31d76f29c4837f9505ffbdd4ab928",
       "source": "official",
       "sdk_methods": [
         "AppendStream",
@@ -8247,7 +8872,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "de182fdae54ffa0d8908be75aa2d93467e8c5436f1a2f017a4cc5a00b6d19aff",
+      "source_hash": "e91aa545d9eb3be1ad5c870bc36a7085f279ba3f04fddda191cfb26480436703",
       "source": "official",
       "sdk_methods": [
         "DeleteMessage",
@@ -8296,7 +8921,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "641f3d3d094e504d80b4c961cb406b4e0ee83b10f02ee53d8be6093afb229d19",
+      "source_hash": "4c1f744ac64917e440bc896fe69aa05d9d9647eb104cf7f927d36b1d9112f28b",
       "source": "official",
       "sdk_methods": [
         "DeleteScheduledMessage",
@@ -8332,7 +8957,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2cdb458d6a1988a8fee32d2a7e07405619ee64d2ae45780423ef0eb78e9365cc",
+      "source_hash": "29c1399895d793b7c5023b82af20792a0c2a9f651613750bcd194d965256d165",
       "source": "official",
       "sdk_methods": [
         "GetPermalink",
@@ -8377,7 +9002,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4e9f407cf1ed2a42c03d7c7f6a42595929a2d72a4feaf2a3a351dad6517b2e94",
+      "source_hash": "71d27d6ecff11b5d3489038d22eb9fc66d97f0c06e6d7aec92c6771fb28a6ecc",
       "source": "official"
     },
     {
@@ -8459,7 +9084,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "cdf0f4f1f515ac4e4a61aca0f7b75541cccc2c7545f7274ab68ef026e7207b3e",
+      "source_hash": "d50729e2b45de51e4f48b02227ad52b8242cdc119d7bd7b95185ce2f3dfaee23",
       "source": "official",
       "sdk_methods": [
         "PostEphemeral",
@@ -8497,17 +9122,20 @@
           "name": "attachments"
         },
         {
-          "name": "blocks"
+          "name": "blocks",
+          "type": "string"
         },
         {
           "name": "current_draft_last_updated_ts",
           "type": "string"
         },
         {
-          "name": "icon_emoji"
+          "name": "icon_emoji",
+          "type": "string"
         },
         {
-          "name": "icon_url"
+          "name": "icon_url",
+          "type": "string"
         },
         {
           "name": "link_names",
@@ -8518,7 +9146,8 @@
           "type": "string"
         },
         {
-          "name": "metadata"
+          "name": "metadata",
+          "type": "string"
         },
         {
           "name": "mrkdwn",
@@ -8526,17 +9155,20 @@
           "default": "true"
         },
         {
-          "name": "parse"
+          "name": "parse",
+          "type": "string"
         },
         {
           "name": "reply_broadcast",
           "type": "boolean"
         },
         {
-          "name": "text"
+          "name": "text",
+          "type": "string"
         },
         {
-          "name": "thread_ts"
+          "name": "thread_ts",
+          "type": "string"
         },
         {
           "name": "unfurl_links",
@@ -8547,7 +9179,8 @@
           "type": "boolean"
         },
         {
-          "name": "username"
+          "name": "username",
+          "type": "string"
         },
         {
           "name": "unfurl_app_links",
@@ -8562,7 +9195,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "cb9b395e38d554d665c7e6e904de3a05097421b0424aa9f4e80a2b6fe03194b4",
+      "source_hash": "d3fa3ab3c2dac9b6983f5c6c5814f3c9c6b5aa0ad69598de3876b8191933441c",
       "source": "official",
       "sdk_methods": [
         "PostMessage",
@@ -8645,7 +9278,8 @@
           "type": "boolean"
         },
         {
-          "name": "metadata"
+          "name": "metadata",
+          "type": "string"
         }
       ],
       "read_only": false,
@@ -8656,7 +9290,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "67b26b37e9b42974e46370aa69ae58c13560dc45cd8002a0bf02fc71bc8d87f1",
+      "source_hash": "7efac1ca62c0d64cd54b0d49d4738bf768c5fd814c8f7cb6088a0680885b2745",
       "source": "official",
       "sdk_methods": [
         "ScheduleMessage",
@@ -8703,7 +9337,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6475282d2ea15edf439e990a783ffa91a4ac0cd2eedf57b8d4f6b9687d90f374",
+      "source_hash": "9b5d5cc9885a1d24bed70db45a9256dba99192fe2f217604dd2f69bb4cc9830b",
       "source": "official",
       "sdk_methods": [
         "GetScheduledMessages",
@@ -8775,7 +9409,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "803ddb6004ad8373763d4cb56eaabe7c5eb16874c0e037d773c9fed99a740c0e",
+      "source_hash": "5273766405213e8c5332fbadd706c0baab546b165e07366c942221a921c1a215",
       "source": "official",
       "sdk_methods": [
         "StartStream",
@@ -8835,7 +9469,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ed6f9af3ab69adb3e05fca686415a1337a80a12bbbe6d1386b6e5388ef793a86",
+      "source_hash": "ef6a1aa8bae5474597eea896b9580d307eb06868d03f62dea7f475656bc77f9f",
       "source": "official",
       "sdk_methods": [
         "StopStream",
@@ -8900,7 +9534,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "d53c2b17c1c1bc9ab1aea54eb4885e134eac687316e162c4e7c9c52929c75315",
+      "source_hash": "6e2dd7d65143d58c71a99349fbfd13793ae0744fb9adbda2b58b495f91c41be6",
       "source": "official",
       "sdk_methods": [
         "UnfurlMessage",
@@ -8988,7 +9622,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "97bad9ba75a2748f6dad09ee3ff6960bf6b8af1ddbbd99febd9df655c6d90031",
+      "source_hash": "1d84fbf96eeb9743a470906e0cabf17029248dfbf92766dfb15af4fb966c68df",
       "source": "official",
       "sdk_methods": [
         "UpdateMessage",
@@ -9041,7 +9675,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1a6ad07af69148e8c98aee2a763d21451e4f51dce229518288f5a67e5c577f3b",
+      "source_hash": "9a50e63456656d371a6d8efc975a3d014f4a5bc6b968fa585f919e912800877e",
       "source": "official"
     },
     {
@@ -9075,7 +9709,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "37e87d09674d69ba005a7e9739f6f5f7171588e2564e88384264c835698ee97b",
+      "source_hash": "4a1fc9b00fb1cdf5cb913146cacb1492fb1f8fef5550fecfc904fb3d75144ba5",
       "source": "official"
     },
     {
@@ -9116,7 +9750,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "16f950d82606739c33de18012e40720174a3e221798b9a31ae99fea6faa46019",
+      "source_hash": "efdbd3de8234c3446c80bb29ebcdfe2fa02c35a73ea1ae41633f8e375ba5fe98",
       "source": "official",
       "sdk_methods": [
         "ArchiveConversation",
@@ -9162,7 +9796,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6a85429eb1dd2c238cf7c960962e7f05728e3be8922a934e825762aa0d0c3fe7",
+      "source_hash": "42c4a0c88edc44ec8fc22ed8514bc96d53bcb421fa317a76e8e2256a0d24fab4",
       "source": "official",
       "sdk_methods": [
         "CreateChannelCanvas",
@@ -9207,7 +9841,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f83c06894c7fb5b19da16934664faf7579a86e7e06b887cf258c9f2631354b29",
+      "source_hash": "10fc3f8bcd06ce23731a97f807e53c5d553220e51e264e6037abaa27975389a6",
       "source": "official",
       "sdk_methods": [
         "CloseConversation",
@@ -9260,7 +9894,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "07cd71d7dae4ef3486e602cad9018f7ed56edf70de1d5904781dc4d9737f4c19",
+      "source_hash": "5bfb0bbc2066bdff349c737e8e5bb62239b957020d322923c97bdd626e06f547",
       "source": "official",
       "sdk_methods": [
         "CreateConversation",
@@ -9298,7 +9932,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ccd73573fa1c80b27e9a67cf3f83795861ea934f0cc31f51b227639359c468fc",
+      "source_hash": "66c363f65241cab9f52902c47b7c560ad9000e0f0246cd92d09424c353fb9ec6",
       "source": "official"
     },
     {
@@ -9339,7 +9973,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "832c0443a3add6ced457957dff240cbcb637bce92ccbea2000fd7d954be6302a",
+      "source_hash": "746d74edd97806886cf468e64408cf47d00d616de559aee42ce1279b1604fa67",
       "source": "official"
     },
     {
@@ -9406,7 +10040,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "55f85fdf09f9d653a9da43014f47181341d8a2d49242e5f1ae00e5db18c8a65c",
+      "source_hash": "5513cc291bfeaeaa8a7ea6491b21dd53697f253c17818ce8cf5fa46f36f96e56",
       "source": "official",
       "sdk_methods": [
         "GetConversationHistory",
@@ -9459,7 +10093,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "26ece75c1fd2902fbe597ec57707706b987dfab80720d6b4a2db4e1bbe0d37c9",
+      "source_hash": "f9fd08c96f530cb6173bdabe3fd5ebc5e21d27e5f67c79a3e2217f928611e9a0",
       "source": "official",
       "sdk_methods": [
         "GetConversationInfo",
@@ -9519,7 +10153,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "13ccd3eea95dff2ef03977431376c8145b500a9df20da86857e95ec2313cb827",
+      "source_hash": "f20c516048a7518263d8ce3cdf9cba8f1f313b301b499329d8a69242a3374ee7",
       "source": "official",
       "sdk_methods": [
         "ForceInviteUsersToConversation",
@@ -9569,7 +10203,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f7f0ddfe58413417eaa93036003ed22a600023dce5d79dc0190f12f43a36b705",
+      "source_hash": "e9e5b5a511788fb9cf6627293df372cc14db7cb1f776de932ee92e9cd888c311",
       "source": "official",
       "sdk_methods": [
         "InviteSharedEmailsToConversation",
@@ -9612,7 +10246,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "36bf1be19b7a37770a4120bf826e037ef0be9c827919589753bfefe8dfc786bf",
+      "source_hash": "e023ec1f50506698c462186b3d351c5f0c7adb9742b2e3017f2867cc14fb914c",
       "source": "official",
       "sdk_methods": [
         "JoinConversation",
@@ -9655,7 +10289,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "102f3d6eac73a0eda1aee865d77b97fed40a0c00b12a1a595911e0315f195578",
+      "source_hash": "9e069f38a730539503a695a0273b045ef078a15a06f38db0164090fd822f6d75",
       "source": "official",
       "sdk_methods": [
         "KickUserFromConversation",
@@ -9700,7 +10334,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "74af1d27314d15ded179d56ba6a426ed0a6a46dd018720acc175cc2b211bef2b",
+      "source_hash": "32b07e7bfc8e06cd0303cd8042078d6658c9f88c15c8bd8d5aff0d7173b9fe92",
       "source": "official",
       "sdk_methods": [
         "LeaveConversation",
@@ -9759,7 +10393,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2197331bdda679f58513a6cfccf7020064701c47fe83a5bf798f2cf66f2b8230",
+      "source_hash": "2fce394292578681ddc8393d462a6b9190bef73b59551c5c930c02a4eeb90a1b",
       "source": "official",
       "sdk_methods": [
         "GetAllConversations",
@@ -9803,7 +10437,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "9b43ba00bfa2369b26d7d772a83f45ce295f2897be32383baa626c49514ec3cb",
+      "source_hash": "c19416560a8eda705f9c16145a4fae8ba78404b9b164cc0d98e912f722386977",
       "source": "official"
     },
     {
@@ -9851,7 +10485,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "b204c6c8532bf88d3c22227f70c14114e2268850e7343b75ac9a312f2200e147",
+      "source_hash": "50e7606198b64f4d1085f696d71eeebd55bafb551644a1e277506d566af25288",
       "source": "official",
       "sdk_methods": [
         "MarkConversation",
@@ -9904,7 +10538,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "996429ff4efa287d3ea4a7003e5140a6824b97eeeef0d548e6530ca38729ac5c",
+      "source_hash": "a44c893f1ae260e2291384c71fc9bf14af6f4505e85ddd97facaa3d40dbb92d9",
       "source": "official",
       "sdk_methods": [
         "GetUsersInConversation",
@@ -9956,7 +10590,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "7152bdb20ee85284abcab552b065b89b45920d1655010e82d6bbc7938ffdbed2",
+      "source_hash": "2034e4ca22a67249561358fe33d580c6c788ebe8b4d56acf45dee69b1cd39a75",
       "source": "official",
       "sdk_methods": [
         "OpenConversation",
@@ -10008,7 +10642,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "835fdaa49e462712df95e170f118448a4b374d770d81a0bd122b9e11881e4e8a",
+      "source_hash": "282a145f07bc7f4691e3889c9f57e923cbfc20c1f1f2b644ba851a5b2e497258",
       "source": "official",
       "sdk_methods": [
         "RenameConversation",
@@ -10085,7 +10719,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6130b7a846afb5235d3471955c566fb075e773685d32c175ce4f0c31bb2fcf6f",
+      "source_hash": "061ff46f70ccac6dae823d928da7e232c66297fdef7c8b9332cd2b59c7d683db",
       "source": "official",
       "sdk_methods": [
         "GetConversationReplies",
@@ -10132,7 +10766,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "3a1827f304f531f9ffd78431c2084aba9d123adba8bd5d4c77f5a0b9b732f4ee",
+      "source_hash": "c20a1ef0993a88a6815ae126f488c571998e009909ba2e7d3a477aff49f2aafe",
       "source": "official"
     },
     {
@@ -10167,7 +10801,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "dbb89c39d77332ae2cf41ec8217b7881445cfc25eaf7ae4d387d820fabefe2fd",
+      "source_hash": "5a9e0d23fb0a6febf56b3974f3b7a8a12f67b4d3849b9e25f1348ef2f972036b",
       "source": "official"
     },
     {
@@ -10219,7 +10853,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "43ca87960312cf75bb8e340b5818711c82593b816ebc3cc6e46f36c668490cc0",
+      "source_hash": "5a9c4bc38884aff793e6ea7f8e01a2f5c547bbf81ef746152ccb57300189d42d",
       "source": "official"
     },
     {
@@ -10274,7 +10908,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ace9c1721608d436c033530acbdd40d9e1be3c98b2d817597a8a5336c1e88c07",
+      "source_hash": "f890c72160fca8bd59545c2c318554e53b13ff372dd4f97a29899b94203b4841",
       "source": "official",
       "sdk_methods": [
         "SetPurposeOfConversation",
@@ -10333,7 +10967,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "a27b4523651f41c32c32a2f974e68e53f8962be06e5f3591cebf0e676c522b7f",
+      "source_hash": "1842f9d5d305c1a2dc80535c5efc4dd032c9e7a3cfe74d05028054ff61fcbe4b",
       "source": "official",
       "sdk_methods": [
         "SetTopicOfConversation",
@@ -10379,7 +11013,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "3849144e65c0c9aec902cafd8043646e11bf133fb4e88a068223a00c22d93da0",
+      "source_hash": "97487201de6ed45b924784f89d64ea4c8d5a56dd0673dd341bdbec9ecf482ecb",
       "source": "official",
       "sdk_methods": [
         "UnArchiveConversation",
@@ -10416,7 +11050,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "93a4c46cd7ff822cdbe3b89e79c05c55aac291e84e63d29285e74089287f59df",
+      "source_hash": "9c1bccbfe38c0f9b5284babd97ccb2ee88659a58101680829a46b821c9fdec83",
       "source": "official",
       "sdk_methods": [
         "OpenDialog",
@@ -10442,7 +11076,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "70563128a789aa3f3fe783868db8a8a2c347ee64214b07f71b89b49c36f55a97",
+      "source_hash": "ff6ebecaa674723648565a5029304466defd4896bbdac0210568f99132148ae8",
       "source": "official",
       "sdk_methods": [
         "EndDND",
@@ -10468,7 +11102,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "0d11257a0dbc0c154f09ffc494e9700232f9fc7be5375e5f344baca1d0b0c3f3",
+      "source_hash": "b66df661d656d71f4db6b611bc420e13b34b97cee56966fba5031d4e1db74242",
       "source": "official",
       "sdk_methods": [
         "EndSnooze",
@@ -10506,7 +11140,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f7ef4464e8898679cf598d1800de75aa1f0cfe11562f78e1a8d01607059f3f03",
+      "source_hash": "a870f1fff5312c987561a965c03a0048623df6780b47480a8994527e9a51e6d0",
       "source": "official",
       "sdk_methods": [
         "GetDNDInfo",
@@ -10542,7 +11176,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1a499263bde99839f5e60372d9fde0866d923dff6fe6b6de68a7b2d4aeaf156d",
+      "source_hash": "ffa0485d5f49dbb0b7cac781ee379669535ea1856b70a0ba19c88fefeea3bb67",
       "source": "official",
       "sdk_methods": [
         "SetSnooze",
@@ -10584,7 +11218,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "023db85649a154f64b50573c6fa7979d192f1e86c374207bde39fe6881da6a04",
+      "source_hash": "8ff014ae072dd9cc4557be40e2da80632821963a144a336bf413647354f78299",
       "source": "official",
       "sdk_methods": [
         "GetDNDTeamInfo",
@@ -10618,7 +11252,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "fb54af94049dee48189c86172071842aba2bc5be85b5279cdc8c40cdb88ec3e5",
+      "source_hash": "5520f5ad6032a8a928d8f8a2853cfcb4f389863e2bb2ffedb58225def1090c7a",
       "source": "official",
       "sdk_methods": [
         "GetEmoji",
@@ -10657,7 +11291,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "abe082d8e07bd6a52274a59d6d0aa3617456ce618791a63101a12ff1f87b981d",
+      "source_hash": "b56c52df5393e2758446670f99053c17dc85cc700bf538c23be271cd59ba67df",
       "source": "official"
     },
     {
@@ -10714,7 +11348,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6d67c78eda4a986aa8b953e18aa99fb5d90026e29735842ba59554863e179551",
+      "source_hash": "e69a12f05e36905f88fc677e6d7fe2e8a8fa8f1e169d9b9f4dfb52eebd378ff8",
       "source": "official"
     },
     {
@@ -10757,7 +11391,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "aa38500939b72d6ff0f00457da871baedd2b4bdbffc71c694762f30a9b455cbf",
+      "source_hash": "f5b5f2540656f5c0fa681270b15196cc57bc05da215c3e7083a4043cf8c4755f",
       "source": "official",
       "sdk_methods": [
         "EntityPresentDetails",
@@ -10805,7 +11439,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "821d2ec0ef7571c434b1da0e074f893d19752d2c0c4f7c68e77d230f81b8e79a",
+      "source_hash": "f14f870e9f78a5afcc6ca1edd47ec33b2de6f4b92a815f64516ea162b757adaa",
       "source": "official",
       "sdk_methods": [
         "DeleteFileComment",
@@ -10874,7 +11508,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "23850d0af823c5494cbb6499fdef6ffcb0f10d5fe68a77e8b75d5d779674d526",
+      "source_hash": "521f5444e3d3499e31c15a7adaa7745e7576c2af1dd61cff0d7ffdb574d67a9d",
       "source": "official",
       "sdk_methods": [
         "CompleteUploadExternalContext",
@@ -10914,7 +11548,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "7a28c9f383d30e1b03032695e0485b54772a77d874d9f26069453380da4e50e7",
+      "source_hash": "0318b2ad2c413610f6f3f18650443d3282966d235507212170395331148e6531",
       "source": "official",
       "sdk_methods": [
         "DeleteFile",
@@ -10967,7 +11601,7 @@
       "authentication": "bearer",
       "response_format": "json",
       "sensitive_response": true,
-      "source_hash": "68ace8cea7d05eb86d8d4ca6c23fdeaca98a686854b8bcae6ee5dcf41beee73c",
+      "source_hash": "254bedd7d53d6ae2e2fb09b7afa2ea60d6f84c442ba3da366085fb852b020463",
       "source": "official",
       "sdk_methods": [
         "GetUploadURLExternalContext",
@@ -11024,7 +11658,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "305a731336f55c40a0093d7a5ffa2ffeade7924ac414c9cb1701f53888b093f5",
+      "source_hash": "5a571ec1b56ca0a469a2d29d0ed0b4953ddd3fbaa9c9e5c9394ad55a0906f18a",
       "source": "official",
       "sdk_methods": [
         "GetFileInfo",
@@ -11091,7 +11725,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "d0a95b23e0d6e3cd23b37f527239f284b8e57411246f4b25d7c9ef558614d1fd",
+      "source_hash": "b4dfb8baace79b6cc0e06e23a5e623dcc2c060d4d0573d02442183bb1ab4e8f6",
       "source": "official",
       "sdk_methods": [
         "GetFiles",
@@ -11150,7 +11784,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "577a2dcc32e996f2aff0ccee0b41b63963bcd38bd754207aa3e51a8c046684bd",
+      "source_hash": "57c98e1b871e04a24032190999b55a1615f2d376e9bc2c9aa76a1e426a31bfe1",
       "source": "official",
       "sdk_methods": [
         "AddRemoteFile",
@@ -11188,7 +11822,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "b929cbf7c6959c1f76473378efab50bbdd4e762acacf3752b06168984a429616",
+      "source_hash": "77d9f73c5bf534aa624f30e667e67e4da37148a755a7025e15b7965927cc8ec6",
       "source": "official",
       "sdk_methods": [
         "GetRemoteFileInfo",
@@ -11240,7 +11874,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "3b3212fe77de1e7eacd6f89072cb569101e44a4a328e6a74ba3f1d357deae14a",
+      "source_hash": "9a1bfa1c15a565d15b2ba9f09c10669aabb8d0bd33e9d25649ecfa7883ab8fee",
       "source": "official",
       "sdk_methods": [
         "ListRemoteFiles",
@@ -11275,7 +11909,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "0cb6725be60b857b610c3153bc4119d34ec57be7ad7db492b970cf167c15e30f",
+      "source_hash": "d4bbff8bd1e06f8a02352dd987b2e0f3f31fbcf898b8d9581d311409e16f19a3",
       "source": "official",
       "sdk_methods": [
         "RemoveRemoteFile",
@@ -11321,7 +11955,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "e66cbf60bbe0a79bbf941e87cabc46d8df10f92f7754336d6760a1ed038f57c6",
+      "source_hash": "f307df8aceb657e65c2db56b53c28287eb819b9d20de1436d3d83b3ec2273623",
       "source": "official",
       "sdk_methods": [
         "ShareRemoteFile",
@@ -11374,7 +12008,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "809b1a15282cb15e933ec9c1afeb198fbef20e3c4eaf116e6afe1c22a66f48f5",
+      "source_hash": "744615cefffe731379f578bd202a6a6a21e3eefb3f7d5b493fa15e273e2b8892",
       "source": "official",
       "sdk_methods": [
         "UpdateRemoteFile",
@@ -11413,7 +12047,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "5e13c9333d13fcfbc1ee022d09218a926d347d21478238a93239261b6c270349",
+      "source_hash": "131a10c9ab93ca9f60049e7ac121a50da7216666b96352a3d23b8820d4d326e5",
       "source": "official",
       "sdk_methods": [
         "RevokeFilePublicURL",
@@ -11450,7 +12084,7 @@
       "authentication": "bearer",
       "response_format": "json",
       "sensitive_response": true,
-      "source_hash": "5bed5df254ac73c1f2b676962ef7be25a9d51422ee37e1ec297b01a201b85f34",
+      "source_hash": "8fe100d589c113c70302409c5399c31ef6d906f056d858fce8aa0342fece5aaf",
       "source": "official",
       "sdk_methods": [
         "ShareFilePublicURL",
@@ -11513,7 +12147,7 @@
       "response_format": "json",
       "deprecated": true,
       "unsupported_reason": "Slack documents this endpoint as deprecated or retired",
-      "source_hash": "1bd2e59bd74a0648d205d856d593fd002f4c27bbacf16b45f79e7b1493490074",
+      "source_hash": "6fbaa718eb8b65211fe2d9edfda588b175916632cbb12ad4f81d5e3df8a8e5ee",
       "source": "official"
     },
     {
@@ -11546,7 +12180,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "504ca1cb9a527c6085cc6cc6e971532b70d1971b5f17451e4be0e7c69956acba",
+      "source_hash": "f19dbde0bf6eb2648c36a4023ed176639f19f80496811ec1235e3b5d98fbaee3",
       "source": "official",
       "sdk_methods": [
         "FunctionCompleteError",
@@ -11583,7 +12217,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "d641a01579553a206ba655abc83e4b10ad2b3f0960aaa66ce506acdd14253435",
+      "source_hash": "720eda39543982adf470882e4296827b0a650f6920a643e43295eeba97e8e078",
       "source": "official",
       "sdk_methods": [
         "FunctionCompleteSuccess",
@@ -11596,6 +12230,11 @@
       "url": "https://docs.slack.dev/reference/methods/functions.distributions.permissions.add",
       "http_method": "POST",
       "rate_limit": "t3",
+      "scopes": {
+        "configuration": [
+          "app_configurations:write"
+        ]
+      },
       "arguments": [
         {
           "name": "function_id",
@@ -11622,7 +12261,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "53a30af9c02c48b8b460f8b2345212c80c9c11bd947240a4f457c72abdb018f2",
+      "source_hash": "421fe7071549842801912d82e8a6566d15bc6fcc481cde2326d4a4bad668412e",
       "source": "official"
     },
     {
@@ -11631,6 +12270,11 @@
       "url": "https://docs.slack.dev/reference/methods/functions.distributions.permissions.list",
       "http_method": "POST",
       "rate_limit": "t3",
+      "scopes": {
+        "configuration": [
+          "app_configurations:read"
+        ]
+      },
       "arguments": [
         {
           "name": "function_id",
@@ -11653,7 +12297,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "14994306c3c38faa2d1b526429aa3862a06d3514afc12ae8122b234006ffc9c5",
+      "source_hash": "a504a9b8bd58f7396215c28ad557245cd135f779a39eb8ccd39461a8520a35b1",
       "source": "official"
     },
     {
@@ -11662,6 +12306,11 @@
       "url": "https://docs.slack.dev/reference/methods/functions.distributions.permissions.remove",
       "http_method": "POST",
       "rate_limit": "t3",
+      "scopes": {
+        "configuration": [
+          "app_configurations:write"
+        ]
+      },
       "arguments": [
         {
           "name": "function_id",
@@ -11688,7 +12337,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ee5176f8b2e52ec6061f1869247d56475a08531027242dfae4f1cb7608c0051b",
+      "source_hash": "5a0c350b558e7d55e8124b7a5c85dfb0039441ebf7c3f2915eb0fe58ce4672b2",
       "source": "official"
     },
     {
@@ -11697,6 +12346,11 @@
       "url": "https://docs.slack.dev/reference/methods/functions.distributions.permissions.set",
       "http_method": "POST",
       "rate_limit": "t3",
+      "scopes": {
+        "configuration": [
+          "app_configurations:write"
+        ]
+      },
       "arguments": [
         {
           "name": "function_id",
@@ -11735,7 +12389,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "243936a8490538e8f99ed05e46f4e7a43cdfed1484388fc6f9ba19c22809a3d9",
+      "source_hash": "98dc866724ee910265a788b8063905b95420dca20702f4605c65576e42b84ee5",
       "source": "official"
     },
     {
@@ -11774,7 +12428,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "9ff09fe75a6cfd4a3e73ea9e7b9d536247dc4d97bfb61405e5c0cd0c9f3b7621",
+      "source_hash": "b522cb3aeb1c8e44ea439cd0b1197be4a0eab973a666011b75ee4d317ae2924a",
       "source": "official"
     },
     {
@@ -11813,7 +12467,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ea2d6f046dea984e5de31178ca6c39e3a48a1d1e20ec642b5cdcd0214403eb23",
+      "source_hash": "ee0e177d48ba514d9460fab6b4e0c419e571e7ae173cedefe79913d534817aa1",
       "source": "official"
     },
     {
@@ -11855,7 +12509,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "745cbd2b5ac2d97eff57e73d89c2b9fac3c898460532098b91cb69467e1ec29f",
+      "source_hash": "a82fc9d9cafa4c71cef4855d8b947e8a0eb14b3c43327007264a4593478973ae",
       "source": "official",
       "sdk_methods": [
         "MigrationExchange"
@@ -11899,7 +12553,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "OAuth and OpenID endpoints require their own authentication flow",
-      "source_hash": "1b73f74eaf2ff040aac54ea297f38151ccfa7000d101500cf27b5fbc5c705292",
+      "source_hash": "accb95b430d7172b0e94463b2f52242326fe72c608ec41c2eec0c01ad8434663",
       "source": "official"
     },
     {
@@ -11951,7 +12605,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "OAuth and OpenID endpoints require their own authentication flow",
-      "source_hash": "16ad0031a1e966276c6e1e6f3dcc771dce5ca225e7fa654af9a78cfb902d9669",
+      "source_hash": "2552744fc0a7ab4eef873c2e7ffbeb651b35c7aef06557793576ce76c968996e",
       "source": "official"
     },
     {
@@ -11985,7 +12639,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "OAuth and OpenID endpoints require their own authentication flow",
-      "source_hash": "74e9117e36135ec232363ae991612515b657f7211a436911f6b95b7db83f8a39",
+      "source_hash": "c463af88b1a1349912bc6961b2a707f01456685137752ea874274a855627050c",
       "source": "official"
     },
     {
@@ -12025,7 +12679,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "OAuth and OpenID endpoints require their own authentication flow",
-      "source_hash": "86990b1fe17b4ec7781abca344368f8423976e5409b73496d7e837f3490e79f8",
+      "source_hash": "b5c9af5cb7dedc301cba062420748d37ebac0f7c37744aefaff86d399464ad7c",
       "source": "official"
     },
     {
@@ -12059,7 +12713,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "OAuth and OpenID endpoints require their own authentication flow",
-      "source_hash": "602683b8b6de142014a11110835bc4a81a41c120e2213df631164aaa88076ee3",
+      "source_hash": "81f503cb02085614d645046b0679be695e34d1809e620de82949a1bcb46a6a5d",
       "source": "official"
     },
     {
@@ -12111,7 +12765,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "OAuth and OpenID endpoints require their own authentication flow",
-      "source_hash": "4bf76f846a3caa339adfcdbaf80b5b04cc9f567f9a4215ce082e52ff7e9503a3",
+      "source_hash": "c7d6c717e153309dacd8336994c2a65709609fe7881ceb09fab06d4bebaa9410",
       "source": "official"
     },
     {
@@ -12159,7 +12813,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "OAuth and OpenID endpoints require their own authentication flow",
-      "source_hash": "39c6f92fe8052ffc670500b49f04ab25552da035405972dc1f7651ee3ab9adca",
+      "source_hash": "4267b8cabad4be9801ee1032ddee064e9b45e5b0dd53d367fda5b0428f8541c5",
       "source": "official"
     },
     {
@@ -12182,7 +12836,7 @@
       "response_format": "json",
       "sensitive_response": true,
       "unsupported_reason": "OAuth and OpenID endpoints require their own authentication flow",
-      "source_hash": "25c017c08bbcac799832e4c9e3566ac49dd477057c8533ff84f51b7d6d12f574",
+      "source_hash": "00587a777a11738ab254d01c5417cf22b5a294e03d99424f85c7646a489875ce",
       "source": "official",
       "sdk_methods": [
         "GetOpenIDConnectUserInfo",
@@ -12225,7 +12879,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "cd8b994fe091c7d241c0b5b45b10e4ea446b8e163e4f989d024e705b830834e3",
+      "source_hash": "25ae6c274c129517db6fba9dad0c2ffc2933e3d2206fecbef95f656b17fb8902",
       "source": "official",
       "sdk_methods": [
         "AddPin",
@@ -12263,7 +12917,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "50df4634c3d8baec5dbde90e0a7b666c88730f960a0c201e4e5a8722310315b0",
+      "source_hash": "cb3b107065298828cd2e35d770c0c5dc06ceeea1315114425b2a2a31c535b1cd",
       "source": "official",
       "sdk_methods": [
         "ListPins",
@@ -12306,7 +12960,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1224e30303d172ce35e1bfb91396da01b65696ed5d387d0d53bd00594dc9373c",
+      "source_hash": "16f7a3afb3e09b10d27b9fcf6fca4b9c7c4a10f9539d9a9ef20ca51cfe1681aa",
       "source": "official",
       "sdk_methods": [
         "RemovePin",
@@ -12357,7 +13011,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6efac6128fb05c6f218b837407f7c6fb0edca6dc27ba3cc64b68ec14ab5cc696",
+      "source_hash": "0289ca09df318a2f0be1e2b3152b9e1d11dcd4338d3f2ecd43771cd9e3c9d5ab",
       "source": "official",
       "sdk_methods": [
         "AddReaction",
@@ -12407,7 +13061,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "bae3a2637be00fad54a0b4a006636064a55edbc499bc41f51c1c73218d27c000",
+      "source_hash": "0f35cbb5c821f53b0f8f41185924341fb04e0dfc0eb1714e49eac365cda9e3e8",
       "source": "official",
       "sdk_methods": [
         "GetReactions",
@@ -12467,7 +13121,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "05b23f53a898d38348c40c1e82b8f49e6be98c0643e8eaef11999a8f4c799764",
+      "source_hash": "289b91e00c41bd76b957131a4cfeb437e0b9ce246fc60272b8abee3903dae724",
       "source": "official",
       "sdk_methods": [
         "ListReactions",
@@ -12522,7 +13176,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "0d4b6fbd0653725f9f69e6bd06c1898850ebb9a04c14394da9c0aab91347cca1",
+      "source_hash": "e242303758afaa17ec4c6eca22279920cbd5e4709c0946118b7712369201072c",
       "source": "official",
       "sdk_methods": [
         "RemoveReaction",
@@ -12576,7 +13230,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "17f57d32f0b1b5b708167584443b56ad77727435374926e6da5f567d46d5dfe8",
+      "source_hash": "bdc319668f0d68e32c9f83a9414765a6240a4c5627141a90313f6366dfa94d7c",
       "source": "official",
       "sdk_methods": [
         "AddChannelReminder",
@@ -12618,7 +13272,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "39c79e00d5fb4ece3d0499314bd2017dcb4e14c7c7f3cf3745de1f749085682d",
+      "source_hash": "b0a7d17c274dbae8603866488ed73c4111d8633566a37ae22f7f1af91d9332d6",
       "source": "official"
     },
     {
@@ -12654,7 +13308,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "c186715d7d14349d08cfa28bd9b2548126d528e25a85f3c6b94a8d58d8d4c5f6",
+      "source_hash": "b56519b4b98d5de3d19e4a68adf2cd12b91155013baf0774e71f99a5efb1de67",
       "source": "official",
       "sdk_methods": [
         "DeleteReminder",
@@ -12693,7 +13347,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "bb4eea97cc7da7042b13ef0db790bd87a00603acdbc5dc21d44585aefdb4f7bd",
+      "source_hash": "5913b339c95800c7dab5882590580614eda74df93db28adc0cb2e25c49d05b0d",
       "source": "official"
     },
     {
@@ -12720,7 +13374,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "bdacf77b8fd1311e61cd8ee6ee7e9a0019bf2f9fda54cef18b411ff77b6fbe2d",
+      "source_hash": "f33bee046ea1ff169cd5b9d5f04be4851e18072e11523576a85ccdcea23d2531",
       "source": "official",
       "sdk_methods": [
         "ListReminders",
@@ -12751,7 +13405,7 @@
       "authentication": "bearer",
       "response_format": "json",
       "sensitive_response": true,
-      "source_hash": "3f6febfded7d8832ad3ce7e576044b870c4975bf3f8f6b5d57c7b42c963f6362",
+      "source_hash": "ad15e8f6ee44bc6e903f9c8d0a3ee41920eb16a0a443ef95eb769abf85d31868",
       "source": "official",
       "sdk_methods": [
         "ConnectRTM",
@@ -12807,7 +13461,7 @@
       "deprecated": true,
       "sensitive_response": true,
       "unsupported_reason": "Slack documents this endpoint as deprecated or retired",
-      "source_hash": "77692fcdd21382433cd7cc57a019fa1aa0370a59ddb9672a64b0c07ad4c5fc5f",
+      "source_hash": "4da8e62f688b3eacc3c703f3686936ea187d965f6c62c41c2d48f3003119f422",
       "source": "official",
       "sdk_methods": [
         "StartRTM",
@@ -12870,7 +13524,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "ac661db5f5507f7a3b8b9abcb1b3784be73eeaf2adb554a4c60510e3f3e073ec",
+      "source_hash": "43e2ccfe75e334fab453aa3ac84e682fbb33701484fdcdd0faef763945012099",
       "source": "official",
       "sdk_methods": [
         "Search",
@@ -12933,7 +13587,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2aca080e2aba4a76c5c92a34a59c12b1d298bf638a420cc90681785f3bd9feed",
+      "source_hash": "607729d7a4753fe224bdbee786c1fd86eaad1e85ce1e295c939367c9c94fb9b2",
       "source": "official",
       "sdk_methods": [
         "SearchFiles",
@@ -13001,7 +13655,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f548d061cbf0f696738d8133ea73a886c3574684ed9e379bbc6c719d5621f474",
+      "source_hash": "3afeefe0cc0c757977e18e4949fe690d437138eb967aee1cc7cb8b7847cce5eb",
       "source": "official",
       "sdk_methods": [
         "SearchMessages",
@@ -13047,7 +13701,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f09c3044211906d05d2f2f36851c936db9e536c03755dabf3db85d0bc2194b78",
+      "source_hash": "cde8e898df0b9b07ae8717aa7d923478d367097af420efe0fc86614d1e0b2fae",
       "source": "official",
       "sdk_methods": [
         "DeleteListAccess",
@@ -13098,7 +13752,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "3734641ab206495afb40f15b557fefb3d3acc4f02599799ed4ebc57364ef06fd",
+      "source_hash": "ba6e8875b077558695834d29c2778aa7df13380c52f7557377f9ddcd8d599623",
       "source": "official",
       "sdk_methods": [
         "SetListAccess",
@@ -13157,7 +13811,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "e5bfe1908121d7a0b08d79e90cf3a3c9c948f29d789837c0dc23a4c99ff51b94",
+      "source_hash": "bfc96818d721d9bfe59223c48921d027d9b1238764625ec2d99fdacbf175c7a2",
       "source": "official",
       "sdk_methods": [
         "CreateList",
@@ -13219,7 +13873,7 @@
       "authentication": "bearer",
       "response_format": "json",
       "sensitive_response": true,
-      "source_hash": "33d77f68f1f6c7fb845261b55758d6c6f92b1e58361d58b1d34bdd12c47496ff",
+      "source_hash": "89a5b075f256e2dde328c08ede841a83740e9d727684e7cf2f567bae9371a9fe",
       "source": "official",
       "sdk_methods": [
         "GetListDownload",
@@ -13274,7 +13928,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1b83d448af0777be988904e85d58c682ad6ebffbe30484435bb5a5e4ff17a86d",
+      "source_hash": "922815c933e275c79ec0a0c1aeacf08e68677d36b7280ff2432c566deef12341",
       "source": "official",
       "sdk_methods": [
         "StartListDownload",
@@ -13322,7 +13976,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1dc61817b2ff178376697ffe23c2833b332e5e7e98a98540196ebdc89260f1a6",
+      "source_hash": "316d4cb3300524922bcf9a870fa3ed5279370cc38f46be4c1fc0891f1fb03c59",
       "source": "official",
       "sdk_methods": [
         "CreateListItem",
@@ -13367,7 +14021,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "eb0cf718c6d914de679f49971538bf0f780ad474115a3cabb24e18798047f2af",
+      "source_hash": "09a599cb3c2d2c06282d103bb0c68efed93c32a5df22897108301c95222f0966",
       "source": "official",
       "sdk_methods": [
         "DeleteListItem",
@@ -13412,7 +14066,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "8dd51ebff6e902962fcb6e2867712fb216c910056cb06ff89ff5f6838439ce78",
+      "source_hash": "0810f595d923076f30b8a7cc4139ff6c74b7c63126c7efdb469ddbd60ec8fcbd",
       "source": "official",
       "sdk_methods": [
         "DeleteListItems",
@@ -13462,7 +14116,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1cfc504432eda96800f30178fc2cb25a45f650bc54de64666ac6d274b694e96c",
+      "source_hash": "cc356fc5b591c58f426f157fc00d1021ab5105b9df69a4bb73695eecbc35c4be",
       "source": "official",
       "sdk_methods": [
         "GetListItemInfo",
@@ -13508,6 +14162,10 @@
         {
           "name": "include_list",
           "type": "boolean"
+        },
+        {
+          "name": "view_id",
+          "type": "string"
         }
       ],
       "read_only": true,
@@ -13518,7 +14176,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "326760b56beb4861f9ccba6eda4a0aed35380226525f9a87cba202fa14b7ec5c",
+      "source_hash": "1146f154b4234929ebca033282baa9e94f1980f8dfba7685196fbabb26529212",
       "source": "official",
       "sdk_methods": [
         "GetListItems",
@@ -13563,7 +14221,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "88f77107874f90287f9af743043b7ac92de6fd97a2ebc92c9a18142ac1ab91b4",
+      "source_hash": "6143078a3b411c2072de4ca18cc1e87f2e133c5adb6b4da472db36f32e38f8c9",
       "source": "official",
       "sdk_methods": [
         "UpdateListItems",
@@ -13613,12 +14271,403 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "7c26ad64550a533a39b8641cf93d396395c04673b5bdcc513773776d64f73414",
+      "source_hash": "511566ae781e1f55508e8d0a0e1f731704ff511abe4878502007891eabef7510",
       "source": "official",
       "sdk_methods": [
         "UpdateList",
         "UpdateListContext"
       ]
+    },
+    {
+      "name": "slackbot.feedback.list",
+      "description": "List the feedback people gave Slackbot in this org, newest first.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.feedback.list",
+      "http_method": "POST",
+      "rate_limit": "t2",
+      "scopes": {
+        "user": [
+          "slackbot.metrics:read"
+        ]
+      },
+      "required": [
+        "since",
+        "until"
+      ],
+      "arguments": [
+        {
+          "name": "since",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "until",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "100"
+        },
+        {
+          "name": "cursor",
+          "type": "string"
+        }
+      ],
+      "read_only": true,
+      "pagination": "cursor",
+      "content_types": [
+        "application/x-www-form-urlencoded"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "95ff483696cf66a3958e63bc9a21d153e1574ab7391d3b59070b0121f976fd29",
+      "source": "official"
+    },
+    {
+      "name": "slackbot.skillSets.create",
+      "description": "Creates an empty, private Slackbot skill set and attempts to add it to the caller's library.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.skillSets.create",
+      "http_method": "POST",
+      "rate_limit": "t2",
+      "scopes": {
+        "bot": [
+          "skills:write"
+        ],
+        "user": [
+          "skills:write"
+        ]
+      },
+      "required": [
+        "display_name"
+      ],
+      "arguments": [
+        {
+          "name": "display_name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string"
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "4db408f998bafb497cdb0905a7eb78bbbcafe9ecffae23448ea3cd2d1e30ce71",
+      "source": "official"
+    },
+    {
+      "name": "slackbot.skillSets.delete",
+      "description": "Deletes a Slackbot skill set. The skills in it, and their library entries, are kept.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.skillSets.delete",
+      "http_method": "POST",
+      "rate_limit": "t2",
+      "scopes": {
+        "bot": [
+          "skills:write"
+        ],
+        "user": [
+          "skills:write"
+        ]
+      },
+      "required": [
+        "skill_set_id"
+      ],
+      "arguments": [
+        {
+          "name": "skill_set_id",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "aa2b4374974020b6fc473349f87e90d6e279a6ff1fdcf91cbdfe44608a0b1cfb",
+      "source": "official"
+    },
+    {
+      "name": "slackbot.skillSets.info",
+      "description": "Returns one Slackbot skill set and the skills in it, in display order.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.skillSets.info",
+      "http_method": "POST",
+      "rate_limit": "t3",
+      "scopes": {
+        "bot": [
+          "skills:read"
+        ],
+        "user": [
+          "skills:read"
+        ]
+      },
+      "required": [
+        "skill_set_id"
+      ],
+      "arguments": [
+        {
+          "name": "skill_set_id",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "read_only": true,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "4669903945b672b837523ca95d349f93a5a0f5f3d888f933077397a6446f265e",
+      "source": "official"
+    },
+    {
+      "name": "slackbot.skillSets.items.add",
+      "description": "Adds skills to a Slackbot skill set.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.skillSets.items.add",
+      "http_method": "POST",
+      "rate_limit": "t3",
+      "scopes": {
+        "bot": [
+          "skills:write"
+        ],
+        "user": [
+          "skills:write"
+        ]
+      },
+      "required": [
+        "skill_set_id",
+        "skill_ids"
+      ],
+      "arguments": [
+        {
+          "name": "skill_set_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "skill_ids",
+          "type": "array",
+          "required": true
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "83b6b38320c1f0d2019b10c4f0440d786eb1a6decf5b292e8b3b25ee2f53921b",
+      "source": "official"
+    },
+    {
+      "name": "slackbot.skillSets.items.remove",
+      "description": "Removes skills from a Slackbot skill set.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.skillSets.items.remove",
+      "http_method": "POST",
+      "rate_limit": "t3",
+      "scopes": {
+        "bot": [
+          "skills:write"
+        ],
+        "user": [
+          "skills:write"
+        ]
+      },
+      "required": [
+        "skill_set_id",
+        "skill_ids"
+      ],
+      "arguments": [
+        {
+          "name": "skill_set_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "skill_ids",
+          "type": "array",
+          "required": true
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "2177d8313fdcb2daef2494b5bd6545ba3e466ecd4572c74acd96ec731c1b57aa",
+      "source": "official"
+    },
+    {
+      "name": "slackbot.skillSets.library.add",
+      "description": "Adds a Slackbot skill set to the caller's library.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.skillSets.library.add",
+      "http_method": "POST",
+      "rate_limit": "t3",
+      "scopes": {
+        "bot": [
+          "skills:write"
+        ],
+        "user": [
+          "skills:write"
+        ]
+      },
+      "required": [
+        "skill_set_id"
+      ],
+      "arguments": [
+        {
+          "name": "skill_set_id",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "9ea39dcfd6d44ebf9909e0bb38a19f8323581b90a7fecc29506e896894354113",
+      "source": "official"
+    },
+    {
+      "name": "slackbot.skillSets.library.remove",
+      "description": "Removes a Slackbot skill set from the caller's library.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.skillSets.library.remove",
+      "http_method": "POST",
+      "rate_limit": "t3",
+      "scopes": {
+        "bot": [
+          "skills:write"
+        ],
+        "user": [
+          "skills:write"
+        ]
+      },
+      "required": [
+        "skill_set_id"
+      ],
+      "arguments": [
+        {
+          "name": "skill_set_id",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "c2e0884a4592469f4ab679704e3ef7fd0b9f6eda1abdc729c0507846d0014e10",
+      "source": "official"
+    },
+    {
+      "name": "slackbot.skillSets.list",
+      "description": "Lists Slackbot skill sets from the caller's point of view. The skills in each set are not included.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.skillSets.list",
+      "http_method": "POST",
+      "rate_limit": "t3",
+      "scopes": {
+        "bot": [
+          "skills:read"
+        ],
+        "user": [
+          "skills:read"
+        ]
+      },
+      "arguments": [
+        {
+          "name": "filter",
+          "type": "string",
+          "default": "library"
+        },
+        {
+          "name": "cursor",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "100"
+        }
+      ],
+      "read_only": true,
+      "pagination": "cursor",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "5fd772ddf97e3f44d2e172ab36006a4e54d2e6ac053578e3656352c9993dd748",
+      "source": "official"
+    },
+    {
+      "name": "slackbot.skillSets.update",
+      "description": "Changes a Slackbot skill set's display name or description.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.skillSets.update",
+      "http_method": "POST",
+      "rate_limit": "t3",
+      "scopes": {
+        "bot": [
+          "skills:write"
+        ],
+        "user": [
+          "skills:write"
+        ]
+      },
+      "required": [
+        "skill_set_id"
+      ],
+      "arguments": [
+        {
+          "name": "skill_set_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "display_name",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "960a205e5c90c3444fbb72b6ff1055ade0e7d3d6eb612237ae433f3a5f2885de",
+      "source": "official"
     },
     {
       "name": "slackbot.skills.create",
@@ -13665,6 +14714,10 @@
         {
           "name": "mcp_servers",
           "type": "array"
+        },
+        {
+          "name": "custom_category_id",
+          "type": "string"
         }
       ],
       "read_only": false,
@@ -13675,7 +14728,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "a1af691dcf818a854dc373baaa3865cb445deca9a25c276568c6e660b82895e9",
+      "source_hash": "c759137843514db675597c3e8e02470ae48cc9a09d376f9f7c169ea5be374bcb",
       "source": "official",
       "sdk_methods": [
         "CreateSlackbotSkill",
@@ -13714,7 +14767,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "4a7e6d299c32e6192543020a508bfd281886ae807b6199dc0603948a0f2d4875",
+      "source_hash": "956a1a0af008757653934e2ca0d2bb6605a68ff71b98a1a81687b5eff98ce8dc",
       "source": "official",
       "sdk_methods": [
         "DeleteSlackbotSkill",
@@ -13743,6 +14796,10 @@
           "name": "skill_id",
           "type": "string",
           "required": true
+        },
+        {
+          "name": "purpose",
+          "type": "string"
         }
       ],
       "read_only": true,
@@ -13753,7 +14810,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "da4184c8c64a9b18dd77fe8f91b4a0862c3fae224666e5c6473aad655cbd0482",
+      "source_hash": "2a4bcda048b76d5c4eb5da8918fae176f43687a7d05f170b0515d76bf367bbe9",
       "source": "official",
       "sdk_methods": [
         "GetSlackbotSkillInfo",
@@ -13782,6 +14839,10 @@
           "name": "skill_id",
           "type": "string",
           "required": true
+        },
+        {
+          "name": "app_id",
+          "type": "string"
         }
       ],
       "read_only": false,
@@ -13792,7 +14853,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "48e34a6eee392700ddb167aa0c3ae83025217efe8b31e1274b9ae1a785a0f966",
+      "source_hash": "cc818672c7f84adb6fc879b8ced8b6030b0869b68abc509d4b7e9458108fef74",
       "source": "official",
       "sdk_methods": [
         "AddSlackbotSkillToLibrary",
@@ -13821,6 +14882,10 @@
           "name": "skill_id",
           "type": "string",
           "required": true
+        },
+        {
+          "name": "app_id",
+          "type": "string"
         }
       ],
       "read_only": false,
@@ -13831,7 +14896,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "7f2c48f1a4e006b38e5348f098ba1420e6f0ace17e8ce3d7f6d87450b58dd1e4",
+      "source_hash": "2884cb4a43a2435c974df9416efd9f7bcd4e2d23400e9b23baac678cb97d696a",
       "source": "official",
       "sdk_methods": [
         "RemoveSlackbotSkillFromLibrary",
@@ -13870,6 +14935,14 @@
           "name": "limit",
           "type": "integer",
           "default": "100"
+        },
+        {
+          "name": "custom_category_id",
+          "type": "string"
+        },
+        {
+          "name": "app_id",
+          "type": "string"
         }
       ],
       "read_only": true,
@@ -13880,7 +14953,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "624922651eece58ff928b63d08e68ee9988c606a96e611b228638d470117ba14",
+      "source_hash": "cef0d0d9d4a8dc3054294adb32b60f315a4358c030c8e57a5edd05e3327e9300",
       "source": "official",
       "sdk_methods": [
         "ListSlackbotSkills",
@@ -13933,6 +15006,10 @@
         {
           "name": "mcp_servers",
           "type": "array"
+        },
+        {
+          "name": "custom_category_id",
+          "type": "string"
         }
       ],
       "read_only": false,
@@ -13943,12 +15020,58 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "5b9db42bbec334cfed6dbc7f7372cc58c0db5a5dad65dd8f20e21c3c23d3a93d",
+      "source_hash": "444fc6a08ef015f5f785c4c8d562cf6a85445d74cd7f2da6287f4d38de772294",
       "source": "official",
       "sdk_methods": [
         "UpdateSlackbotSkill",
         "UpdateSlackbotSkillContext"
       ]
+    },
+    {
+      "name": "slackbot.traces.list",
+      "description": "List Slackbot traces in this org as OTLP JSON, oldest first.",
+      "url": "https://docs.slack.dev/reference/methods/slackbot.traces.list",
+      "http_method": "POST",
+      "rate_limit": "t3",
+      "scopes": {
+        "user": [
+          "slackbot.metrics:read"
+        ]
+      },
+      "required": [
+        "since",
+        "until"
+      ],
+      "arguments": [
+        {
+          "name": "since",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "until",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "500"
+        },
+        {
+          "name": "cursor",
+          "type": "string"
+        }
+      ],
+      "read_only": true,
+      "pagination": "cursor",
+      "content_types": [
+        "application/x-www-form-urlencoded"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "97c662272e4299c9e0f622eaf0ff193dbe0fe39539bcbc13fdff9ae9b14945e0",
+      "source": "official"
     },
     {
       "name": "stars.add",
@@ -13989,7 +15112,7 @@
       "response_format": "json",
       "deprecated": true,
       "unsupported_reason": "Slack documents this endpoint as deprecated or retired",
-      "source_hash": "c5b152ecf56547ae94e65b017316a5f1ed5ed359f643f69b796ab0435f3c64d1",
+      "source_hash": "bd348e1c8517c85561ba5940d181c1cf19e04d99de5dd0eeb6b0d3d485113359",
       "source": "official",
       "sdk_methods": [
         "AddStar",
@@ -14040,7 +15163,7 @@
       "response_format": "json",
       "deprecated": true,
       "unsupported_reason": "Slack documents this endpoint as deprecated or retired",
-      "source_hash": "2659d2283c8d377d5449810e26331f57d48f8c67aec58e08a2db16f7703ac30f",
+      "source_hash": "070bb6d43159d13eead14c55350bf5bc3a0bcb701c5f0607338191c9ce77a4f8",
       "source": "official",
       "sdk_methods": [
         "GetStarred",
@@ -14091,7 +15214,7 @@
       "response_format": "json",
       "deprecated": true,
       "unsupported_reason": "Slack documents this endpoint as deprecated or retired",
-      "source_hash": "32910a81e8a6a690b0476fae9bf753db7f2c45843811ccd0fd933ccc7a469f0e",
+      "source_hash": "fd82eef4c40223bb8bc50e96b424ec10e26b9f7e4158b42a7460d6ea6385e234",
       "source": "official",
       "sdk_methods": [
         "RemoveStar",
@@ -14144,7 +15267,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "7a6b6d8096cb94f10c841995d39a8abdec5bb6d1115669997810e09733e06b40",
+      "source_hash": "a5c84e555be3a52b33eea323eb19148ad68407b104c31ee6cdf27b833376f742",
       "source": "official",
       "sdk_methods": [
         "GetAccessLogs",
@@ -14187,7 +15310,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "9624fba978734b7da05d99f30b5fa32003d87680c2a4bd49d67778e696686ad2",
+      "source_hash": "a3931ce72488c9c59df9bc099a3b4dec53b239c571595e4622580e20af4818ca",
       "source": "official",
       "sdk_methods": [
         "GetBillableInfo",
@@ -14215,7 +15338,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "88c867ec7f3b80e05307cd0e7717acfe2db087872242667499932c25afdb8dcf",
+      "source_hash": "495c2f2954e359cfacf4e9a5ccf68aec583230929d554c6cd67d1f43ad7093ae",
       "source": "official"
     },
     {
@@ -14245,7 +15368,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "05d3db2c9aa948e9efceae301e149e96979f3ef24ae36d7f20fc963fb1539e0d",
+      "source_hash": "30294e800369eaa310491bf94d581516a7f2d4833aef8ff4d5ef2a090dd90e90",
       "source": "official"
     },
     {
@@ -14300,7 +15423,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "58f6e9f4155999428168166bf3c7724df8b8d0a089c0791c506fa4e53517382b",
+      "source_hash": "b4cd1a3742cace4e2e04ccc090d868eb3ac4b2c2e2c405f4111254d158d61ba9",
       "source": "official"
     },
     {
@@ -14340,7 +15463,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "de6d63131a4c0d0078658040a30e495590c863bebed28270137b7e0303cba780",
+      "source_hash": "96ec44ac5d98babc5dec7e31d7bf5b01161e4800cb2e34fc5bc226a376cdf99f",
       "source": "official",
       "sdk_methods": [
         "GetOtherTeamInfo",
@@ -14399,7 +15522,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "9e84902cdb2365e30ad2714601bbc95eedb40f0a3970740f40a976266ca52abe",
+      "source_hash": "3adc86f562eeb177dce81ec330e9a2b7ce5f305498fe79e4ed7aead0ee59eccc",
       "source": "official"
     },
     {
@@ -14423,7 +15546,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "515d6d8e6c20fcacdcc2ff23cb59f6afd74185b7468cfb2e2d791d0a75e4cfcf",
+      "source_hash": "224d80a4203b9bd003704dfb8b8247bb7725bc86ac72bf9e5013123b334899b2",
       "source": "official"
     },
     {
@@ -14453,12 +15576,147 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "6b68a30c3444c38b3db29a94a80799127c236d3dff54cf78a93e3476f964a78c",
+      "source_hash": "b61079971d761d8d3eb23a030e8a7a0e2763d1cb4b0a88f52b7b9dfa6c05a121",
       "source": "official",
       "sdk_methods": [
         "GetTeamProfile",
         "GetTeamProfileContext"
       ]
+    },
+    {
+      "name": "todos.create",
+      "description": "Creates a to-do for the calling user, either a free-text to-do or one sourced from a Slack message.",
+      "url": "https://docs.slack.dev/reference/methods/todos.create",
+      "http_method": "POST",
+      "rate_limit": "t2",
+      "scopes": {
+        "user": [
+          "todos:write"
+        ]
+      },
+      "arguments": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "date_due",
+          "type": "integer"
+        },
+        {
+          "name": "channel_id"
+        },
+        {
+          "name": "message_ts",
+          "type": "string"
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "b6c227494523c4cc9226a41eea5f598fd972570d5aa290f183023c0fd9e91635",
+      "source": "official"
+    },
+    {
+      "name": "todos.list",
+      "description": "Returns the user's to-dos: saved messages and files, manually created to-dos, and Salesforce task to-dos.",
+      "url": "https://docs.slack.dev/reference/methods/todos.list",
+      "http_method": "POST",
+      "rate_limit": "t3",
+      "scopes": {
+        "user": [
+          "todos:read"
+        ]
+      },
+      "arguments": [
+        {
+          "name": "status",
+          "type": "string",
+          "default": "pending"
+        },
+        {
+          "name": "sort_by",
+          "type": "string",
+          "default": "date_due"
+        },
+        {
+          "name": "sort_direction",
+          "type": "string",
+          "default": "asc"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "20"
+        },
+        {
+          "name": "cursor",
+          "type": "string"
+        }
+      ],
+      "read_only": true,
+      "pagination": "cursor",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "3eefb844fbbd8fcf661b4900dc054ea0bceb020e7b95d77b1aba7aa3fe66543a",
+      "source": "official"
+    },
+    {
+      "name": "todos.update",
+      "description": "Updates one of the user's to-dos: mark it complete, reschedule it, snooze it, or retitle a manual to-do.",
+      "url": "https://docs.slack.dev/reference/methods/todos.update",
+      "http_method": "POST",
+      "rate_limit": "t3",
+      "scopes": {
+        "user": [
+          "todos:write"
+        ]
+      },
+      "required": [
+        "todo_id"
+      ],
+      "arguments": [
+        {
+          "name": "todo_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "date_due",
+          "type": "integer"
+        },
+        {
+          "name": "date_snoozed_until",
+          "type": "integer"
+        }
+      ],
+      "read_only": false,
+      "pagination": "none",
+      "content_types": [
+        "application/x-www-form-urlencoded",
+        "application/json"
+      ],
+      "authentication": "bearer",
+      "response_format": "json",
+      "source_hash": "044e64d60508d3b7bdab2ea5cfeef3d646b9ce21dfcd8b06f4df6822f881dc8d",
+      "source": "official"
     },
     {
       "name": "tooling.tokens.rotate",
@@ -14484,7 +15742,7 @@
       "authentication": "bearer",
       "response_format": "json",
       "sensitive_response": true,
-      "source_hash": "c85ccf71f160f615a20a95d1e68d8b4fc16c9d4d666d4807b9aabb189ee43807",
+      "source_hash": "146357791a3cfb0382de2487464f9b5d8c8dfe7288ddf6d8a1a7573933ce12c8",
       "source": "official",
       "sdk_methods": [
         "RotateTokens",
@@ -14551,7 +15809,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "35eaae3f776510f41afb5e654191b792fa3189914f7e5a170cc38014a133ef2a",
+      "source_hash": "8f6e3a86741e3a15a19fdc6bfa5b833f0820d4b75318d05f4182713e44de9856",
       "source": "official",
       "sdk_methods": [
         "CreateUserGroup",
@@ -14596,7 +15854,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2848ba7dd0e2fdeceb89cb9c8cc5a955f75cc128747fbd35d6e89518a6e429c3",
+      "source_hash": "bab07c5d9b924c2b275e192eb0a800a78eb1ebc74d5670d815a0736d48f6aa67",
       "source": "official",
       "sdk_methods": [
         "DisableUserGroup",
@@ -14643,7 +15901,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2955a81721c3e03d091dcfdc508151316381d21d8668811117943fdad2b9dcb4",
+      "source_hash": "df39ca54ca0661ad93f29b19aa0bf41b48ca60bb697615bb7438e046971bbfe0",
       "source": "official",
       "sdk_methods": [
         "EnableUserGroup",
@@ -14689,7 +15947,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "cbe8d2de39a1124acb842de318f8c99d4e77d9ad0ae4d69230112653aabb877f",
+      "source_hash": "3b297aa9848972280566989ad4ba2700251b1c5317eb17739a6f4b7174985f32",
       "source": "official",
       "sdk_methods": [
         "GetUserGroups",
@@ -14758,7 +16016,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f58db8d12002cb3bcc8f63d5c54413b3279ed6d22960543d3ffbda3496b78c6a",
+      "source_hash": "f5941e139470f9a96e9b1526aeba9bf296a4df012985caf1034eb14e8b7844f9",
       "source": "official",
       "sdk_methods": [
         "UpdateUserGroup",
@@ -14804,7 +16062,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "e9050832bc6b65491be71016468f45f6ba6c87d54da565107c94b9a5eecbd72b",
+      "source_hash": "35e216c82889532a1f4de41b5e39c4d751744e4ae024f8866f5bb4e2eba9d840",
       "source": "official",
       "sdk_methods": [
         "GetUserGroupMembers",
@@ -14865,7 +16123,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "68bde20ade7fd3d6d4ef1080095a633257412ce0d9f60aa7571fb4c98c41e4bc",
+      "source_hash": "90b99161faf32fddab8e38ebdcce2326a78df4e2b993e4fc4bc02e4562d9aad3",
       "source": "official",
       "sdk_methods": [
         "UpdateUserGroupMembers",
@@ -15035,7 +16293,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "e4b9081718e4bf5d2b73883c81d8e68f53572e09f98707f6dac9f272d9892061",
+      "source_hash": "b4e56956b9f172c6c65431d5f22e1196abb34d3aab7762b0697b56e89019a531",
       "source": "official",
       "sdk_methods": [
         "GetConversationsForUser",
@@ -15060,7 +16318,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "848a1628e948719c34210fa88bf9a55e5d3f095d208a739b2eed9496d85970a0",
+      "source_hash": "af81b9f57c6286dfbff1003dc7acd753aa97e1fa8ba10e01cb9d7b9e9dfa686a",
       "source": "official",
       "sdk_methods": [
         "DeleteUserPhoto",
@@ -15097,7 +16355,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "3637385db99bae681eaefe6532b952b0b7443c5de70ba8b35ade230a63413e09",
+      "source_hash": "1554e0f1fff2966bef0e040f45e74b0f493866525ebc2a6314f17d3cd4af3902",
       "source": "official"
     },
     {
@@ -15127,7 +16385,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "00d430dac2091ccbe9ca00cbba3d517cc376edc27bacca493270584c4214222b",
+      "source_hash": "212604ab50c483065545844192b7357444ffcc50dd56a0c8498b2ae855739773",
       "source": "official",
       "sdk_methods": [
         "GetUserPresence",
@@ -15142,7 +16400,7 @@
       "rate_limit": "t3",
       "scopes": {
         "user": [
-          "identity:read"
+          "identity.basic"
         ]
       },
       "read_only": true,
@@ -15152,7 +16410,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "49e49920f3d77e9353759858f7fe9bd4bb133a9f9e1d1e1894d3de71e5331291",
+      "source_hash": "3f36a75e2b54bc7e2b5e2661f379b334d8182c39bbfe7135d1042bb33783c979",
       "source": "official",
       "sdk_methods": [
         "GetUserIdentity",
@@ -15190,7 +16448,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "d6e8d68c4b701a55052ef771af91ad4072192adf6085a73ecce242fdb809d15e",
+      "source_hash": "1abc24d05becbd14130ce34e97a16209fe07e9411e2b98a2fe94745ed6f977a3",
       "source": "official",
       "sdk_methods": [
         "GetUserInfo",
@@ -15238,7 +16496,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "e4b3f91b99f9a6e61189c22938ba3f2bb48eae1755cc53133465e4fb9685e9bc",
+      "source_hash": "cf348b4a3d8889df3ab4a89fe36898eeae77ac141961d4c96e2aa304766d21b7",
       "source": "official",
       "sdk_methods": [
         "GetUsers",
@@ -15277,7 +16535,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "e8b8e3517c0eae39592972aacc0a8c3790dddfa149d1adfd0d79135b25f74133",
+      "source_hash": "a0021d72f0eef8372760d621e3cd188b982cf5aff72a06fb36105e7139544c77",
       "source": "official",
       "sdk_methods": [
         "GetUserByEmail",
@@ -15350,7 +16608,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "7888bab4466124ea9ac6f9188d254594aabce151e85a22dd67cd111ada837002",
+      "source_hash": "5a8b136b17e2315fff772eecee3b69037b919699cfe988f856285cdc80a2f9ef",
       "source": "official",
       "sdk_methods": [
         "GetUserProfile",
@@ -15394,7 +16652,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1b6a2c3e8100b768dd848156c225e79d61e5302045b5c192e622aa607d0f2868",
+      "source_hash": "4f390a09259dd9341cce24eb529647f659deb9642d9699ef87d95106502f0c4a",
       "source": "official",
       "sdk_methods": [
         "SetUserCustomFields",
@@ -15435,7 +16693,7 @@
       "response_format": "json",
       "deprecated": true,
       "unsupported_reason": "Slack documents this endpoint as deprecated or retired",
-      "source_hash": "b7f523db64005a8dd994dc1aa8adbc56cc5cb6a9d81ae428976a2844ed8c69ed",
+      "source_hash": "597e8194fbb6260ee6492033cc270b2250db2ae8302e7cb3de5ad36b72ab839d",
       "source": "official"
     },
     {
@@ -15474,7 +16732,7 @@
       "authentication": "bearer",
       "response_format": "json",
       "unsupported_reason": "requires a multipart file upload; use the typed SDK operation",
-      "source_hash": "a461fb838717973e22ddbef959b6787ffbf828707db1e882b05f75426d8324c6",
+      "source_hash": "6216e661bb3a84b8cdf9b32f4a8035928a92b05abbc937019c5671f0d6bff878",
       "source": "official",
       "sdk_methods": [
         "SetUserPhoto",
@@ -15513,7 +16771,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "df2d0a0d430a8cc05f21669928028df7e86441151fea13cc3833a59213643d16",
+      "source_hash": "c08d6ffb77f3c8d4ddf940f16da9d0829987e636540774e736778d660efaa1ea",
       "source": "official",
       "sdk_methods": [
         "SetUserPresence",
@@ -15549,7 +16807,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "e8fd6b137463b34907f50f6f16f03b3711cd8b6926ed8365590f9ca67a36f05e",
+      "source_hash": "afd78fef83c46dfdc514debb0b7fc3363764be093b91d9c43c6ecd8a38a0708a",
       "source": "official",
       "sdk_methods": [
         "OpenView",
@@ -15593,7 +16851,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "a92e87a2925201968d45b46f405414b5939f2367a56789d554428a274e5c6078",
+      "source_hash": "d6cc0b0904ce1983ab17432a93db46cc53dec4b0d5fce63ded2f6fe52d0b389f",
       "source": "official",
       "sdk_methods": [
         "PublishView",
@@ -15629,7 +16887,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "a37eb067b338fb7f45454bf7621a4b9706ff56bf94d8e98cd6f6f75446b874dc",
+      "source_hash": "6db327a036b2870976cef7550e0dd33abed4a812701d684405ddf038645706f5",
       "source": "official",
       "sdk_methods": [
         "PushView",
@@ -15671,7 +16929,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "1ae199079df08772f63935bdbfa8b6f9ef14f598dfad65d5a4acdec431c9f70e",
+      "source_hash": "c8e009f7a6af50d54c0cbdb78bbb60df221ef80b05adb204fb163d29f9f12605",
       "source": "official",
       "sdk_methods": [
         "UpdateView",
@@ -15716,7 +16974,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "c32d3f46db0a1fcb6528a97af4ce376394c805908dda7dab913cf46a0494a291",
+      "source_hash": "ff667473cdf98f484899262fcaff5e4672f41b78fee9abfb3311f5b10aaa12e5",
       "source": "official",
       "sdk_methods": [
         "WorkflowsFeaturedAdd"
@@ -15754,7 +17012,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "d3c562b7230a144ff3efdb330e931c4093f223ecb984b84d5f8148c57a92728e",
+      "source_hash": "2fd36e22f0e1898650c1abb23565e4d22184b353f572053549ee04c962eab850",
       "source": "official",
       "sdk_methods": [
         "WorkflowsFeaturedList"
@@ -15798,7 +17056,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "f231e25bbe6ac8bbf39762ad15cac76786128150fb4e66c829dd8c15eca44d65",
+      "source_hash": "b4a385c6c842483407d8f18e824ac5b39df267d0d65ece448ed3cf784f343209",
       "source": "official",
       "sdk_methods": [
         "WorkflowsFeaturedRemove"
@@ -15842,7 +17100,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "3187be13608fd3829578f1dcd2667ae67e186deec78e906badb50522c1bcb284",
+      "source_hash": "e2536e11d014be9a9a8bb4c1420b8522afbe3dc9da2fcfe1cf14dc5c1f7e219d",
       "source": "official",
       "sdk_methods": [
         "WorkflowsFeaturedSet"
@@ -15893,7 +17151,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "580e8234a96deaa22545a0c28e8b987e4fccb3e87a4b165ca8cec8604ac2c942",
+      "source_hash": "11ab86c7dfba258404093bceb45bae297da5c85df557ba69f922d27816bba2c6",
       "source": "official",
       "sdk_methods": [
         "WorkflowsTriggersPermissionsAdd"
@@ -15928,7 +17186,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "0a0fbd40ed89602b5a16cd605bc5935511acd6377cbce4bb7e97f28f7bd37173",
+      "source_hash": "6a778354ecf832e40db4da5951b9d766f750b6c1fcee32e395bee662d06fa6b8",
       "source": "official",
       "sdk_methods": [
         "WorkflowsTriggersPermissionsList"
@@ -15979,7 +17237,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "2976f074fce925f18ef2ed608a9adc97e999213112a7a31e090a1b2dae244167",
+      "source_hash": "6492251b9a7cba261118a5dca09e2813023be60cc521bd0dfa4ff4471289f0ab",
       "source": "official",
       "sdk_methods": [
         "WorkflowsTriggersPermissionsRemove"
@@ -16036,7 +17294,7 @@
       ],
       "authentication": "bearer",
       "response_format": "json",
-      "source_hash": "5855ee9deaf589c931810114a445307909ee59be9417a04b5f66d97b034abdad",
+      "source_hash": "9391a284a8c7709042440077b8b3a81ef47f9ecd45c20d6d6abee5f56ca9a799",
       "source": "official",
       "sdk_methods": [
         "WorkflowsTriggersPermissionsSet"

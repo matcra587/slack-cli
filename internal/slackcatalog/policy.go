@@ -9,7 +9,7 @@ func ApplyPolicy(method *Method) {
 	method.ReadOnly = readOnly[method.Name]
 	method.Authentication = "bearer"
 	method.ResponseFormat = "json"
-	if method.Name == "api.test" {
+	if method.Name == "api.test" || method.Name == "blocks.validate" {
 		method.Authentication = "none"
 	}
 	if strings.HasPrefix(method.Name, "oauth.") || strings.HasPrefix(method.Name, "openid.connect.") {
@@ -20,7 +20,7 @@ func ApplyPolicy(method *Method) {
 		method.Authentication = "configuration"
 		method.UnsupportedReason = "requires a configuration token; generic calls support workspace bearer authentication only"
 	}
-	if method.Name == "apps.connections.open" {
+	if method.Name == "apps.connections.open" || method.Name == "apps.event.authorizations.list" {
 		method.Authentication = "app"
 		method.UnsupportedReason = "requires an app-level token; generic calls support workspace bearer authentication only"
 	}
@@ -46,6 +46,7 @@ func ApplyPolicy(method *Method) {
 }
 
 var sensitive = map[string]bool{
+	"apps.managedInstall":        true,
 	"apps.auth.external.get":     true,
 	"apps.auth.external.delete":  true,
 	"apps.connections.open":      true,
@@ -70,7 +71,11 @@ var deprecated = map[string]bool{
 }
 
 var readOnly = map[string]bool{
+	"admin.analytics.channels.activity":                        true,
+	"admin.analytics.channels.metadata":                        true,
 	"admin.analytics.getFile":                                  true,
+	"admin.analytics.members.activity":                         true,
+	"admin.analytics.members.metadata":                         true,
 	"admin.apps.activities.list":                               true,
 	"admin.apps.approved.list":                                 true,
 	"admin.apps.config.lookup":                                 true,
@@ -113,6 +118,7 @@ var readOnly = map[string]bool{
 	"agents.conversations.listViews":                           true,
 	"api.test":                                                 true,
 	"apps.activities.list":                                     true,
+	"apps.collaborators.list":                                  true,
 	"apps.datastore.bulkGet":                                   true,
 	"apps.datastore.get":                                       true,
 	"apps.datastore.query":                                     true,
@@ -122,6 +128,7 @@ var readOnly = map[string]bool{
 	"assistant.search.info":                                    true,
 	"auth.teams.list":                                          true,
 	"auth.test":                                                true,
+	"blocks.validate":                                          true,
 	"bookmarks.list":                                           true,
 	"bots.info":                                                true,
 	"calls.info":                                               true,
@@ -156,8 +163,12 @@ var readOnly = map[string]bool{
 	"slackLists.download.get":                                  true,
 	"slackLists.items.info":                                    true,
 	"slackLists.items.list":                                    true,
+	"slackbot.feedback.list":                                   true,
+	"slackbot.skillSets.info":                                  true,
+	"slackbot.skillSets.list":                                  true,
 	"slackbot.skills.info":                                     true,
 	"slackbot.skills.list":                                     true,
+	"slackbot.traces.list":                                     true,
 	"stars.list":                                               true,
 	"team.accessLogs":                                          true,
 	"team.billableInfo":                                        true,
@@ -166,6 +177,7 @@ var readOnly = map[string]bool{
 	"team.info":                                                true,
 	"team.preferences.list":                                    true,
 	"team.profile.get":                                         true,
+	"todos.list":                                               true,
 	"usergroups.list":                                          true,
 	"usergroups.users.list":                                    true,
 	"users.conversations":                                      true,
@@ -178,4 +190,26 @@ var readOnly = map[string]bool{
 	"users.profile.get":                                        true,
 	"workflows.featured.list":                                  true,
 	"workflows.triggers.permissions.list":                      true,
+}
+
+// ValidPayload checks mutually exclusive payloads before a preview or request.
+func (method Method) ValidPayload(params map[string]any) bool {
+	if method.Name != "blocks.validate" {
+		return true
+	}
+	count := 0
+	for _, key := range []string{"blocks", "view", "message"} {
+		value, ok := params[key]
+		if !ok {
+			continue
+		}
+		if value == nil {
+			return false
+		}
+		if text, ok := value.(string); ok && strings.TrimSpace(text) == "" {
+			return false
+		}
+		count++
+	}
+	return count == 1
 }

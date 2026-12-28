@@ -4,31 +4,21 @@ import (
 	"testing"
 
 	"github.com/matcra587/slack-cli/internal/ratelimit"
+	"github.com/matcra587/slack-cli/internal/slackcatalog"
 )
 
 func TestTierForMethodUsesSlackEndpointLookup(t *testing.T) {
 	tests := map[string]ratelimit.Tier{
-		"auth.revoke":                  ratelimit.Tier3,
-		"auth.test":                    ratelimit.Tier2,
-		"chat.delete":                  ratelimit.Tier4,
-		"chat.deleteScheduledMessage":  ratelimit.Tier3,
-		"chat.getPermalink":            ratelimit.Tier4,
-		"chat.postMessage":             ratelimit.TierSpecial,
-		"chat.scheduleMessage":         ratelimit.TierSpecial,
-		"chat.scheduledMessages.list":  ratelimit.Tier3,
-		"chat.update":                  ratelimit.Tier4,
-		"conversations.history":        ratelimit.Tier3,
-		"conversations.list":           ratelimit.Tier3,
-		"conversations.replies":        ratelimit.Tier3,
-		"files.completeUploadExternal": ratelimit.Tier4,
-		"files.getUploadURLExternal":   ratelimit.Tier4,
-		"files.info":                   ratelimit.Tier4,
-		"reactions.add":                ratelimit.Tier4,
-		"search.messages":              ratelimit.Tier2,
-		"users.list":                   ratelimit.Tier3,
-		"users.lookupByEmail":          ratelimit.Tier3,
-		"users.profile.set":            ratelimit.Tier3,
-		// Admin-namespace catchall: any unlisted admin.* method maps to Tier1.
+		"auth.test":               ratelimit.TierSpecial,
+		"chat.postMessage":        ratelimit.TierSpecial,
+		"chat.scheduleMessage":    ratelimit.Tier3,
+		"conversations.list":      ratelimit.Tier2,
+		"pins.list":               ratelimit.Tier2,
+		"reactions.add":           ratelimit.Tier3,
+		"reactions.get":           ratelimit.Tier3,
+		"reactions.remove":        ratelimit.Tier2,
+		"users.info":              ratelimit.Tier4,
+		"users.list":              ratelimit.Tier2,
 		"admin.conversations.foo": ratelimit.Tier1,
 		"unknown.method":          ratelimit.TierUnknown,
 	}
@@ -42,46 +32,14 @@ func TestTierForMethodUsesSlackEndpointLookup(t *testing.T) {
 	}
 }
 
-// TestRegistryCoversInvokedMethods is a drift fence: every Slack Web API method
-// slick actually calls (via a slack-go *Context wrapper under internal/cli/)
-// must be registered with a real tier. A new method that lands here but not in
-// methodTiers will throttle naively under TierUnknown, so this test demands an
-// explicit tier-vs-callsite update whenever the surface grows.
-//
-// When you add a new slack-go callsite under internal/cli/, add the method
-// here AND in methodTiers (source: https://docs.slack.dev/reference/methods/<name>).
-func TestRegistryCoversInvokedMethods(t *testing.T) {
-	invoked := []string{
-		"auth.revoke",
-		"auth.test",
-		"chat.delete",
-		"chat.deleteScheduledMessage",
-		"chat.getPermalink",
-		"chat.postMessage",
-		"chat.scheduleMessage",
-		"chat.scheduledMessages.list",
-		"chat.update",
-		"conversations.history",
-		"conversations.info",
-		"conversations.list",
-		"conversations.open",
-		"conversations.replies",
-		"files.completeUploadExternal",
-		"files.getUploadURLExternal",
-		"files.info",
-		"reactions.add",
-		"reactions.get",
-		"reactions.remove",
-		"search.messages",
-		"users.getPresence",
-		"users.info",
-		"users.list",
-		"users.lookupByEmail",
-		"users.profile.set",
-	}
-	for _, method := range invoked {
-		if got := ratelimit.TierForMethod(method); got == ratelimit.TierUnknown {
-			t.Errorf("TierForMethod(%q) = TierUnknown — add it to methodTiers with its canonical Slack tier", method)
+func TestEveryPublishedRateTier(t *testing.T) {
+	tiers := map[string]ratelimit.Tier{"t1": ratelimit.Tier1, "t2": ratelimit.Tier2, "t3": ratelimit.Tier3, "t4": ratelimit.Tier4, "t5": ratelimit.TierSpecial}
+	for _, m := range slackcatalog.All() {
+		if m.RateLimit == "" {
+			continue
+		}
+		if got, want := ratelimit.TierForMethod(m.Name), tiers[m.RateLimit]; want == "" || got != want {
+			t.Errorf("%s: got %s for published tier %s", m.Name, got, m.RateLimit)
 		}
 	}
 }

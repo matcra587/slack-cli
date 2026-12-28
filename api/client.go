@@ -65,8 +65,6 @@ type Client struct {
 	maxResponseBytes int64
 	session          auth.Session
 	throttler        *ratelimit.Throttler
-	throttleGate     chan struct{}
-	noThrottle       bool
 }
 
 // DefaultClient selects SLACK_CLI_DEFAULT_WORKSPACE when set, otherwise the
@@ -117,11 +115,12 @@ func NewClientWithContext(ctx context.Context, opts ClientOptions) (*Client, err
 	if limit == 0 {
 		limit = defaultResponseLimit
 	}
+	throttler := ratelimit.NewThrottler(ratelimit.WithDisabled(opts.NoThrottle))
 	return &Client{
-		Client:   NewSDKClient(value, SDKOptions{HTTPClient: httpClient, APIURL: endpoint, NoThrottle: opts.NoThrottle}),
+		Client:   newSDKClient(value, SDKOptions{HTTPClient: httpClient, APIURL: endpoint}, throttler),
 		endpoint: endpoint, token: value, httpClient: httpClient,
 		maxResponseBytes: limit, session: session,
-		throttler: ratelimit.NewThrottler(), throttleGate: make(chan struct{}, 1), noThrottle: opts.NoThrottle,
+		throttler: throttler,
 	}, nil
 }
 

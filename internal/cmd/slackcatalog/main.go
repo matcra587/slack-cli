@@ -47,15 +47,7 @@ func run() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	client := &http.Client{
-		Timeout: 20 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if req.URL.Scheme != "https" || req.URL.Host != "docs.slack.dev" || len(via) >= 5 {
-				return errors.New("documentation redirect is outside the trusted origin or exceeds the redirect limit")
-			}
-			return nil
-		},
-	}
+	client := documentationClient()
 	if *scopesOnly {
 		source := cmp.Or(*indexURL, "https://docs.slack.dev/reference/scopes.md")
 		return refreshScopes(ctx, client, source, cmp.Or(*output, "internal/slackcatalog/scopes.txt"))
@@ -88,6 +80,18 @@ func run() error {
 		{cmp.Or(*output, "internal/slackcatalog/methods.json"), snapshot},
 		{*coveragePath, coverage},
 	}, os.Rename)
+}
+
+func documentationClient() *http.Client {
+	return &http.Client{
+		Timeout: 20 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if req.URL.Scheme != "https" || req.URL.Host != "docs.slack.dev" || len(via) >= 5 {
+				return errors.New("documentation redirect is outside the trusted origin or exceeds the redirect limit")
+			}
+			return nil
+		},
+	}
 }
 
 func loadMethods(ctx context.Context, client *http.Client, urls []string, directory string) ([]slackcatalog.Method, error) {

@@ -212,6 +212,10 @@ func TestCallRejectsInvalidRequestsBeforeSending(t *testing.T) {
 		{"auth.test", map[string]any{"token": "synthetic"}, nil},
 		{"auth.test", map[string]any{"TOKEN": "synthetic"}, nil},
 		{"conversations.history", nil, nil},
+		{"blocks.validate", nil, nil},
+		{"blocks.validate", map[string]any{"view": nil}, nil},
+		{"blocks.validate", map[string]any{"blocks": "[]", "message": "{}"}, nil},
+		{"apps.event.authorizations.list", map[string]any{"event_context": "event"}, nil},
 		{"oauth.v2.access", nil, nil},
 		{"admin.analytics.getFile", map[string]any{"type": "public_channel"}, nil},
 		{"auth.test", nil, map[string]any{}},
@@ -384,6 +388,9 @@ func TestPublicMethodOmitsClientToken(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, `{"ok":true}`)
 	})
+	if err := client.CallWithContext(t.Context(), "blocks.validate", map[string]any{"blocks": "[]"}, nil); err != nil {
+		t.Fatal(err)
+	}
 	if err := client.CallWithContext(t.Context(), "api.test", nil, nil); err != nil {
 		t.Fatal(err)
 	}

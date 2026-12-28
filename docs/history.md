@@ -175,6 +175,14 @@ decoded by the pinned SDK.
 
 ## Pagination
 
+Slack limits [history](https://docs.slack.dev/reference/methods/conversations.history/)
+and [replies](https://docs.slack.dev/reference/methods/conversations.replies/)
+to one request per minute and 15 messages per page for unlisted external
+apps created or newly installed after May 29, 2025. Internal apps,
+Marketplace-approved apps and earlier installations retain Tier 3.
+Slick uses the published default tier and cannot infer the installation type.
+Respect Slack’s `retry_after_seconds` when a request is rate-limited.
+
 Pass `data.pagination.next_cursor` back as `--cursor` to fetch the next page.
 JSON also repeats pagination in `meta.pagination`. Human output shows the
 same continuation details beneath populated tables and on empty pages,

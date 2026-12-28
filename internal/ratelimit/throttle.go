@@ -29,14 +29,14 @@ func (realClock) Sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// Throttler paces requests and is safe for concurrent Wait calls.
+// Throttler paces requests per method and is safe for concurrent Wait calls.
 // Configure it only through options passed to NewThrottler.
 type Throttler struct {
 	mu        sync.Mutex
 	clock     Clock
 	disabled  bool
 	intervals map[Tier]time.Duration
-	last      map[Tier]time.Time
+	last      map[string]time.Time
 }
 
 type ThrottlerOption func(*Throttler)
@@ -52,7 +52,7 @@ func NewThrottler(opts ...ThrottlerOption) *Throttler {
 			TierSpecial: time.Second,
 			TierUnknown: time.Second,
 		},
-		last: map[Tier]time.Time{},
+		last: map[string]time.Time{},
 	}
 	for _, opt := range opts {
 		opt(t)
@@ -80,10 +80,11 @@ func WithTierInterval(tier Tier, interval time.Duration) ThrottlerOption {
 	}
 }
 
-func (t *Throttler) Wait(ctx context.Context, tier Tier) error {
+func (t *Throttler) Wait(ctx context.Context, method string) error {
 	if t == nil || t.disabled {
-		return nil
+		return ctx.Err()
 	}
+	tier := TierForMethod(method)
 
 	for {
 		if err := ctx.Err(); err != nil {
@@ -93,11 +94,11 @@ func (t *Throttler) Wait(ctx context.Context, tier Tier) error {
 		now := t.clock.Now()
 		interval := t.intervals[tier]
 		remaining := time.Duration(0)
-		if last, ok := t.last[tier]; ok {
+		if last, ok := t.last[method]; ok {
 			remaining = interval - now.Sub(last)
 		}
 		if interval <= 0 || remaining <= 0 {
-			t.last[tier] = now
+			t.last[method] = now
 			t.mu.Unlock()
 			return nil
 		}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -34,7 +35,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 		data := MethodsData{Methods: []slackcatalog.Method{}, Provenance: slackcatalog.Provenance()}
 		for _, method := range slackcatalog.All() {
 			if strings.HasPrefix(strings.ToLower(method.Name), prefix) {
-				data.Methods = append(data.Methods, method)
+				data.Methods = append(data.Methods, cliMethod(method))
 			}
 		}
 		return ctx.WriteResult("api.methods", data)
@@ -46,7 +47,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 		if !ok {
 			return output.WriteCommandError(ctx, output.ValidationCLIError("unknown Slack API method"))
 		}
-		return ctx.WriteResult("api.describe", MethodData{Method: method})
+		return ctx.WriteResult("api.describe", MethodData{Method: cliMethod(method)})
 	}
 	command.AddCommand(methods, describe, newCallCommand(runtime))
 	return command
@@ -74,12 +75,20 @@ func newCallCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	return cmd
 }
 
+func cliMethod(method slackcatalog.Method) slackcatalog.Method {
+	method.UnsupportedReason = unsupported(method)
+	return method
+}
+
 func unsupported(method slackcatalog.Method) string {
 	if method.Deprecated {
 		return "this method is deprecated or retired"
 	}
 	if method.UnsupportedReason != "" {
 		return method.UnsupportedReason
+	}
+	if slices.ContainsFunc(method.Required, credentialKey) {
+		return "requires a credential parameter that the CLI cannot accept"
 	}
 	if method.Authentication != "bearer" && method.Authentication != "none" {
 		return "this authentication flow requires a dedicated command"
@@ -116,6 +125,9 @@ func runCall(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts *callOpti
 	params, err := readParameters(opts.input, opts.fields, runtime.Stdin)
 	if err != nil {
 		return fail(err.Error())
+	}
+	if !method.ValidPayload(params) {
+		return fail("provide exactly one of blocks, view or message")
 	}
 	if opts.paginate && method.Name == "team.accessLogs" {
 		_, limit := params["limit"]

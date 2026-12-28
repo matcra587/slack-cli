@@ -52,6 +52,11 @@ The session reports saved workspace metadata. If your program needs to
 verify the token’s workspace before writing, call `AuthTestContext` and
 compare the returned team ID with the expected ID.
 
+Generic calls and native SDK calls on the same client share
+[per-method pacing](https://docs.slack.dev/apis/web-api/rate-limits/).
+Different clients and CLI processes have independent timers. Slack can
+apply tighter limits to a particular workspace or installation.
+
 Use `ClientOptions.Anonymous` to call public methods without loading saved
 credentials. Only supply an explicit `APIURL` you trust to receive credentials.
 

@@ -320,3 +320,49 @@ func TestGenericCallRejectsAmbiguousRetryAfter(t *testing.T) {
 		})
 	}
 }
+
+func TestBlocksValidateIsAnonymousAndRequiresOnePayload(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		var body map[string]json.RawMessage
+		if r.Method != "POST" || !strings.HasSuffix(r.URL.Path, "/blocks.validate") || r.Header.Get("Authorization") != "" || json.NewDecoder(r.Body).Decode(&body) != nil || len(body) != 1 || string(body["blocks"]) != `[{"type":"divider"}]` {
+			t.Error("unexpected Block Kit validation request")
+		}
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	}))
+	defer server.Close()
+	args := []string{"api", "call", "blocks.validate", "--input=-"}
+	for _, input := range []string{`{}`, `{"view":null}`, `{"blocks":" "}`, `{"blocks":[],"message":{}}`} {
+		result, _, err := run(t, server.URL+"/", input, noCredentials(t), append(args, "--dry-run")...)
+		if err == nil || result["ok"] != false {
+			t.Errorf("preview accepted %s", input)
+		}
+	}
+	for _, input := range []string{`{"view":{}}`, `{"message":{}}`} {
+		if _, _, err := run(t, server.URL+"/", input, noCredentials(t), append(args, "--dry-run")...); err != nil {
+			t.Error(err)
+		}
+	}
+	result, _, err := run(t, server.URL+"/", `{"blocks":[{"type":"divider"}]}`, noCredentials(t), args...)
+	if err != nil || result["ok"] != true || calls.Load() != 1 {
+		t.Fatalf("validation calls=%d, err=%v", calls.Load(), err)
+	}
+}
+
+func TestDiscoveryIdentifiesUnsupportedCredentials(t *testing.T) {
+	for _, name := range []string{"apps.event.authorizations.list", "apps.uninstall", "tooling.tokens.rotate"} {
+		t.Run(name, func(t *testing.T) {
+			result, _, err := run(t, "", "", noCredentials(t), "api", "describe", name)
+			data, _ := result["data"].(map[string]any)
+			method, _ := data["method"].(map[string]any)
+			if reason, _ := method["unsupported_reason"].(string); err != nil || reason == "" {
+				t.Error("missing credential restriction in discovery")
+			}
+			_, _, err = run(t, "", "", noCredentials(t), "api", "call", name, "--force", "--field=event_context=fixture", "--dry-run")
+			if err == nil || !strings.Contains(err.Error(), "unavailable") {
+				t.Errorf("unexpected call result: %v", err)
+			}
+		})
+	}
+}

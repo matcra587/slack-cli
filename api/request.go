@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/matcra587/slack-cli/internal/ratelimit"
 	"github.com/matcra587/slack-cli/internal/slackcatalog"
 	"github.com/matcra587/slack-cli/internal/slackresponse"
 	slackgo "github.com/slack-go/slack"
@@ -57,7 +56,7 @@ func (c *Client) CallWithContext(ctx context.Context, method string, params map[
 	if err != nil {
 		return callError(contract.Name, "invalid_arguments", 0, err)
 	}
-	if err := c.wait(ctx, contract.Name); err != nil {
+	if err := c.throttler.Wait(ctx, contract.Name); err != nil {
 		return err
 	}
 	resp, err := c.httpClient.Do(req)
@@ -122,6 +121,9 @@ func requestContract(name string, params map[string]any) (slackcatalog.Method, e
 		if strings.EqualFold(key, "token") {
 			return slackcatalog.Method{}, callError(method.Name, "token_parameter_forbidden", 0, nil)
 		}
+	}
+	if !method.ValidPayload(params) {
+		return slackcatalog.Method{}, callError(method.Name, "invalid_arguments", 0, nil)
 	}
 	for _, name := range method.Required {
 		value, ok := params[name]
@@ -214,17 +216,4 @@ func decodeResponse(raw []byte, target any) error {
 		return errors.New("slack returned trailing response data")
 	}
 	return nil
-}
-
-func (c *Client) wait(ctx context.Context, method string) error {
-	if c.noThrottle {
-		return ctx.Err()
-	}
-	select {
-	case c.throttleGate <- struct{}{}:
-		defer func() { <-c.throttleGate }()
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	return c.throttler.Wait(ctx, ratelimit.TierForMethod(method))
 }

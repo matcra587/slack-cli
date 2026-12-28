@@ -2,7 +2,6 @@ package message
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/url"
@@ -549,28 +548,16 @@ func validateMessageSource(content string) (string, error) {
 
 // ComposeBlocks converts message content into Slack Block Kit blocks.
 func ComposeBlocks(content string, raw bool, attribution agent.Attribution) ([]slackgo.Block, error) {
+	var blocks []slackgo.Block
+	var err error
 	if raw {
 		if !strings.HasPrefix(strings.TrimSpace(content), "[") {
 			return nil, errors.New("blocks must be a JSON array")
 		}
-		var parsed slackgo.Blocks
-		if err := json.Unmarshal([]byte(content), &parsed); err != nil {
-			// SDK decode errors can quote unreviewed input fields.
-			return nil, errors.New("blocks contain invalid or unsupported Block Kit JSON")
-		}
-		if attribution.Enabled {
-			parsed.BlockSet = append(parsed.BlockSet, blockkit.AttributionBlockWithMessage(attribution.Emoji, attribution.Message))
-		}
-		if err := blockkit.ValidateBlocks(parsed.BlockSet); err != nil {
-			return nil, err
-		}
-		if parsed.BlockSet == nil {
-			parsed.BlockSet = []slackgo.Block{}
-		}
-		return parsed.BlockSet, nil
+		blocks, err = blockkit.DecodeBlocks([]byte(content))
+	} else {
+		blocks, err = blockkit.FromMarkdown(content)
 	}
-
-	blocks, err := blockkit.FromMarkdown(content)
 	if err != nil {
 		return nil, err
 	}
@@ -589,7 +576,7 @@ func MessageOptions(content string, blocks []slackgo.Block, raw bool) []slackgo.
 	var options []slackgo.MsgOption
 	// An explicit empty array clears blocks without replacing existing text.
 	if !raw && (blocks == nil || len(blocks) > 0) {
-		options = append(options, slackgo.MsgOptionText(strings.TrimSpace(content), false))
+		options = append(options, slackgo.MsgOptionText(strings.TrimSpace(content), true))
 	}
 	if blocks != nil {
 		options = append(options, slackgo.MsgOptionBlocks(blocks...))

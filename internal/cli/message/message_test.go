@@ -2,6 +2,7 @@ package message_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -1049,5 +1050,107 @@ func TestMessageSendSparseReceiptDoesNotInventSlackText(t *testing.T) {
 	}
 	if message["ts"] != "1746284582.123456" || message["channel"] != "C123" {
 		t.Fatalf("missing top-level receipt identity: %#v", message)
+	}
+}
+
+func TestOutboundBlockLimits(t *testing.T) {
+	header := func(n int) string {
+		return `[{"type":"header","text":{"type":"plain_text","text":"` + strings.Repeat("界", n) + `"}}]`
+	}
+	md := func(n int) string {
+		return `[{"type":"markdown","text":"A"},{"type":"markdown","text":"` + strings.Repeat("界", n) + `"}]`
+	}
+	table := func(n int) string { return "|A|\n|---|\n|" + strings.Repeat("界", n) + "|" }
+	for _, tc := range []struct {
+		name, input string
+		valid       bool
+	}{
+		{"header limit", header(150), true},
+		{"header long", header(151), false},
+		{"header missing", `[{"type":"header"}]`, false},
+		{"header type", `[{"type":"header","text":{"type":"mrkdwn","text":"a"}}]`, false},
+		{"markdown limit", md(11999), true},
+		{"markdown long", md(12000), false},
+		{"table limit", table(9999), true},
+		{"table long", table(10000), false},
+		{"raw cells", `[{"type":"table","rows":[[{"type":"raw_text","text":"count"},{"type":"raw_number","value":0}]]}]`, true},
+		{"missing number", `[{"type":"table","rows":[[{"type":"raw_number"}]]}]`, false},
+		{"remote file", `[{"type":"file","external_id":"report","source":"remote"}]`, false},
+		{"message mention", `[{"type":"rich_text","elements":[{"type":"rich_text_section","elements":[{"type":"message_mention","channel_id":"C123"}]}]}]`, false},
+		{"context image", `[{"type":"context","elements":[{"type":"image","image_url":"https://example.test"}]}]`, false},
+		{"hosted image", `[{"type":"context","elements":[{"type":"image","slack_file":{"id":"F123"},"alt_text":"report"}]}]`, true},
+		{"accessory image", `[{"type":"section","text":{"type":"plain_text","text":"report"},"accessory":{"type":"image","image_url":"https://example.test"}}]`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := climessage.ComposeBlocks(tc.input, strings.HasPrefix(tc.input, "["), agent.Attribution{})
+			if (err == nil) != tc.valid {
+				t.Fatalf("valid=%v, err=%v", tc.valid, err)
+			}
+		})
+	}
+}
+
+func TestTableNumbersPreserveWireValue(t *testing.T) {
+	for _, tc := range []struct{ input, wire string }{
+		{"0", "0"},
+		{"0.10", "0.1"},
+		{"-1.230e-2", "-0.0123"},
+		{"1e-400000000000000000000", ""},
+		{"1.25e3", "1250"},
+		{"9007199254740992", "9007199254740992"},
+		{"9007199254740993", ""},
+		{"-9007199254740993.0", ""},
+		{"9.007199254740993E15", ""},
+		{"0.10000000000000001", ""},
+		{"1e-400", ""},
+		{"null", ""},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
+				"chat.postMessage": func(testutil.SlackRequest) testutil.SlackResponse {
+					return testutil.JSONResponse(`{"ok":true,"channel":"C123","ts":"1746284582.123456","message":{"type":"message","ts":"1746284582.123456"}}`)
+				},
+				"chat.getPermalink": func(testutil.SlackRequest) testutil.SlackResponse {
+					return testutil.JSONResponse(`{"ok":true,"permalink":"https://example.invalid/test"}`)
+				},
+			})
+			input := `[{"type":"table","rows":[[{"type":"raw_text","text":"Order"}],[{"type":"raw_number","value":` + tc.input + `,"text":"Order number"}]]}]`
+			args := []string{"message", "send", "--channel", "C123", "--blocks", "--no-attribution", "--message", input}
+			for _, preview := range []bool{true, false} {
+				stdout, stderr, err := executeTestRoot(t, workspaceConfig(config.TokenTypeBot), server.BaseURL(), "", append(args, fmt.Sprintf("--dry-run=%t", preview)))
+				result := decodeMessageEnvelope(t, stdout)
+				if stderr != "" {
+					t.Fatalf("unexpected diagnostics: %s", stderr)
+				}
+				sent := server.Requests("chat.postMessage")
+				if tc.wire == "" {
+					if err == nil || result["ok"] != false || !strings.Contains(stdout, `"type":"validation_error"`) || len(sent) != 0 {
+						t.Errorf("dry-run=%t: invalid number accepted, posts=%d", preview, len(sent))
+					}
+					continue
+				}
+				if err != nil || result["ok"] != true {
+					t.Fatalf("dry-run=%t: %v %s", preview, err, stdout)
+				}
+				if preview {
+					if len(sent) != 0 || !strings.Contains(stdout, `"dry_run":true`) {
+						t.Fatal("expected a preview without a post")
+					}
+					continue
+				}
+				if len(sent) != 1 {
+					t.Fatalf("posts=%d, want 1", len(sent))
+				}
+				var blocks []struct {
+					Rows [][]struct{ Value json.RawMessage }
+				}
+				if err := json.Unmarshal([]byte(sent[0].Form.Get("blocks")), &blocks); err != nil {
+					t.Fatal(err)
+				}
+				if len(blocks) != 1 || len(blocks[0].Rows) != 2 || len(blocks[0].Rows[1]) != 1 || string(blocks[0].Rows[1][0].Value) != tc.wire {
+					t.Errorf("expected a table with numeric value %s", tc.wire)
+				}
+			}
+		})
 	}
 }

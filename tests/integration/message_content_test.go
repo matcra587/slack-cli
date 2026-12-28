@@ -256,13 +256,15 @@ func TestBinaryMarkdownLinksUseSlackSyntax(t *testing.T) {
 	binary := buildSlackBinary(t)
 	const source = "**Ready** ~~old~~ [Slack guide](https://docs.slack.dev/) <!channel>"
 	const want = "*Ready* ~old~ <https://docs.slack.dev/|Slack guide> &lt;!channel&gt;"
-	for _, kind := range []string{"inline send", "file reply", "stdin edit"} {
+	for _, kind := range []string{"inline send", "file reply", "stdin edit", "schedule"} {
 		t.Run(kind, func(t *testing.T) {
 			configPath := writeStatusUserConfig(t)
 			var calls atomic.Int32
 			method := "chat.postMessage"
 			if kind == "stdin edit" {
 				method = "chat.update"
+			} else if kind == "schedule" {
+				method = "chat.scheduleMessage"
 			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				current := strings.TrimPrefix(r.URL.Path, "/api/")
@@ -290,9 +292,23 @@ func TestBinaryMarkdownLinksUseSlackSyntax(t *testing.T) {
 				if kind == "stdin edit" && r.PostForm.Get("ts") != "1746284500.000001" {
 					t.Error("wrong edit timestamp")
 				}
-				var blocks []struct{ Text struct{ Text string } }
+				var blocks []struct {
+					Text struct {
+						Text     string
+						Verbatim bool
+					}
+				}
 				if json.Unmarshal([]byte(r.PostForm.Get("blocks")), &blocks) != nil || len(blocks) != 1 || blocks[0].Text.Text != want {
 					t.Error("Markdown was not translated and escaped in the outgoing request")
+				} else if !blocks[0].Text.Verbatim {
+					t.Error("generated text enabled automatic parsing")
+				}
+				if got := r.PostForm.Get("text"); got != strings.Replace(source, "<!channel>", "&lt;!channel&gt;", 1) {
+					t.Errorf("fallback = %q", got)
+				}
+				if kind == "schedule" {
+					writeJSON(w, `{"ok":true,"channel":"C123","scheduled_message_id":"Q123"}`)
+					return
 				}
 				writeJSON(w, `{"ok":true,"channel":"C123","ts":"1746284500.000001","message":{"type":"message","user":"U123","ts":"1746284500.000001","text":"posted"}}`)
 			}))
@@ -300,6 +316,8 @@ func TestBinaryMarkdownLinksUseSlackSyntax(t *testing.T) {
 			args := []string{"message", "send", "--channel=C123", "--message", source}
 			stdin := ""
 			switch kind {
+			case "schedule":
+				args = append(args, "--schedule=90m")
 			case "file reply":
 				path := t.TempDir() + "/message.md"
 				if err := os.WriteFile(path, []byte(source), 0o600); err != nil {

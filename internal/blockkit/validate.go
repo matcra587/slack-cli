@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
+	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	slackgo "github.com/slack-go/slack"
@@ -18,155 +21,228 @@ const (
 	maxContextItems = 10
 	maxTableRows    = 100
 	maxTableColumns = 20
+	maxHeaderText   = 150
+	maxMarkdownText = 12000
+	maxTableText    = 10000
 )
+
+// DecodeBlocks rejects missing or lossy table numbers before sending SDK blocks.
+func DecodeBlocks(input []byte) ([]Block, error) {
+	var parsed slackgo.Blocks
+	if err := json.Unmarshal(input, &parsed); err != nil {
+		return nil, errors.New("blocks contain invalid or unsupported Block Kit JSON")
+	}
+	for _, block := range parsed.BlockSet {
+		if _, ok := block.(*TableBlock); !ok {
+			continue
+		}
+		if err := checkNumberCells(input); err != nil {
+			return nil, err
+		}
+		break
+	}
+	if parsed.BlockSet == nil {
+		return []Block{}, nil
+	}
+	return parsed.BlockSet, nil
+}
+
+func checkNumberCells(input []byte) error {
+	var raw []struct {
+		Rows [][]struct {
+			Type  string
+			Value *json.Number
+		}
+	}
+	if err := json.Unmarshal(input, &raw); err != nil {
+		return errors.New("invalid table cells")
+	}
+	for i, b := range raw {
+		for _, row := range b.Rows {
+			for _, cell := range row {
+				if cell.Type != "raw_number" {
+					continue
+				}
+				if cell.Value == nil {
+					return fmt.Errorf("block %d raw_number value is required", i)
+				}
+				if !preservesTableNumber(*cell.Value) {
+					return fmt.Errorf("block %d raw_number value would lose precision", i)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// Compare decimal values after the SDK's float64 round trip. Slack can
+// receive 0.10 as 0.1, but an order number must never be rounded.
+func preservesTableNumber(number json.Number) bool {
+	value, err := number.Float64()
+	if err != nil {
+		return false
+	}
+	wire := strconv.FormatFloat(value, 'g', -1, 64)
+	if wire == number.String() {
+		return true
+	}
+	digits, scale := decimalParts(number.String())
+	wireDigits, wireScale := decimalParts(wire)
+	return digits == wireDigits && scale == wireScale
+}
+
+func decimalParts(s string) (string, int64) {
+	var exponent int64
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		exponent, _ = strconv.ParseInt(s[i+1:], 10, 64)
+		s = s[:i]
+	}
+	whole, fraction, _ := strings.Cut(strings.TrimPrefix(s, "-"), ".")
+	digits := strings.TrimLeft(whole+fraction, "0")
+	if digits == "" {
+		return "", 0
+	}
+	return strings.TrimRight(digits, "0"), exponent + int64(len(digits)-len(fraction))
+}
+
+// The SDK decodes pointers but also accepts values from constructors.
+func elementValue(element any) any {
+	v := reflect.Indirect(reflect.ValueOf(element))
+	if !v.IsValid() {
+		return nil
+	}
+	return v.Interface()
+}
 
 func ValidateBlocks(blocks []Block) error {
 	if len(blocks) > maxBlocks {
 		return fmt.Errorf("block count exceeds %d", maxBlocks)
 	}
-
-	tableCount := 0
+	var markdown int
+	var table bool
 	for i, block := range blocks {
-		switch b := block.(type) {
-		case *SectionBlock:
-			if b == nil {
-				return fmt.Errorf("block %d is nil", i)
-			}
-			if err := validateSectionBlock(i, b); err != nil {
-				return err
-			}
+		value := elementValue(block)
+		if value == nil {
+			return fmt.Errorf("block %d is nil", i)
+		}
+		if err := validateBlockID(i, block.ID()); err != nil {
+			return err
+		}
+		switch b := value.(type) {
 		case SectionBlock:
 			if err := validateSectionBlock(i, &b); err != nil {
 				return err
 			}
-		case *ContextBlock:
-			if b == nil {
-				return fmt.Errorf("block %d is nil", i)
-			}
-			if err := validateBlockID(i, b.BlockID); err != nil {
-				return err
-			}
-			if len(b.ContextElements.Elements) == 0 {
-				return fmt.Errorf("block %d context elements are required", i)
-			}
-			if len(b.ContextElements.Elements) > maxContextItems {
-				return fmt.Errorf("block %d context elements exceed %d", i, maxContextItems)
-			}
 		case ContextBlock:
-			if err := validateBlockID(i, b.BlockID); err != nil {
-				return err
-			}
-			if len(b.ContextElements.Elements) == 0 {
-				return fmt.Errorf("block %d context elements are required", i)
-			}
-			if len(b.ContextElements.Elements) > maxContextItems {
-				return fmt.Errorf("block %d context elements exceed %d", i, maxContextItems)
-			}
-		case *DividerBlock:
-			if b == nil {
-				return fmt.Errorf("block %d is nil", i)
-			}
-			if err := validateBlockID(i, b.BlockID); err != nil {
+			if err := validateContext(i, b); err != nil {
 				return err
 			}
 		case DividerBlock:
-			if err := validateBlockID(i, b.BlockID); err != nil {
-				return err
-			}
-		case *HeaderBlock:
-			if b == nil {
-				return fmt.Errorf("block %d is nil", i)
-			}
-			if err := validateBlockID(i, b.BlockID); err != nil {
-				return err
-			}
 		case HeaderBlock:
-			if err := validateBlockID(i, b.BlockID); err != nil {
-				return err
+			if b.Text == nil || b.Text.Type != TextTypePlain {
+				return fmt.Errorf("block %d header requires plain_text", i)
 			}
-		case *MarkdownBlock:
-			if b == nil {
-				return fmt.Errorf("block %d is nil", i)
-			}
-			if err := validateBlockID(i, b.BlockID); err != nil {
+			if err := validateTextObject(i, "header", b.Text, maxHeaderText); err != nil {
 				return err
 			}
 		case MarkdownBlock:
-			if err := validateBlockID(i, b.BlockID); err != nil {
-				return err
+			if b.Text == "" {
+				return fmt.Errorf("block %d markdown text is required", i)
 			}
-		case *ImageBlock:
-			if b == nil {
-				return fmt.Errorf("block %d is nil", i)
-			}
-			if err := validateBlockID(i, b.BlockID); err != nil {
-				return err
-			}
-			if b.ImageURL == "" && b.SlackFile == nil {
-				return fmt.Errorf("block %d image_url or slack_file is required", i)
-			}
-			if b.AltText == "" {
-				return fmt.Errorf("block %d alt_text is required", i)
+			markdown += utf8.RuneCountInString(b.Text)
+			if markdown > maxMarkdownText {
+				return fmt.Errorf("markdown blocks exceed %d characters", maxMarkdownText)
 			}
 		case ImageBlock:
-			if err := validateBlockID(i, b.BlockID); err != nil {
+			if err := validateImage(i, b.ImageURL, b.SlackFile, b.AltText); err != nil {
 				return err
-			}
-			if b.ImageURL == "" && b.SlackFile == nil {
-				return fmt.Errorf("block %d image_url or slack_file is required", i)
-			}
-			if b.AltText == "" {
-				return fmt.Errorf("block %d alt_text is required", i)
-			}
-		case *FileBlock:
-			if b == nil {
-				return fmt.Errorf("block %d is nil", i)
-			}
-			if err := validateBlockID(i, b.BlockID); err != nil {
-				return err
-			}
-			if b.ExternalID == "" || b.Source == "" {
-				return fmt.Errorf("block %d file external_id and source are required", i)
 			}
 		case FileBlock:
-			if err := validateBlockID(i, b.BlockID); err != nil {
-				return err
-			}
 			if b.ExternalID == "" || b.Source == "" {
 				return fmt.Errorf("block %d file external_id and source are required", i)
 			}
-		case *TableBlock:
-			if b == nil {
-				return fmt.Errorf("block %d is nil", i)
-			}
-			tableCount++
-			if tableCount > 1 {
-				return fmt.Errorf("messages may contain only one table block")
-			}
-			if err := validateTable(i, b); err != nil {
-				return err
-			}
+			return fmt.Errorf("block %d file blocks cannot be posted directly", i)
 		case TableBlock:
-			tableCount++
-			if tableCount > 1 {
-				return fmt.Errorf("messages may contain only one table block")
+			if table {
+				return errors.New("messages may contain only one table block")
 			}
+			table = true
 			if err := validateTable(i, &b); err != nil {
 				return err
 			}
-		case *RichTextBlock:
-			if b == nil {
-				return fmt.Errorf("block %d is nil", i)
-			}
-			if err := validateBlockID(i, b.BlockID); err != nil {
-				return err
-			}
 		case RichTextBlock:
-			if err := validateBlockID(i, b.BlockID); err != nil {
+			if err := validateMentions(i, b.Elements); err != nil {
 				return err
 			}
 		default:
 			return fmt.Errorf("block %d has unsupported type %T", i, block)
+		}
+	}
+	return nil
+}
+
+func validateContext(index int, b ContextBlock) error {
+	elements := b.ContextElements.Elements
+	if len(elements) == 0 {
+		return fmt.Errorf("block %d context elements are required", index)
+	}
+	if len(elements) > maxContextItems {
+		return fmt.Errorf("block %d context elements exceed %d", index, maxContextItems)
+	}
+	for _, element := range elements {
+		switch e := elementValue(element).(type) {
+		case TextObject:
+			if err := validateTextObject(index, "context", &e, maxSectionText); err != nil {
+				return err
+			}
+		case slackgo.ImageBlockElement:
+			if err := validateImageElement(index, &e); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("block %d context requires text or image elements", index)
+		}
+	}
+	return nil
+}
+
+func validateImageElement(index int, image *slackgo.ImageBlockElement) error {
+	var url string
+	if image.ImageURL != nil {
+		url = *image.ImageURL
+	}
+	return validateImage(index, url, image.SlackFile, image.AltText)
+}
+
+func validateImage(index int, url string, file *slackgo.SlackFileObject, alt string) error {
+	if url == "" && (file == nil || file.ID == "" && file.URL == "") {
+		return fmt.Errorf("block %d image_url or slack_file is required", index)
+	}
+	if alt == "" {
+		return fmt.Errorf("block %d alt_text is required", index)
+	}
+	return nil
+}
+
+func validateMentions(index int, elements []slackgo.RichTextElement) error {
+	for _, element := range elements {
+		var children []slackgo.RichTextSectionElement
+		switch e := elementValue(element).(type) {
+		case slackgo.RichTextSection:
+			children = e.Elements
+		case slackgo.RichTextPreformatted:
+			children = e.Elements
+		case slackgo.RichTextQuote:
+			children = e.Elements
+		case slackgo.RichTextList:
+			if err := validateMentions(index, e.Elements); err != nil {
+				return err
+			}
+		}
+		for _, child := range children {
+			if mention, ok := elementValue(child).(slackgo.RichTextSectionMessageMentionElement); ok && (mention.ChannelID == "" || mention.MessageTimestamp == "") {
+				return fmt.Errorf("block %d message_mention requires channel_id and message_ts", index)
+			}
 		}
 	}
 	return nil
@@ -480,8 +556,10 @@ func validateRawTextObject(index int, label string, text map[string]any, maxLeng
 }
 
 func validateSectionBlock(index int, block *SectionBlock) error {
-	if err := validateBlockID(index, block.BlockID); err != nil {
-		return err
+	if block.Accessory != nil && block.Accessory.ImageElement != nil {
+		if err := validateImageElement(index, block.Accessory.ImageElement); err != nil {
+			return err
+		}
 	}
 	if block.Text == nil && len(block.Fields) == 0 {
 		return fmt.Errorf("block %d section text or fields are required", index)
@@ -526,15 +604,13 @@ func validateBlockID(index int, id string) error {
 }
 
 func validateTable(index int, block *TableBlock) error {
-	if err := validateBlockID(index, block.BlockID); err != nil {
-		return err
-	}
 	if len(block.Rows) == 0 {
 		return fmt.Errorf("block %d table rows are required", index)
 	}
 	if len(block.Rows) > maxTableRows {
 		return fmt.Errorf("block %d table rows exceed %d", index, maxTableRows)
 	}
+	var total int
 	for rowIndex, row := range block.Rows {
 		if len(row) == 0 {
 			return fmt.Errorf("block %d table row %d is empty", index, rowIndex)
@@ -543,15 +619,18 @@ func validateTable(index int, block *TableBlock) error {
 			return fmt.Errorf("block %d table row %d exceeds %d columns", index, rowIndex, maxTableColumns)
 		}
 		for colIndex, cell := range row {
-			valid := false
-			switch typed := cell.(type) {
-			case *slackgo.TableRichTextCell:
-				valid = typed != nil && typed.Type == slackgo.TableCellRichText
+			switch typed := elementValue(cell).(type) {
 			case slackgo.TableRichTextCell:
-				valid = typed.Type == slackgo.TableCellRichText
+				if err := validateMentions(index, typed.Elements); err != nil {
+					return err
+				}
+			case slackgo.TableRawTextCell, slackgo.TableRawNumberCell:
+			default:
+				return fmt.Errorf("block %d table cell %d:%d is invalid", index, rowIndex, colIndex)
 			}
-			if !valid {
-				return fmt.Errorf("block %d table cell %d:%d must be rich_text", index, rowIndex, colIndex)
+			total += utf8.RuneCountInString(tableCellPlain(cell))
+			if total > maxTableText {
+				return fmt.Errorf("block %d table exceeds %d characters", index, maxTableText)
 			}
 		}
 	}

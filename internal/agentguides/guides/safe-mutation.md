@@ -29,7 +29,7 @@ This is not a command — it's the discipline that wraps the mutating workflows.
 
 1.  Preflight: → `discover_destination` (channel known + `is_member=true`) or → `read_history` (right message ts).
 2.  Dry-run: same command with `--dry-run --output=json`; verify payload shape and ts placeholders.
-3.  Real write: drop `--dry-run`, keep `--output=json`, **add the target workflow's per-command confirm flags** (`--force` for → `delete_msg`, `--blocks` when the input is raw Block Kit, etc. — defer to the target's Decide block).
+3.  Keep `--blocks`, workspace, destination, body and `--output=json` identical in both passes. Remove `--dry-run` and add only required confirmation flags such as `--force` for → `delete_msg`. Preview again if any input changes.
 4.  Evidence (for important writes): record returned `data.message.channel`, `data.message.ts`, `data.permalink`, and the dry-run flag value.
 
 ### Workflow checkpoints

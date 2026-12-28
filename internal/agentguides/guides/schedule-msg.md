@@ -37,7 +37,8 @@ Goal: Create, list, or cancel scheduled messages.
 
 *   List (all): `slick message scheduled list --limit <n> --output=json`
 *   List (one channel): `slick message scheduled list --channel <id-or-alias> --limit <n> --output=json`
-*   Next page: `slick message scheduled list --cursor <meta.pagination.next_cursor> --limit <n> --output=json`
+*   Keep the same token and filters across pages. Omit `--channel` throughout for an unfiltered list.
+*   Next page for one channel: `slick message scheduled list --channel <id-or-alias> --cursor <meta.pagination.next_cursor> --limit <n> --output=json`
 *   Cancel: `slick message scheduled delete --channel <raw-channel-id> --scheduled-id <QID> --output=json`
 
 ### Behavior
@@ -75,6 +76,12 @@ Delete:
 *   Pending sends have no `ts` until Slack posts them; correlate on `scheduled_message_id`.
 
 ## Recover
+
+Confirm the intended time zone and check `post_at_iso` in UTC. After an uncertain
+write or exit 8, check pending schedules with the same token before retrying.
+Compare the channel, time and text across all pages. If the scheduled time has
+passed, check the channel too. Absence from history or search does not prove
+that scheduling failed.
 
 | Symptom | Cause | Next |
 |---|---|---|

@@ -126,7 +126,7 @@ They do not clear an existing message. Use an explicit raw `[]` to clear blocks.
 Raw Block Kit is sent as `blocks` without copying the JSON into Slack's `text`
 field. Slack can build notification and screen-reader text from supported blocks;
 see [Slack's accessibility guidance](https://docs.slack.dev/reference/methods/chat.postMessage/).
-Markdown input keeps its readable source as fallback text.
+Markdown input keeps the source as fallback text with Slack control characters escaped.
 
 Raw dry runs show the validated plan in `data.message.blocks`, with no invented
 `data.message.text`. Scheduled raw sends and previews show submitted blocks in
@@ -152,20 +152,21 @@ Markdown converts to Block Kit before posting:
     Slack markers such as `*bold*` and `_italic_` stay unchanged. Inline code
     stays literal. Named links accept HTTP, HTTPS and mailto destinations;
     unsupported or relative targets stay readable text.
-*   **Tables** render as native Block Kit `table` blocks. Slack rejects
-    messages containing more than one table block, so slick errors out
-    rather than truncating.
+*   **Tables** render as native Block Kit `table` blocks. Slick preserves inline
+    code, named links and URL labels. A message can include one table with
+    up to 10,000 characters across its cells. Raw tables support `rich_text`,
+    `raw_text` and `raw_number` cells.
 *   **Unsupported block-level constructs** — lists, blockquotes, fenced
     code, raw HTML — are preserved as readable `section` blocks rather
     than dropped.
-*   **User content is escaped.** Section-block text passes through
+*   **User content is escaped.** Generated sections, notification fallback text
+    and attribution pass through
     [`slack-go/slackutilsx.EscapeMessage`](https://pkg.go.dev/github.com/slack-go/slack/slackutilsx#EscapeMessage)
     before posting: `&` → `&amp;`, `<` → `&lt;`, `>` → `&gt;`. Slack
     sentinels like `<!channel>`, `<@U…>`, `<#C…>`, `<!subteam^…>`, and the
     `<url|label>` link pattern in piped content render as literal text
-    instead of firing mentions or forging links. Markdown blockquotes
-    (`> quoted`) and bare URLs (`https://example.com`) still render
-    correctly — Slack decodes the escapes before mrkdwn parsing.
+    in generated sections. Slick disables automatic parsing in those sections
+    and attribution. Use `[label](https://example.com)` for a clickable link.
 
 !!! tip "Sending intentional mentions / links"
     The escape applies to *every* `< > &` in Markdown source, including

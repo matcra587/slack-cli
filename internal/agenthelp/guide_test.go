@@ -104,6 +104,10 @@ func TestGuideScheduleMsgInvariants(t *testing.T) {
 	requireFragments(t, "schedule_msg", guide,
 		// Listing
 		"slick message scheduled list",
+		"--channel <id-or-alias> --cursor",
+		"same token",
+		"UTC",
+		"exit 8",
 		"meta.pagination.next_cursor",
 		"data.scheduled_messages[].id",
 		// Cancellation
@@ -284,6 +288,7 @@ func TestGuideSafeMutationInvariants(t *testing.T) {
 	requireFragments(t, "safe_mutation", guide,
 		"chat.postMessage",
 		"share proactive throttle state",
+		"Keep `--blocks`",
 		"rate_limit",
 		"--dry-run",
 	)

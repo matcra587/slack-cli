@@ -12,8 +12,6 @@ import (
 	"github.com/gechr/clog"
 	xfilepath "github.com/gechr/x/filepath"
 	"github.com/gechr/x/human"
-	"github.com/matcra587/slack-cli/internal/agent"
-	"github.com/matcra587/slack-cli/internal/blockkit"
 	"github.com/matcra587/slack-cli/internal/cli/cliutil"
 	climessage "github.com/matcra587/slack-cli/internal/cli/message"
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
@@ -163,7 +161,7 @@ func runUpload(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts uploadO
 	if strings.ContainsAny(filename, "\x00\r\n") {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("filename must not contain NUL or line breaks"))
 	}
-	blocks, err := uploadMessageBlocks(opts.Message, opts.Blocks, attribution)
+	blocks, err := climessage.ComposeBlocks(opts.Message, opts.Blocks, attribution)
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
@@ -230,19 +228,6 @@ func runUpload(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts uploadO
 	}
 	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), client, runtime.CacheScope(profile), channel)
 	return ctx.WriteResult("file.upload", data)
-}
-
-func uploadMessageBlocks(message string, raw bool, attribution agent.Attribution) ([]slackgo.Block, error) {
-	if raw {
-		return climessage.ComposeBlocks(message, true, attribution)
-	}
-	if strings.TrimSpace(message) == "" && !attribution.Enabled {
-		return nil, nil
-	}
-	if strings.TrimSpace(message) == "" {
-		return []slackgo.Block{blockkit.AttributionBlockWithMessage(attribution.Emoji, attribution.Message)}, nil
-	}
-	return climessage.ComposeBlocks(message, raw, attribution)
 }
 
 const maxUploadBytes = 1 << 30

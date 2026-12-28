@@ -15,6 +15,7 @@ import (
 	clifile "github.com/matcra587/slack-cli/internal/cli/file"
 	"github.com/matcra587/slack-cli/internal/cli/runtime/runtimetest"
 	"github.com/matcra587/slack-cli/internal/config"
+	"github.com/matcra587/slack-cli/internal/testutil"
 )
 
 func TestMain(m *testing.M) {
@@ -437,5 +438,14 @@ func TestFileUploadKeepsFilenameSeparateFromTitle(t *testing.T) {
 	}
 	if frame.Data.File["name"] != "report.txt" || frame.Data.File["title"] != "Release evidence" {
 		t.Fatalf("file metadata=%v; filename and display title must remain distinct", frame.Data.File)
+	}
+}
+
+func TestUploadRejectsOversizedAttributionBeforeTransfer(t *testing.T) {
+	server := testutil.NewSlackServer(t, nil)
+	stdout, _, err := executeTestRoot(t, workspaceConfig(config.TokenTypeBot), server.BaseURL(), "file",
+		[]string{"file", "upload", "--channel=C123", "--file=-", "--filename=test.txt", "--attribution", "--attribution-message=" + strings.Repeat("x", 3001)})
+	if err == nil || !strings.Contains(stdout, `"type":"validation_error"`) || len(server.Requests("files.getUploadURLExternal")) != 0 {
+		t.Fatalf("upload validation: %.200s, %v", stdout, err)
 	}
 }

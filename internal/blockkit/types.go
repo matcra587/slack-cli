@@ -25,7 +25,7 @@ const (
 )
 
 func MarkdownText(text string) *TextObject {
-	return slackgo.NewTextBlockObject(TextTypeMarkdown, text, false, false)
+	return slackgo.NewTextBlockObject(TextTypeMarkdown, text, false, true)
 }
 
 func PlainText(text string) *TextObject {

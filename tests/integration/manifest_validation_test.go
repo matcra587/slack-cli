@@ -5,6 +5,7 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -307,4 +308,28 @@ func manifestFixture(t *testing.T, binary string) func(string, ...string) (strin
 		}
 		return out.String(), diagnostic.String(), exitCode(err)
 	}
+}
+
+func TestBinaryManifestScopeLimitsAndIdentity(t *testing.T) {
+	run := manifestFixture(t, buildSlackBinary(t))
+	check := func(t *testing.T, want int, args ...string) {
+		t.Helper()
+		out, _, code := run("43210", append([]string{"--type=both", "--output=json"}, args...)...)
+		if code != want || want == 4 && !strings.Contains(out, `"type":"validation_error"`) {
+			t.Fatalf("exit=%d, want %d: %.180s", code, want, out)
+		}
+	}
+	for _, flag := range []string{"--bot-scope=", "--user-scope="} {
+		t.Run(flag, func(t *testing.T) {
+			var args []string
+			for i := range 255 {
+				args = append(args, fmt.Sprintf("%sfuture:read%d", flag, i))
+			}
+			check(t, 0, append(args, args[0])...)
+			check(t, 4, append(args, flag+"future:extra")...)
+		})
+	}
+	t.Run("bot only", func(t *testing.T) { check(t, 4, "--user-scope=chat:write.public", "--user-scope=chat:write") })
+	t.Run("missing dependency", func(t *testing.T) { check(t, 4, "--bot-scope=chat:write.public") })
+	t.Run("bot pair", func(t *testing.T) { check(t, 0, "--bot-scope=chat:write.public", "--bot-scope=chat:write") })
 }

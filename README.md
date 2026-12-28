@@ -37,15 +37,21 @@ In Codex, select `slack-cli` from the same marketplace once that entry is availa
 
 ## Quick start
 
-```sh
-# 1. Generate a Slack app manifest and import it in Slack
-slick manifest template --preset messaging --type user --name slick --output=human > manifest.json
+For a new user app, review the [PKCE and rotation settings](docs/manifest.md#before-importing)
+before importing the manifest. Use the same callback port for both commands.
 
-# 2. Authenticate (OAuth recommended; token modes also supported)
-slick auth login
+```sh
+# Choose an available port and keep this shell open during setup.
+port=43210
+slick manifest template --preset messaging --type user --name slick \
+  --callback-port "$port" --output=human > manifest.json
+
+# Import manifest.json in Slack and set SLACK_CLIENT_ID to the app's client ID.
+slick auth login --workspace default --method oauth --oauth-client-id "$SLACK_CLIENT_ID" \
+  --oauth-callback-port "$port" --scope-preset messaging
 slick auth status
 
-# 3. Send your first message
+# Replace the channel ID before sending
 slick message send --channel C1234567890 --message "Hello from slack-cli"
 ```
 

@@ -227,6 +227,15 @@ To remove previously granted permissions, revoke the old token before authorizin
 
 ### OAuth flow
 
+Slick requests user scopes through a localhost callback. Use the
+[bot installation path](manifest.md#token-types-and-overrides) for bot access.
+With [rotation](https://docs.slack.dev/authentication/using-token-rotation/),
+access tokens last 12 hours. For [PKCE apps](https://docs.slack.dev/authentication/using-pkce/),
+each refresh token expires after 30 days. Successful refresh replaces it.
+If a profile sits unused until its refresh token expires, repeat browser login
+with the original workspace, client ID, callback port and scopes. Use `--force`
+to replace an existing credential once you have checked the profile name.
+
 In human terminal sessions, supporting terminals show sign-in progress and
 the wait for Slack approval in their status area. Status reports use stderr;
 JSON, compact, and redirected output omit them. Cancellation returns the

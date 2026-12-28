@@ -215,6 +215,15 @@ func buildManifest(opts templateOptions) (*generatedManifest, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(botScopes) > 255 || len(userScopes) > 255 {
+		return nil, errors.New("use at most 255 distinct scopes per token type")
+	}
+	if slices.Contains(userScopes, "chat:write.public") {
+		return nil, errors.New("chat:write.public requires a bot token")
+	}
+	if slices.Contains(botScopes, "chat:write.public") && !slices.Contains(botScopes, "chat:write") {
+		return nil, errors.New("chat:write.public also requires chat:write in bot scopes")
+	}
 	var features *generatedFeatures
 	if len(botScopes) > 0 {
 		features = &generatedFeatures{}

@@ -60,16 +60,9 @@ Bot tokens support the bot’s permitted conversations and actions. The
 [manifest presets](manifest.md) list scopes for each token type. `auth.test`
 does not need a separate OAuth scope.
 
-With the app installed:
-
-```sh
-slick auth login
-slick auth status
-```
-
-`auth login` opens a browser for OAuth (a token via stdin / env / file is also
-supported); `auth status` confirms the workspace is wired up. See
-[auth](auth.md) for the full flow.
+For user access, [generate the manifest and sign in with the same callback port](manifest.md#recommended-port-pinning-workflow).
+Run `slick auth status` to verify the saved workspace. For bot access, follow
+the [bot installation and import steps](manifest.md#token-types-and-overrides).
 
 ## Output modes
 

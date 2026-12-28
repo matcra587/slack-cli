@@ -26,6 +26,7 @@ func TestOAuthScopePresetKeepsDefaultAndExplicitOrganizationScopes(t *testing.T)
 			}
 			uri, err := url.Parse(oauthAuthorizeURL(oauthAuthorizeParams{
 				ClientID:      "synthetic-client",
+				RedirectURI:   "http://localhost:43210/callback",
 				State:         "synthetic-state",
 				CodeChallenge: "synthetic-challenge",
 				UserScopes:    want,
@@ -34,6 +35,9 @@ func TestOAuthScopePresetKeepsDefaultAndExplicitOrganizationScopes(t *testing.T)
 				t.Fatal(err)
 			}
 			scopes := strings.Split(uri.Query().Get("user_scope"), ",")
+			if uri.Query().Has("scope") || uri.Query().Get("redirect_uri") != "http://localhost:43210/callback" {
+				t.Fatal("desktop login changed redirect or requested bot scopes")
+			}
 			if !slices.Equal(scopes, want) || uri.Query().Get("state") != "synthetic-state" || uri.Query().Get("code_challenge") != "synthetic-challenge" {
 				t.Fatal("consent scopes or OAuth guards changed")
 			}

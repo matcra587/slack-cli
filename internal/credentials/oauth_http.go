@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/matcra587/slack-cli/internal/slackresponse"
 )
 
 // NewOAuthHTTPClient copies the caller's settings and guards package-level
@@ -50,9 +52,13 @@ func (t oauthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 		return nil, errors.New("slack returned an incomplete OAuth response")
 	}
+	if int64(len(body)) > oauthResponseLimit {
+		return nil, errors.New("slack returned an oversized OAuth response")
+	}
+	if err := slackresponse.Check(body); err != nil {
+		return nil, err
+	}
 	var ack struct {
-		OK          *bool           `json:"ok"`
-		Error       string          `json:"error"`
 		AccessToken string          `json:"access_token"`
 		ExpiresIn   json.RawMessage `json:"expires_in"`
 		AuthedUser  struct {
@@ -60,17 +66,15 @@ func (t oauthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			ExpiresIn   json.RawMessage `json:"expires_in"`
 		} `json:"authed_user"`
 	}
-	if int64(len(body)) > oauthResponseLimit || json.Unmarshal(body, &ack) != nil || ack.OK == nil || (*ack.OK && ack.Error != "") || (!*ack.OK && strings.TrimSpace(ack.Error) == "") {
+	if json.Unmarshal(body, &ack) != nil {
 		return nil, errors.New("slack returned an invalid OAuth response")
 	}
-	if *ack.OK {
-		token := ack.AccessToken
-		if ack.AuthedUser.AccessToken != "" {
-			token = ack.AuthedUser.AccessToken
-		}
-		if token == "" || strings.IndexFunc(token, unicode.IsSpace) >= 0 || !validOAuthExpiry(ack.ExpiresIn) || !validOAuthExpiry(ack.AuthedUser.ExpiresIn) {
-			return nil, errors.New("slack returned invalid OAuth credentials or expiry")
-		}
+	token := ack.AccessToken
+	if ack.AuthedUser.AccessToken != "" {
+		token = ack.AuthedUser.AccessToken
+	}
+	if token == "" || strings.IndexFunc(token, unicode.IsSpace) >= 0 || !validOAuthExpiry(ack.ExpiresIn) || !validOAuthExpiry(ack.AuthedUser.ExpiresIn) {
+		return nil, errors.New("slack returned invalid OAuth credentials or expiry")
 	}
 	response.Body = io.NopCloser(bytes.NewReader(body))
 	return response, nil

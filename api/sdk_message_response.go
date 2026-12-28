@@ -1,60 +1,13 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
-	"io"
-	"net/http"
 	"strings"
-
-	slackgo "github.com/slack-go/slack"
 )
-
-// Require an explicit chat acknowledgement and the identifiers/list data
-// callers need, while preserving the original response for the SDK decoder.
-func guardSDKMessageResponse(req *http.Request, response *http.Response) (*http.Response, error) {
-	if response == nil || response.StatusCode < 200 || response.StatusCode >= 300 {
-		return response, nil
-	}
-	method := sdkResponseMethod(req)
-	switch method {
-	case "chat.postMessage", "chat.update", "chat.delete", "chat.scheduleMessage", "chat.scheduledMessages.list", "chat.deleteScheduledMessage":
-	default:
-		return response, nil
-	}
-	if response.Body == nil {
-		return nil, errors.New("slack returned an empty message response")
-	}
-	body, err := readSDKBody(response.Body)
-	if err != nil {
-		if contextErr := req.Context().Err(); contextErr != nil {
-			return nil, contextErr
-		}
-		return nil, errors.New("slack returned an incomplete message response")
-	}
-	if !validSDKMessageResponse(method, body) {
-		return nil, errors.New("slack returned an invalid message response")
-	}
-	if method == "chat.scheduledMessages.list" {
-		// The SDK's cursor metadata shadows SlackResponse.ResponseMetadata.
-		// Return the native typed failure before that decoder drops messages.
-		var status slackgo.SlackResponse
-		if err := json.Unmarshal(body, &status); err != nil {
-			return nil, errors.New("slack returned an invalid message response")
-		}
-		if !status.Ok {
-			return nil, status.Err()
-		}
-	}
-	response.Body = io.NopCloser(bytes.NewReader(body))
-	return response, nil
-}
 
 func validSDKMessageResponse(method string, body []byte) bool {
 	var data struct {
-		OK               *bool  `json:"ok"`
-		Error            string `json:"error"`
+		Permalink        string `json:"permalink"`
 		Channel          string `json:"channel"`
 		Timestamp        string `json:"ts"`
 		MessageTimestamp string `json:"message_ts"`
@@ -65,16 +18,12 @@ func validSDKMessageResponse(method string, body []byte) bool {
 			PostAt  *int64 `json:"post_at"`
 		} `json:"scheduled_messages"`
 	}
-	if json.Unmarshal(body, &data) != nil || data.OK == nil {
-		return false
-	}
-	if !*data.OK {
-		return strings.TrimSpace(data.Error) != ""
-	}
-	if data.Error != "" {
+	if json.Unmarshal(body, &data) != nil {
 		return false
 	}
 	switch method {
+	case "chat.getPermalink":
+		return strings.TrimSpace(data.Permalink) != ""
 	case "chat.postMessage":
 		return strings.TrimSpace(data.Channel) != "" && (strings.TrimSpace(data.Timestamp) != "" || strings.TrimSpace(data.MessageTimestamp) != "")
 	case "chat.scheduleMessage":

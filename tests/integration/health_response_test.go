@@ -22,6 +22,7 @@ func TestBinaryHealthProbeRequiresAcknowledgementAndRecovers(t *testing.T) {
 		name, body   string
 		status, exit int
 	}{
+		{"duplicate ok", `{"ok":false,"ok":true}`, 200, 5},
 		{"missing", `{}`, 200, 5},
 		{"null", `null`, 200, 5},
 		{"false", `{"ok":false}`, 200, 5},

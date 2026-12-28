@@ -102,7 +102,7 @@ func TestSDKResponseGuardsFollowConfiguredAndNativeAPIPrefixes(t *testing.T) {
 }
 
 func TestSDKDownloadsWithMethodNamesRemainOpaque(t *testing.T) {
-	for _, name := range []string{"report.bin", "reactions.get", "reactions.add", "reactions.remove"} {
+	for _, name := range []string{"report.bin", "reactions.get", "reactions.add", "reactions.remove", "apps.icon.set", "users.setPhoto", "files.remote.add", "files.remote.update"} {
 		t.Run(name, func(t *testing.T) {
 			const token = "xoxb-synthetic-download-routing"
 			payload := []byte{0, 255, '{', '}', '\n'}
@@ -221,7 +221,7 @@ func sdkRoutingResponse(r *http.Request, body string) *http.Response {
 }
 
 func TestSDKMultipartTransfersWithMethodNamesRemainOpaque(t *testing.T) {
-	for _, name := range []string{"upload", "reactions.get", "reactions.add", "reactions.remove"} {
+	for _, name := range []string{"upload", "reactions.get", "reactions.add", "reactions.remove", "apps.icon.set", "users.setPhoto", "files.remote.add", "files.remote.update"} {
 		t.Run(name, func(t *testing.T) {
 			const token = "xoxb-synthetic-transfer-routing"
 			const payload = "Review bundle\x00\xff"

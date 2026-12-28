@@ -113,7 +113,7 @@ func TestBinaryMessageAcknowledgementsFailSafelyAndRecover(t *testing.T) {
 					if acceptedOriginal.Load() != wantApplied || acceptedRecovery.Load() != 0 {
 						t.Fatal("message acknowledgement replayed, rolled back or invented remote state")
 					}
-					assertMessageFailure(t, out, diagnostic, mode, op.command, tc.exit)
+					assertSlackFailure(t, out, diagnostic, mode, op.command, tc.exit)
 					repaired.Store(true)
 					recoveryArgs := append([]string{}, args...)
 					// A fresh target keeps this control from pretending that deletion is idempotent.
@@ -188,14 +188,18 @@ func TestBinaryMessageAcknowledgementsFailSafelyAndRecover(t *testing.T) {
 	}
 }
 
-func assertMessageFailure(t *testing.T, out, diagnostic, mode, command string, exit int) {
+func assertSlackFailure(t *testing.T, out, diagnostic, mode, command string, exit int) {
 	t.Helper()
 	if strings.Contains(out+diagnostic, "synthetic-message-response-canary") || strings.Contains(out+diagnostic, "xoxb-test") {
-		t.Fatal("message response failure leaked private data")
+		t.Fatal("Slack response failure leaked private data")
+	}
+	kind := "server_error"
+	if exit == 1 {
+		kind = "auth_failure"
 	}
 	if mode == "human" {
-		if out != "" || diagnostic == "" {
-			t.Fatal("message human failure used wrong streams")
+		if out != "" || !strings.Contains(diagnostic, "type="+kind) {
+			t.Fatal("human failure lost error type or used the wrong streams")
 		}
 		return
 	}
@@ -212,12 +216,8 @@ func assertMessageFailure(t *testing.T, out, diagnostic, mode, command string, e
 			Exit int `json:"exit_code"`
 		}
 	}
-	kind := "server_error"
-	if exit == 1 {
-		kind = "auth_failure"
-	}
 	if json.Unmarshal([]byte(out), &keys) != nil || len(keys) != 4 || json.Unmarshal([]byte(out), &frame) != nil || frame.OK || string(frame.Data) != "null" || frame.Meta.Command != command || frame.Meta.Exit != exit || len(frame.Errors) != 1 || frame.Errors[0].Type != kind || frame.Errors[0].Exit != exit || diagnostic != "" {
-		t.Fatal("message response lost standard failure frame or streams")
+		t.Fatal("Slack response lost standard failure frame or streams")
 	}
 }
 
@@ -265,7 +265,7 @@ func TestBinaryMessagePayloadsRequireUsableResults(t *testing.T) {
 				if exitCode(err) != 5 || calls.Load() != 1 {
 					t.Fatalf("incomplete chat result reported success or replayed: exit=%d calls=%d", exitCode(err), calls.Load())
 				}
-				assertMessageFailure(t, out, diagnostic, mode, tc.command, 5)
+				assertSlackFailure(t, out, diagnostic, mode, tc.command, 5)
 				after, err := os.ReadFile(path)
 				if err != nil || !bytes.Equal(before, after) {
 					t.Fatal("incomplete chat result changed local configuration")
@@ -382,7 +382,7 @@ func TestBinaryLostPostAcknowledgementReconcilesExactlyOnce(t *testing.T) {
 	if exitCode(err) != 5 || posts.Load() != 1 {
 		t.Fatal("lost acknowledgement was retried or treated as success")
 	}
-	assertMessageFailure(t, out, diag, "json", "message.send", 5)
+	assertSlackFailure(t, out, diag, "json", "message.send", 5)
 	client := slack.New("xoxb-test", slack.OptionAPIURL(server.URL+"/api/"))
 	read := func() []slack.Message {
 		t.Helper()

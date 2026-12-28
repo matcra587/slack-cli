@@ -18,6 +18,7 @@ func TestSDKAuthResponsesRequireExplicitAcknowledgement(t *testing.T) {
 		code               string
 	}{
 		{"identity and scopes", "auth.test", `{"ok":true,"team_id":"T_FIXTURE","user_id":"U_FIXTURE"}`, true, false, ""},
+		{"missing auth identity", "auth.test", `{"ok":true}`, false, false, ""},
 		{"missing auth acknowledgement", "auth.test", `{"team_id":"T_FIXTURE","user_id":"U_FIXTURE"}`, false, false, ""},
 		{"contradictory auth response", "auth.test", `{"ok":true,"error":"invalid_auth"}`, false, false, ""},
 		{"trailing auth data", "auth.test", `{"ok":true}{"private":"synthetic-private-auth-response"}`, false, false, ""},

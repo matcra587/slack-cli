@@ -41,3 +41,33 @@ func TestCallRejectsContradictoryAcknowledgementWithoutReplacingCallerState(t *t
 		t.Fatalf("explicit caller recovery failed: %v", err)
 	}
 }
+
+func TestCallRejectsAmbiguousAcknowledgementsAcrossCatalog(t *testing.T) {
+	var calls int
+	transport := sdkTestRoundTripper(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return sdkRoutingResponse(r, `{"ok":false,"ok":true,"marker":"unconfirmed"}`), nil
+	})
+	client, err := api.NewClient(api.ClientOptions{AuthToken: fixtureToken, HTTPClient: &http.Client{Transport: transport}, NoThrottle: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, method := range api.Methods() {
+		if method.UnsupportedReason != "" || method.Deprecated {
+			continue
+		}
+		t.Run(method.Name, func(t *testing.T) {
+			params := make(map[string]any)
+			for _, name := range method.Required {
+				params[name] = "fixture"
+			}
+			prior := map[string]any{"marker": "prior"}
+			before := calls
+			err := client.CallWithContext(t.Context(), method.Name, params, &prior)
+			failure, ok := errors.AsType[*api.Error](err)
+			if !ok || failure.Code != "invalid_response" || failure.StatusCode != 200 || calls != before+1 || prior["marker"] != "prior" {
+				t.Fatalf("ambiguous reply changed state or request count: calls=%d err=%v", calls-before, err)
+			}
+		})
+	}
+}

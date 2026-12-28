@@ -17,6 +17,9 @@ import (
 
 func callLookup(ctx context.Context, client *slackgo.Client, method string) error {
 	switch method {
+	case "conversations.open":
+		_, _, _, err := client.OpenConversationContext(ctx, &slackgo.OpenConversationParameters{Users: []string{"U1"}})
+		return err
 	case "conversations.info":
 		_, err := client.GetConversationInfoContext(ctx, &slackgo.GetConversationInfoInput{ChannelID: "C1"})
 		return err
@@ -46,6 +49,7 @@ func TestSDKLookupResponsesRequireAcknowledgementAndUsableData(t *testing.T) {
 		method, field, valid string
 		list                 bool
 	}{
+		{"conversations.open", "channel", `{"id":"D1"}`, false},
 		{"conversations.info", "channel", `{"id":"D1","user":"U1","is_im":true}`, false},
 		{"users.info", "user", `{"id":"W1","deleted":true}`, false},
 		{"users.lookupByEmail", "user", `{"id":"U1"}`, false},
@@ -58,6 +62,8 @@ func TestSDKLookupResponsesRequireAcknowledgementAndUsableData(t *testing.T) {
 			valid      bool
 		}{
 			{"valid", `{"ok":true,"` + tc.field + `":` + tc.valid + `}`, true},
+			{"failed with data", `{"ok":false,"` + tc.field + `":` + tc.valid + `}`, false},
+			{"duplicate acknowledgement", `{"ok":false,"ok":true,"` + tc.field + `":` + tc.valid + `}`, false},
 			{"missing acknowledgement", `{"` + tc.field + `":` + tc.valid + `}`, false},
 			{"missing data", `{"ok":true}`, false},
 			{"null data", `{"ok":true,"` + tc.field + `":null}`, false},

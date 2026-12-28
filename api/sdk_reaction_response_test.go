@@ -25,6 +25,7 @@ func TestSDKReactionResponsesFailClosedWithoutReplay(t *testing.T) {
 	}{
 		{name: "add missing ok", method: "reactions.add", body: `{}`},
 		{name: "remove false without error", method: "reactions.remove", body: `{"ok":false}`},
+		{name: "add blank error", method: "reactions.add", body: `{"ok":false,"error":" "}`},
 		{name: "add null ok", method: "reactions.add", body: `{"ok":null}`},
 		{name: "add conflicting acknowledgement", method: "reactions.add", body: `{"ok":true,"error":"invalid_auth"}`},
 		{name: "remove conflicting acknowledgement", method: "reactions.remove", body: `{"ok":true,"error":"invalid_auth"}`},

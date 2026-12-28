@@ -25,6 +25,8 @@ func TestSDKHistoryPreservesDataAndClosesResponse(t *testing.T) {
 			{"missing ack", `{"messages":[]}`, false, false},
 			{"false ack", `{"ok":false,"messages":[]}`, false, false},
 			{"contradictory", `{"ok":true,"error":"private-field-canary","messages":[]}`, false, false},
+			{"null entry", `{"ok":true,"messages":[null]}`, false, false},
+			{"no timestamp", `{"ok":true,"messages":[{"text":"no timestamp"}]}`, false, false},
 			{"missing messages", `{"ok":true}`, false, false},
 			{"private read failure", "", true, false},
 		} {

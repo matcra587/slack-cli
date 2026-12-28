@@ -20,6 +20,7 @@ import (
 
 func TestResolveRejectsInvalidOAuthRefreshBeforeStoring(t *testing.T) {
 	for _, tc := range []struct{ name, body string }{
+		{"duplicate acknowledgement", `{"ok":false,"ok":true,"access_token":"xoxp-synthetic-new"}`},
 		{"missing acknowledgement", `{"access_token":"xoxp-synthetic-new"}`},
 		{"contradictory acknowledgement", `{"ok":true,"error":"invalid_refresh_token","access_token":"xoxp-synthetic-new"}`},
 		{"negative expiry", `{"ok":true,"access_token":"xoxp-synthetic-new","expires_in":-1}`},

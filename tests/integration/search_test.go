@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/matcra587/slack-cli/internal/testutil"
 )
 
 func TestBinarySearchPreservesPagingAndRejectsIncompleteResults(t *testing.T) {
@@ -103,5 +105,34 @@ func TestBinarySearchPreservesPagingAndRejectsIncompleteResults(t *testing.T) {
 				t.Fatal("capped search suggested an invalid next page")
 			}
 		})
+	}
+}
+
+func TestBinarySearchRejectsUnconfirmedMatches(t *testing.T) {
+	binary := buildSlackBinary(t)
+	const page = `"messages":{"matches":[{"text":"unconfirmed","ts":"1746284582.123456"}],"pagination":{"page":1,"page_count":1}}`
+	for _, tc := range []struct {
+		name, fields string
+		exit         int
+	}{
+		{"missing", "", 5},
+		{"false", `"ok":false,`, 5},
+		{"contradictory", `"ok":true,"error":"missing_scope",`, 5},
+		{"permission", `"ok":false,"error":"missing_scope","needed":"search:read",`, 1},
+	} {
+		for _, mode := range []string{"json", "compact", "human"} {
+			t.Run(tc.name+"/"+mode, func(t *testing.T) {
+				server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
+					"search.messages": func(testutil.SlackRequest) testutil.SlackResponse {
+						return testutil.JSONResponse("{" + tc.fields + page + "}")
+					},
+				})
+				out, diag, err := runSlackBinary(t, binary, writeStatusUserConfig(t), server.BaseURL(), "", "lookup", "messages", "--query=review", "--no-throttle", "--output="+mode)
+				if exitCode(err) != tc.exit || len(server.Requests("search.messages")) != 1 || strings.Contains(out+diag, "unconfirmed") {
+					t.Fatalf("unconfirmed search results accepted or replayed: exit=%d want=%d", exitCode(err), tc.exit)
+				}
+				assertSlackFailure(t, out, diag, mode, "lookup.messages", tc.exit)
+			})
+		}
 	}
 }

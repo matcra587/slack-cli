@@ -1,45 +1,12 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
-	"io"
-	"net/http"
 	"net/url"
-	"strings"
 )
-
-// Validate only Web API replies, never multipart uploads or file downloads.
-func guardSDKUploadResponse(req *http.Request, response *http.Response) (*http.Response, error) {
-	if response == nil || response.StatusCode < 200 || response.StatusCode >= 300 {
-		return response, nil
-	}
-	method := sdkResponseMethod(req)
-	if method != "files.getUploadURLExternal" && method != "files.completeUploadExternal" && method != "files.info" {
-		return response, nil
-	}
-	if response.Body == nil {
-		return nil, errors.New("slack returned an empty file response")
-	}
-	body, err := readSDKBody(response.Body)
-	if err != nil {
-		if contextErr := req.Context().Err(); contextErr != nil {
-			return nil, contextErr
-		}
-		return nil, errors.New("slack returned an incomplete file response")
-	}
-	if !validSDKUploadResponse(method, body) {
-		return nil, errors.New("slack returned an invalid file response")
-	}
-	response.Body = io.NopCloser(bytes.NewReader(body))
-	return response, nil
-}
 
 func validSDKUploadResponse(method string, body []byte) bool {
 	var response struct {
-		OK        *bool  `json:"ok"`
-		Error     string `json:"error"`
 		FileID    string `json:"file_id"`
 		UploadURL string `json:"upload_url"`
 		File      *struct {
@@ -49,13 +16,7 @@ func validSDKUploadResponse(method string, body []byte) bool {
 			ID string `json:"id"`
 		} `json:"files"`
 	}
-	if json.Unmarshal(body, &response) != nil || response.OK == nil {
-		return false
-	}
-	if !*response.OK {
-		return strings.TrimSpace(response.Error) != ""
-	}
-	if response.Error != "" {
+	if json.Unmarshal(body, &response) != nil {
 		return false
 	}
 	switch method {

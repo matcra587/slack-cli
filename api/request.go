@@ -15,6 +15,7 @@ import (
 
 	"github.com/matcra587/slack-cli/internal/ratelimit"
 	"github.com/matcra587/slack-cli/internal/slackcatalog"
+	"github.com/matcra587/slack-cli/internal/slackresponse"
 	slackgo "github.com/slack-go/slack"
 )
 
@@ -89,28 +90,11 @@ func (c *Client) CallWithContext(ctx context.Context, method string, params map[
 	if int64(len(raw)) > c.maxResponseBytes {
 		return callError(contract.Name, "response_too_large", resp.StatusCode, nil)
 	}
-	var envelope struct {
-		OK               *bool                    `json:"ok"`
-		Error            string                   `json:"error"`
-		Needed           string                   `json:"needed"`
-		Provided         string                   `json:"provided"`
-		ResponseMetadata slackgo.ResponseMetadata `json:"response_metadata"`
-	}
-	if err := decodeResponse(raw, &envelope); err != nil || envelope.OK == nil {
+	if err := slackresponse.Check(raw); err != nil {
+		if failure, ok := errors.AsType[slackgo.SlackErrorResponse](err); ok {
+			return callError(contract.Name, failure.Err, resp.StatusCode, failure)
+		}
 		return callError(contract.Name, "invalid_response", resp.StatusCode, err)
-	}
-	if *envelope.OK && envelope.Error != "" {
-		return callError(contract.Name, "invalid_response", resp.StatusCode, nil)
-	}
-	if !*envelope.OK {
-		if envelope.Error == "" {
-			return callError(contract.Name, "invalid_response", resp.StatusCode, nil)
-		}
-		slackError := slackgo.SlackErrorResponse{
-			Err: envelope.Error, Needed: envelope.Needed, Provided: envelope.Provided,
-			ResponseMetadata: envelope.ResponseMetadata,
-		}
-		return callError(contract.Name, envelope.Error, resp.StatusCode, slackError)
 	}
 	if response != nil {
 		if err := decodeResponse(raw, target.Interface()); err != nil {

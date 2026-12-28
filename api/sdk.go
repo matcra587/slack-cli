@@ -119,44 +119,7 @@ func (t sdkRateLimitTransport) RoundTrip(req *http.Request) (*http.Response, err
 	if err != nil {
 		return response, err
 	}
-	if call != nil {
-		// An explicit caller redirect policy may change the final URL or
-		// HTTP verb. Validate the original SDK operation's reply contract.
-		req = call.request.WithContext(req.Context())
-	}
-	response, err = guardSDKHTTPRateLimit(response)
-	if err != nil {
-		return response, err
-	}
-	response, err = guardSDKAuthResponse(req, response)
-	if err != nil {
-		return response, err
-	}
-	response, err = guardSDKReactionResponse(req, response)
-	if err != nil {
-		return response, err
-	}
-	response, err = guardSDKUploadResponse(req, response)
-	if err != nil {
-		return response, err
-	}
-	response, err = guardSDKStatusResponse(req, response)
-	if err != nil {
-		return response, err
-	}
-	response, err = guardSDKMessageResponse(req, response)
-	if err != nil {
-		return response, err
-	}
-	response, err = guardSDKHistoryResponse(req, response)
-	if err != nil {
-		return response, err
-	}
-	response, err = guardSDKOrganizationResponse(req, response)
-	if err != nil {
-		return nil, err
-	}
-	return guardSDKLookupResponse(req, response)
+	return guardSDKHTTPRateLimit(response)
 }
 
 func sdkRetryConfig() slackgo.RetryConfig {

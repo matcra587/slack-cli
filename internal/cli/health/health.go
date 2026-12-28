@@ -17,6 +17,7 @@ import (
 
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
+	"github.com/matcra587/slack-cli/internal/slackresponse"
 	slackgo "github.com/slack-go/slack"
 	"github.com/spf13/cobra"
 )
@@ -41,12 +42,6 @@ type Client struct {
 type apiTestData struct {
 	OK   bool           `json:"ok"`
 	Args map[string]any `json:"args,omitempty"`
-}
-
-type apiTestResponse struct {
-	slackgo.SlackResponse
-	Acknowledged *bool          `json:"ok"`
-	Args         map[string]any `json:"args,omitempty"`
 }
 
 type currentResponse struct {
@@ -306,18 +301,18 @@ func (c Client) APITest(ctx context.Context) (apiTestData, error) {
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	var response apiTestResponse
-	if err := c.doJSON(req, &response); err != nil {
+	body, err := c.readBody(req)
+	if err != nil {
 		return apiTestData{}, fmt.Errorf("call api.test: %w", err)
 	}
-	if response.Acknowledged == nil || (!*response.Acknowledged && strings.TrimSpace(response.Error) == "") || (*response.Acknowledged && response.Error != "") {
-		return apiTestData{}, errors.New("invalid api.test acknowledgement")
-	}
-	response.Ok = *response.Acknowledged
-	if err := response.Err(); err != nil {
+	if err := slackresponse.Check(body); err != nil {
 		return apiTestData{}, err
 	}
-	return apiTestData{OK: response.Ok, Args: response.Args}, nil
+	var response apiTestData
+	if json.Unmarshal(body, &response) != nil {
+		return apiTestData{}, errors.New("invalid api.test response")
+	}
+	return response, nil
 }
 
 func (c Client) Current(ctx context.Context) (currentResponse, error) {
@@ -362,31 +357,39 @@ func validIncidentList(incidents []rawIncident) bool {
 	return true
 }
 
-func (c Client) doJSON(req *http.Request, out any) error {
+func (c Client) readBody(req *http.Request) ([]byte, error) {
 	client := c.HTTPClient
 	if client == nil {
 		client = &http.Client{}
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusTooManyRequests {
-		return rateLimitError{retryAfterSeconds: retryAfterSeconds(resp.Header.Values("Retry-After"))}
+		return nil, rateLimitError{retryAfterSeconds: retryAfterSeconds(resp.Header.Values("Retry-After"))}
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return slackgo.StatusCodeError{Code: resp.StatusCode}
+		return nil, slackgo.StatusCodeError{Code: resp.StatusCode}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
 		if contextErr := req.Context().Err(); contextErr != nil {
-			return contextErr
+			return nil, contextErr
 		}
-		return errors.New("incomplete health response")
+		return nil, errors.New("incomplete health response")
 	}
 	if len(body) > maxResponseBytes {
-		return errors.New("health response exceeds size limit")
+		return nil, errors.New("health response exceeds size limit")
+	}
+	return body, nil
+}
+
+func (c Client) doJSON(req *http.Request, out any) error {
+	body, err := c.readBody(req)
+	if err != nil {
+		return err
 	}
 	if bytes.Equal(bytes.TrimSpace(body), []byte("null")) {
 		return errors.New("missing health response")

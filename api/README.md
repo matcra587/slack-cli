@@ -38,10 +38,22 @@ The embedded `slack.Client`, also available through `client.SDK()`, provides the
 typed methods supported by the pinned Slack SDK. `Methods` and `LookupMethod`
 expose the method catalog without authentication or network access.
 
+Slick checks the Web API acknowledgement before exposing a result. It rejects
+missing or contradictory acknowledgements and duplicate JSON keys. Typed calls
+also check the data that later steps depend on, such as the channel ID from
+`conversations.open`. If a write returns an invalid response, verify its effect
+in Slack before retrying.
+
+Check the error even when a typed method returns data. For example, a partial
+invitation failure can return both a channel and per-user errors. When the
+SDK would discard rejection details, Slick preserves them in
+`slack.SlackErrorResponse`. In that case the SDK's warning callback may not
+run. Check `ResponseMetadata.Warnings` on the error for Slack's warning list.
+
 For a custom native SDK endpoint, prefer `SDKOptions.APIURL` when calling
 `NewSDKClient`. It keeps endpoint-aware pacing for multipart API methods.
-A native `slack.OptionAPIURL` override is opaque: form, JSON, and GET API calls
-retain pacing, while multipart pacing requires canonical `/api/<method>` paths.
+With a native `slack.OptionAPIURL` override, multipart pacing and response
+checks require canonical `/api/<method>` paths.
 File transfers keep their separate byte-stream contract. Explicit
 `slack.OptionHTTPClient` overrides retain the native SDK's precedence.
 
@@ -62,11 +74,12 @@ Use `errors.As` with `*api.Error` for a safe error summary, with a
 `*slack.RateLimitedError` for rate limits. Unwrapped causes can contain remote
 or transport diagnostics; review them before logging.
 
-Responses are limited to 8 MiB by default. Set `MaxResponseBytes` to adjust this
-limit. `HTTPClient` is copied without changing the caller's transport, cookie
-jar, or timeout; a positive `Timeout` overrides the copied timeout. Redirects
-are rejected to prevent credential forwarding. Custom API URLs require HTTPS,
-except explicit loopback HTTP URLs for fixtures.
+Slick limits Web API JSON responses to 8 MiB by default.
+`MaxResponseBytes` adjusts the limit for generic calls. Slick copies
+`HTTPClient` and preserves the caller's transport, cookie jar and timeout.
+A positive `Timeout` overrides the copied timeout. Slick rejects redirects
+to prevent credential forwarding. Custom API URLs require HTTPS, except
+explicit loopback HTTP URLs for fixtures.
 
 Generic calls reject unknown or deprecated methods, binary responses, and
 methods requiring OAuth, configuration, or app-token authentication. Methods

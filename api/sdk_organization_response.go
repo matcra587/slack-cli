@@ -1,57 +1,12 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
-	"io"
-	"net/http"
 	"strings"
-
-	slack "github.com/slack-go/slack"
 )
-
-// The native SDK accepts missing acknowledgement fields and missing result
-// collections. Reject them before a task can report an empty success.
-func guardSDKOrganizationResponse(req *http.Request, response *http.Response) (*http.Response, error) {
-	method := sdkResponseMethod(req)
-	switch method {
-	case "dnd.info", "dnd.teamInfo", "dnd.setSnooze", "dnd.endSnooze", "dnd.endDnd", "pins.add", "pins.remove", "pins.list", "bookmarks.add", "bookmarks.edit", "bookmarks.remove", "bookmarks.list":
-	default:
-		return response, nil
-	}
-	if response == nil || response.StatusCode < 200 || response.StatusCode >= 300 {
-		return response, nil
-	}
-	if response.Body == nil {
-		return nil, errors.New("slack returned an empty response")
-	}
-	body, err := readSDKBody(response.Body)
-	if err != nil {
-		return nil, errors.New("slack returned an incomplete or oversized response")
-	}
-	if !validSDKOrganizationResponse(method, body) {
-		return nil, errors.New("slack returned an invalid response")
-	}
-	// ListPinsContext turns Slack errors into plain strings. Preserve typed scope
-	// and permission diagnostics before that lossy SDK projection takes place.
-	if method == "pins.list" {
-		var ack slack.SlackResponse
-		if err = json.Unmarshal(body, &ack); err != nil {
-			return nil, err
-		}
-		if err = ack.Err(); err != nil {
-			return nil, err
-		}
-	}
-	response.Body = io.NopCloser(bytes.NewReader(body))
-	return response, nil
-}
 
 func validSDKOrganizationResponse(method string, body []byte) bool {
 	var value struct {
-		OK        *bool                       `json:"ok"`
-		Error     string                      `json:"error"`
 		DND       *bool                       `json:"dnd_enabled"`
 		Snooze    *bool                       `json:"snooze_enabled"`
 		Users     *map[string]json.RawMessage `json:"users"`
@@ -65,13 +20,7 @@ func validSDKOrganizationResponse(method string, body []byte) bool {
 			Channel string `json:"channel_id"`
 		} `json:"bookmark"`
 	}
-	if json.Unmarshal(body, &value) != nil || value.OK == nil {
-		return false
-	}
-	if !*value.OK {
-		return strings.TrimSpace(value.Error) != ""
-	}
-	if value.Error != "" {
+	if json.Unmarshal(body, &value) != nil {
 		return false
 	}
 	switch method {

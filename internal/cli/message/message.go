@@ -462,6 +462,9 @@ func resolveMessageUserIDs(ctx context.Context, client *slackgo.Client, users []
 		if err != nil {
 			return nil, err
 		}
+		if resolved == nil || strings.TrimSpace(resolved.ID) == "" {
+			return nil, errors.New("slack returned no user ID")
+		}
 		out = append(out, resolved.ID)
 	}
 	return out, nil
@@ -481,6 +484,9 @@ func openMessageUserChannel(ctx context.Context, client *slackgo.Client, teamID 
 	})
 	if err != nil {
 		return "", err
+	}
+	if opened == nil || strings.TrimSpace(opened.ID) == "" {
+		return "", errors.New("slack returned no conversation ID")
 	}
 	return opened.ID, nil
 }

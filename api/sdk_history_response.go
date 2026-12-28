@@ -1,53 +1,43 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
-	"io"
-	"net/http"
 	"strings"
 )
 
-// The SDK replies helper discards Slack's acknowledgement. Validate it before
-// decoding, preserving explicit empty pages and the original response bytes.
-func guardSDKHistoryResponse(req *http.Request, response *http.Response) (*http.Response, error) {
-	if response == nil || response.StatusCode < 200 || response.StatusCode >= 300 {
-		return response, nil
+type messageIdentity struct {
+	Timestamp string `json:"ts"`
+}
+
+func validMessageList(messages []messageIdentity) bool {
+	if messages == nil {
+		return false
 	}
-	switch sdkResponseMethod(req) {
-	case "conversations.history", "conversations.replies":
-	default:
-		return response, nil
-	}
-	if response.Body == nil {
-		return nil, errors.New("slack returned an empty history response")
-	}
-	body, err := readSDKBody(response.Body)
-	if err != nil {
-		if contextErr := req.Context().Err(); contextErr != nil {
-			return nil, contextErr
+	for _, message := range messages {
+		if strings.TrimSpace(message.Timestamp) == "" {
+			return false
 		}
-		return nil, errors.New("slack returned an incomplete history response")
 	}
-	if !validSDKHistoryResponse(body) {
-		return nil, errors.New("slack returned an invalid history response")
-	}
-	response.Body = io.NopCloser(bytes.NewReader(body))
-	return response, nil
+	return true
 }
 
 func validSDKHistoryResponse(body []byte) bool {
 	var data struct {
-		OK       *bool             `json:"ok"`
-		Error    string            `json:"error"`
-		Messages []json.RawMessage `json:"messages"`
+		Messages []messageIdentity `json:"messages"`
 	}
-	if json.Unmarshal(body, &data) != nil || data.OK == nil {
-		return false
+	return json.Unmarshal(body, &data) == nil && validMessageList(data.Messages)
+}
+
+func validSDKSearchResponse(method string, body []byte) bool {
+	var data struct {
+		Messages struct {
+			Matches []messageIdentity `json:"matches"`
+		} `json:"messages"`
+		Files struct {
+			Matches []lookupIdentity `json:"matches"`
+		} `json:"files"`
 	}
-	if !*data.OK {
-		return strings.TrimSpace(data.Error) != ""
-	}
-	return data.Error == "" && data.Messages != nil
+	return json.Unmarshal(body, &data) == nil &&
+		(method == "search.files" || validMessageList(data.Messages.Matches)) &&
+		(method == "search.messages" || validLookupList(data.Files.Matches))
 }

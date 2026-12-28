@@ -21,8 +21,6 @@ type sdkCallKey struct{}
 
 type sdkCall struct {
 	method    string
-	guarded   bool
-	request   *http.Request
 	pacing    sync.Once
 	pacingErr error
 }
@@ -45,11 +43,15 @@ func newSDKHTTPClient(client *http.Client, baseURL string) *sdkHTTPClient {
 }
 
 func (c *sdkHTTPClient) Do(req *http.Request) (*http.Response, error) {
-	if method, guarded := c.classify(req); method != "" {
-		call := &sdkCall{method: method, guarded: guarded, request: req}
-		req = req.WithContext(context.WithValue(req.Context(), sdkCallKey{}, call))
+	method, guarded := c.classify(req)
+	if method != "" {
+		req = req.WithContext(context.WithValue(req.Context(), sdkCallKey{}, &sdkCall{method: method}))
 	}
-	return c.client.Do(req)
+	response, err := c.client.Do(req)
+	if err != nil || !guarded {
+		return response, err
+	}
+	return guardSDKResponse(req, method, response)
 }
 
 var sdkMethodNameRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$`)
@@ -66,28 +68,32 @@ func (c *sdkHTTPClient) classify(req *http.Request) (string, bool) {
 	bearer := strings.HasPrefix(req.Header.Get("Authorization"), "Bearer ")
 	known := c.endpoint != nil && strings.EqualFold(req.URL.Scheme, c.endpoint.Scheme) &&
 		strings.EqualFold(req.URL.Host, c.endpoint.Host) && req.URL.Path == c.endpoint.Path+method
+	guarded := method != "admin.analytics.getFile"
 	switch req.Method {
 	case http.MethodGet:
 		// SDK GET Web API calls set a form content type; raw downloads do not.
 		if mediaType == "application/x-www-form-urlencoded" && bearer {
-			return method, false
+			return method, guarded
 		}
 	case http.MethodPost:
 		switch mediaType {
 		case "application/x-www-form-urlencoded":
 			if known || sdkFormHasToken(req) {
-				return method, true
+				return method, guarded
 			}
 		case "application/json":
 			if known || bearer {
-				return method, true
+				return method, guarded
 			}
 		case "multipart/form-data":
-			// Native multipart methods at the configured endpoint retain
-			// pacing, but transfer replies have no Web API envelope contract.
-			// Also retain canonical /api/ pacing for opaque native overrides.
+			// Transfer destinations can end in a Web API method name.
 			if known || (req.URL.Path == "/api/"+method && bearer) {
-				return method, false
+				switch method {
+				case "apps.icon.set", "users.setPhoto", "files.remote.add", "files.remote.update":
+					return method, true
+				default:
+					return method, false
+				}
 			}
 		}
 	}
@@ -118,13 +124,6 @@ func sdkFormHasToken(req *http.Request) bool {
 			return false
 		}
 	}
-}
-
-func sdkResponseMethod(req *http.Request) string {
-	if call, ok := req.Context().Value(sdkCallKey{}).(*sdkCall); ok && call.guarded {
-		return call.method
-	}
-	return ""
 }
 
 func readSDKBody(body io.ReadCloser) ([]byte, error) {

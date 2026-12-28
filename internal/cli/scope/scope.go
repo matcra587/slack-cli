@@ -7,6 +7,7 @@ import (
 
 	xstrings "github.com/gechr/x/strings"
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
+	"github.com/matcra587/slack-cli/internal/slackresponse"
 	slackgo "github.com/slack-go/slack"
 )
 
@@ -35,6 +36,9 @@ func Require(ctx context.Context, client *slackgo.Client, teamID string, require
 	}
 	auth, err := client.AuthTestContext(ctx)
 	if err != nil {
+		if teamID != "" && errors.Is(err, slackresponse.ErrMissingIdentity) {
+			return slackgo.SlackErrorResponse{Err: "workspace_mismatch"}
+		}
 		if teamID != "" {
 			return err
 		}

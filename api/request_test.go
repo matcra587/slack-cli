@@ -126,6 +126,9 @@ func TestCallFailuresPreservePriorState(t *testing.T) {
 	for _, tc := range []struct{ name, body string }{
 		{"empty response", ""},
 		{"truncated response", `{"ok":true,"count":`},
+		{"duplicate ok", `{"ok":false,"ok":true,"count":3}`},
+		{"malformed scope details", `{"ok":true,"needed":17}`},
+		{"malformed response metadata", `{"ok":true,"response_metadata":{"next_cursor":false}}`},
 		{"missing ok", `{"count":3}`},
 		{"null ok", `{"ok":null}`},
 		{"invalid ok", `{"ok":"true"}`},

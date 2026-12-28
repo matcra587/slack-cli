@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	cliapi "github.com/matcra587/slack-cli/internal/cli/api"
+	"github.com/matcra587/slack-cli/internal/cli/output"
 	"github.com/matcra587/slack-cli/internal/cli/runtime"
 	"github.com/matcra587/slack-cli/internal/cli/runtime/runtimetest"
 	"github.com/matcra587/slack-cli/internal/config"
@@ -108,6 +110,36 @@ func TestDryRunDoesNotResolveCredentialsOrCallAPI(t *testing.T) {
 	}
 }
 
+func TestPaddedCredentialKeysFailBeforeRequests(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	}))
+	defer server.Close()
+	for _, tc := range []struct{ name, input, field string }{
+		{"leading field", `{}`, " token=fixture-secret"},
+		{"trailing field", `{}`, "api-key\t=fixture-secret"},
+		{"input", `{" Authorization ":"fixture-secret"}`, "user=U1"},
+		{"nested input", `{"metadata":[{"\tClient_Secret\n":"fixture-secret"}]}`, "user=U1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, preview := range []bool{true, false} {
+				args := []string{"api", "call", "users.info", "--input=-", "--field=user=U1", "--field", tc.field}
+				if preview {
+					args = append(args, "--dry-run")
+				}
+				result, stderr, err := run(t, server.URL+"/", tc.input, nil, args...)
+				failure, ok := errors.AsType[output.CommandError](err)
+				if !ok || failure.CLIError.ExitCode != 4 || result["ok"] != false || stderr != "" ||
+					strings.Contains(fmt.Sprint(result, stderr, err), "fixture-secret") || requests.Load() != 0 {
+					t.Fatalf("preview=%v: expected a redacted validation failure without requests", preview)
+				}
+			}
+		})
+	}
+}
+
 func TestCallsPreserveHTTPContractAndJSONValues(t *testing.T) {
 	for _, method := range []string{"users.info", "chat.postMessage"} {
 		t.Run(method, func(t *testing.T) {
@@ -129,7 +161,7 @@ func TestCallsPreserveHTTPContractAndJSONValues(t *testing.T) {
 					if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
 						t.Error(err)
 					}
-					if body["unfurl_links"] != false || body["zero"] != float64(0) || body["metadata"] != nil || len(body["blocks"].([]any)) != 0 {
+					if body["unfurl_links"] != false || body["zero"] != float64(0) || body["metadata"] != nil || len(body["blocks"].([]any)) != 0 || body[" label "] != "unchanged" {
 						t.Errorf("JSON values lost: %#v", body)
 					}
 					if body["thread_ts"] != "1746284582.123456" {
@@ -145,7 +177,7 @@ func TestCallsPreserveHTTPContractAndJSONValues(t *testing.T) {
 				args = append(args, "--field", "user=U1")
 			} else {
 				args = append(args, "--force", "--input=-", "--field", "thread_ts=earlier", "-e", "thread_ts=1746284582.123456")
-				input = `{"channel":"C1","text":"fixture","blocks":[],"unfurl_links":false,"zero":0,"metadata":null,"thread_ts":"initial"}`
+				input = `{"channel":"C1","text":"fixture","blocks":[],"unfurl_links":false,"zero":0,"metadata":null," label ":"unchanged","thread_ts":"initial"}`
 			}
 			result, stderr, err := run(t, server.URL+"/", input, nil, args...)
 			if err != nil || result["ok"] != true || requests.Load() != 1 || stderr != "" {

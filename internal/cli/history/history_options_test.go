@@ -3,10 +3,12 @@ package history_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	clihistory "github.com/matcra587/slack-cli/internal/cli/history"
+	"github.com/matcra587/slack-cli/internal/cli/output"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
 	"github.com/matcra587/slack-cli/internal/cli/runtime/runtimetest"
 	"github.com/matcra587/slack-cli/internal/config"
@@ -27,6 +29,37 @@ func TestHistoryRejectsInt64ReplyLimitBeforeAuth(t *testing.T) {
 	output, diagnostic, err := runtimetest.Run(t, root, args, stdout, stderr)
 	if err == nil || diagnostic != "" || !strings.Contains(output, `"exit_code":4`) || !strings.Contains(output, `"data":null`) {
 		t.Fatalf("invalid flags did not return the validation envelope: err=%v stdout=%s stderr=%s", err, output, diagnostic)
+	}
+}
+
+func TestHistoryOpaqueFiltersPreserveSlackValidation(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	for _, tc := range []struct {
+		code, cursor, oldest, latest string
+	}{
+		{"invalid_cursor", "raw+/=cursor", "1746284582.000001", "1746284582.000002"},
+		{"invalid_ts_oldest", "page+1", "bad/oldest", "1746284582.000002"},
+		{"invalid_ts_latest", "page+2", "1746284582.000001", "bad/latest"},
+		{"invalid_ts_latest", "page+3", "1746284582.000002", "1746284582.000001"},
+	} {
+		t.Run(tc.code+"/"+tc.cursor, func(t *testing.T) {
+			const method = "conversations.history"
+			server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
+				method: func(req testutil.SlackRequest) testutil.SlackResponse {
+					if req.Form.Get("cursor") != tc.cursor || req.Form.Get("oldest") != tc.oldest || req.Form.Get("latest") != tc.latest {
+						t.Error("history altered opaque filters")
+					}
+					return testutil.JSONResponse(`{"ok":false,"error":"` + tc.code + `"}`)
+				},
+			})
+			args := []string{"history", "list", "--channel=C123", "--output=json", "--cursor=" + tc.cursor, "--since=" + tc.oldest, "--until=" + tc.latest}
+			out, stderr, err := executeTestRoot(t, workspaceConfig(config.TokenTypeUser), server.BaseURL(), "", args)
+			failure, ok := errors.AsType[output.CommandError](err)
+			if !ok || failure.CLIError.ExitCode != 4 || failure.CLIError.Type != "validation_error" ||
+				!strings.Contains(out, tc.code) || stderr != "" || len(server.Requests(method)) != 1 {
+				t.Fatalf("expected one rejected history request with validation exit 4: %v", err)
+			}
+		})
 	}
 }
 

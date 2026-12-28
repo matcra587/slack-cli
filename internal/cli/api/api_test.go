@@ -81,6 +81,11 @@ func TestUnknownAndMutationMethodsNeverRunWithoutAuthorization(t *testing.T) {
 }
 
 func TestDryRunDoesNotResolveCredentialsOrCallAPI(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "existing.json")
+	const prior = `{"saved":"before"}`
+	if err := os.WriteFile(path, []byte(prior), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { requests.Add(1); _, _ = io.WriteString(w, `{"ok":true}`) }))
 	defer server.Close()
@@ -89,7 +94,7 @@ func TestDryRunDoesNotResolveCredentialsOrCallAPI(t *testing.T) {
 			t.Error("dry-run resolved credentials")
 			return "xoxb-fixture-only", nil
 		})
-	}, "api", "call", "chat.postMessage", "--input=-", "--dry-run", "--field", "thread_ts=1746284582.123456")
+	}, "api", "call", "chat.postMessage", "--input=-", "--dry-run", "--output-file", path, "--field", "thread_ts=1746284582.123456")
 	if err != nil || result["ok"] != true || requests.Load() != 0 {
 		t.Fatalf("dry-run called API or failed: %#v %v requests=%d", result, err, requests.Load())
 	}
@@ -97,6 +102,9 @@ func TestDryRunDoesNotResolveCredentialsOrCallAPI(t *testing.T) {
 	params := data["parameters"].(map[string]any)
 	if params["thread_ts"] != "1746284582.123456" || params["unfurl_links"] != false || data["dry_run"] != true {
 		t.Fatalf("parameters changed: %#v", data)
+	}
+	if after, err := os.ReadFile(path); err != nil || string(after) != prior {
+		t.Fatal("dry-run changed the existing output file")
 	}
 }
 
@@ -136,8 +144,8 @@ func TestCallsPreserveHTTPContractAndJSONValues(t *testing.T) {
 			if method == "users.info" {
 				args = append(args, "--field", "user=U1")
 			} else {
-				args = append(args, "--force", "--input=-", "--field", "thread_ts=1746284582.123456")
-				input = `{"channel":"C1","text":"fixture","blocks":[],"unfurl_links":false,"zero":0,"metadata":null}`
+				args = append(args, "--force", "--input=-", "--field", "thread_ts=earlier", "-e", "thread_ts=1746284582.123456")
+				input = `{"channel":"C1","text":"fixture","blocks":[],"unfurl_links":false,"zero":0,"metadata":null,"thread_ts":"initial"}`
 			}
 			result, stderr, err := run(t, server.URL+"/", input, nil, args...)
 			if err != nil || result["ok"] != true || requests.Load() != 1 || stderr != "" {

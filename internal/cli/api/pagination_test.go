@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,7 +11,61 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/matcra587/slack-cli/internal/cli/output"
 )
+
+func TestMaxPagesLimitsAndPaginationOptIn(t *testing.T) {
+	for _, tc := range []struct {
+		flag     string
+		paginate bool
+		invalid  bool
+	}{
+		{"--max-pages=0", true, true},
+		{"-N=1001", true, true},
+		{"--max-pages=1001", false, true},
+		{"-N=1", true, false},
+		{"--max-pages=1000", true, false},
+		{"--max-pages=1000", false, false},
+	} {
+		t.Run(fmt.Sprintf("%s/paginate=%t", tc.flag, tc.paginate), func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				requests.Add(1)
+				if req.URL.Query().Has("max-pages") || req.URL.Query().Has("max_pages") {
+					t.Error("page limit reached Slack as a parameter")
+				}
+				cursor := ""
+				if !tc.paginate {
+					cursor = "unused"
+				}
+				_, _ = fmt.Fprintf(w, `{"ok":true,"channels":[],"response_metadata":{"next_cursor":%q}}`, cursor)
+			}))
+			defer server.Close()
+			args := []string{"api", "call", "conversations.list", tc.flag}
+			if tc.paginate {
+				args = append(args, "--paginate")
+			}
+			if tc.invalid {
+				result, stderr, err := run(t, server.URL+"/", "", noCredentials(t), args...)
+				failure, ok := errors.AsType[output.CommandError](err)
+				if !ok || failure.CLIError.ExitCode != 4 || result["ok"] != false || stderr != "" || requests.Load() != 0 {
+					t.Fatalf("expected a local validation failure: %v", err)
+				}
+				return
+			}
+			result, stderr, err := run(t, server.URL+"/", "", nil, args...)
+			if err != nil || result["ok"] != true || stderr != "" || requests.Load() != 1 {
+				t.Fatalf("expected one request: %v", err)
+			}
+			data := result["data"].(map[string]any)
+			if tc.paginate && (data["complete"] != true || data["completed_pages"] != float64(1)) ||
+				!tc.paginate && (data["response"] == nil || data["pages"] != nil) {
+				t.Fatal("page limit changed the selected response shape")
+			}
+		})
+	}
+}
 
 func TestCursorPaginationBoundsResumeAndEmptyResults(t *testing.T) {
 	for _, maxPages := range []int{1, 3} {

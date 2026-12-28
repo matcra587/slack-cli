@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -33,9 +34,10 @@ func organizationCases() []organizationCase {
 		{"pin add", "pins.add", `{"ok":true}`, []string{"pin", "add", "--channel=C123", "--timestamp=1746284500.000001"}, url.Values{"channel": {"C123"}, "timestamp": {"1746284500.000001"}}, true},
 		{"pin remove", "pins.remove", `{"ok":true}`, []string{"pin", "remove", "--channel=C123", "--timestamp=1746284500.000001"}, url.Values{"channel": {"C123"}, "timestamp": {"1746284500.000001"}}, true},
 		{"bookmark list", "bookmarks.list", `{"ok":true,"bookmarks":[]}`, []string{"bookmark", "list", "--channel=C123"}, url.Values{"channel_id": {"C123"}}, false},
-		{"bookmark add", "bookmarks.add", `{"ok":true,"bookmark":{"id":"Bk123","channel_id":"C123","title":"Runbook","link":"https://example.com"}}`, []string{"bookmark", "add", "--channel=C123", "--title=Runbook", "--link=https://example.com"}, url.Values{"channel_id": {"C123"}, "title": {"Runbook"}, "link": {"https://example.com"}, "type": {"link"}}, true},
+		{"bookmark add", "bookmarks.add", `{"ok":true,"bookmark":{"id":"Bk123","channel_id":"C123","title":"Runbook","link":"https://example.com","emoji":":book:"}}`, []string{"bookmark", "add", "--channel=C123", "--title=Runbook", "--link=https://example.com", "--emoji=:book:"}, url.Values{"channel_id": {"C123"}, "title": {"Runbook"}, "link": {"https://example.com"}, "type": {"link"}, "emoji": {":book:"}}, true},
 		{"bookmark edit", "bookmarks.edit", `{"ok":true,"bookmark":{"id":"Bk123","channel_id":"C123","title":"Runbook","emoji":""}}`, []string{"bookmark", "edit", "--channel=C123", "--id=Bk123", "--emoji="}, url.Values{"channel_id": {"C123"}, "bookmark_id": {"Bk123"}, "emoji": {""}}, true},
 		{"bookmark remove", "bookmarks.remove", `{"ok":true}`, []string{"bookmark", "remove", "--channel=C123", "--id=Bk123"}, url.Values{"channel_id": {"C123"}, "bookmark_id": {"Bk123"}}, true},
+		{"bookmark edit title and link", "bookmarks.edit", `{"ok":true,"bookmark":{"id":"Bk123","channel_id":"C123","title":"Updated","link":"https://example.com/new"}}`, []string{"bookmark", "edit", "--channel=C123", "--id=Bk123", "--title=Updated", "--link=https://example.com/new"}, url.Values{"channel_id": {"C123"}, "bookmark_id": {"Bk123"}, "title": {"Updated"}, "link": {"https://example.com/new"}}, true},
 	}
 }
 
@@ -57,11 +59,10 @@ func organizationServer(t *testing.T, row organizationCase, reply testutil.Slack
 				}
 			}
 			if row.method == "bookmarks.edit" {
-				if _, exists := req.Form["title"]; exists {
-					t.Error("omitted title was sent")
-				}
-				if _, exists := req.Form["link"]; exists {
-					t.Error("omitted link was sent")
+				for _, key := range []string{"title", "link", "emoji"} {
+					if req.Form.Has(key) && !row.params.Has(key) {
+						t.Errorf("omitted %s was sent", key)
+					}
 				}
 			}
 			return reply
@@ -98,6 +99,29 @@ func TestOrganizationCommandsUseSDKAndSharedEnvelope(t *testing.T) {
 				t.Fatal("empty bookmarks not represented as an array")
 			}
 		})
+	}
+}
+
+func TestDNDTeamUserLimit(t *testing.T) {
+	users := make([]string, 50)
+	for i := range users {
+		users[i] = fmt.Sprintf("U%03d", i)
+	}
+	row := organizationCase{
+		method: "dnd.teamInfo",
+		params: url.Values{"users": {strings.Join(users, ",")}},
+	}
+	server := organizationServer(t, row, testutil.JSONResponse(`{"ok":true,"users":{"U000":{"dnd_enabled":true}}}`))
+	args := []string{"dnd", "team", "--output=json", "--users=" + strings.Join(users[:49], ","), "-U", users[49]}
+	cfg := workspaceConfig(config.TokenTypeUser)
+	out, stderr, err := executeTestRoot(t, cfg, server.BaseURL(), "", args)
+	if err != nil || stderr != "" || !strings.Contains(out, `"ok":true`) || len(server.Requests(row.method)) != 1 {
+		t.Fatalf("50 users failed: %v", err)
+	}
+	out, stderr, err = executeTestRoot(t, cfg, server.BaseURL(), "", append(args, "--users=U050"))
+	failure, ok := errors.AsType[CommandError](err)
+	if !ok || failure.CLIError.ExitCode != 4 || stderr != "" || !strings.Contains(out, `"ok":false`) || len(server.Requests(row.method)) != 1 {
+		t.Fatalf("51 users must fail before a second request: %v", err)
 	}
 }
 

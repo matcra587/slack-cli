@@ -12,6 +12,49 @@ import (
 	"github.com/matcra587/slack-cli/internal/testutil"
 )
 
+func TestOpaqueMessageTargetsPreserveSlackValidation(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	const target = "opaque.000001/invalid"
+	for _, tc := range []struct {
+		method, field string
+		args          []string
+	}{
+		{"chat.update", "ts", []string{"message", "edit", "--message=Review", "--timestamp=" + target}},
+		{"chat.delete", "ts", []string{"message", "delete", "--force", "-t", target}},
+		{"chat.postMessage", "thread_ts", []string{"reply", "--message=Review", "--parent=" + target}},
+		{"reactions.add", "timestamp", []string{"react", "add", "--emoji=eyes", "--timestamp=" + target}},
+		{"reactions.remove", "timestamp", []string{"react", "remove", "--emoji=eyes", "-t", target}},
+		{"reactions.get", "timestamp", []string{"react", "list", "--timestamp=" + target}},
+		{"reactions.get", "timestamp", []string{"react", "watch", "--emoji=eyes", "-t", target}},
+	} {
+		t.Run(strings.Join(tc.args[:2], "_"), func(t *testing.T) {
+			server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
+				"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
+					response := testutil.JSONResponse(`{"ok":true,"user_id":"U1","team_id":"T123"}`)
+					response.Header.Set("X-OAuth-Scopes", "reactions:read,reactions:write,chat:write")
+					return response
+				},
+				"conversations.info": func(testutil.SlackRequest) testutil.SlackResponse {
+					return testutil.JSONResponse(`{"ok":false,"error":"missing_scope"}`)
+				},
+				tc.method: func(req testutil.SlackRequest) testutil.SlackResponse {
+					if req.Form.Get(tc.field) != target || req.Form.Get("channel") != "C123" {
+						t.Errorf("wrong %s target for %s", tc.field, tc.method)
+					}
+					return testutil.JSONResponse(`{"ok":false,"error":"bad_timestamp"}`)
+				},
+			})
+			args := append(tc.args, "--channel=C123", "--output=json", "--timeout=2s")
+			out, stderr, err := executeTestRoot(t, workspaceConfig(config.TokenTypeUser), server.BaseURL(), "", args)
+			failure, ok := errors.AsType[clioutput.CommandError](err)
+			if !ok || failure.CLIError.ExitCode != 4 || failure.CLIError.Type != "validation_error" ||
+				!strings.Contains(out, "bad_timestamp") || stderr != "" || len(server.Requests(tc.method)) != 1 {
+				t.Fatalf("expected one rejected %s request with validation exit 4: %v", tc.method, err)
+			}
+		})
+	}
+}
+
 func TestSlackFailuresUseDocumentedClassesAcrossCommandFamilies(t *testing.T) {
 	t.Setenv("SLICK_CONFIG", filepath.Join(t.TempDir(), "unused.toml"))
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())

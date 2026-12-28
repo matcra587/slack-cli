@@ -24,10 +24,11 @@ func TestBinarySendRecipientFlagsResolveExactTargets(t *testing.T) {
 						for _, tc := range []struct {
 							name, channel, users, email string
 							recipients                  []string
-							preview, invalid            bool
+							preview, invalid, repeated  bool
 						}{
 							{name: "padded channel alias", channel: " release "},
 							{name: "direct channel ID", channel: " C_TARGET "},
+							{name: "last channel wins", channel: "release", repeated: true},
 							{name: "single recipient alias", recipients: []string{" first "}, users: "U_ONE"},
 							{name: "email alias", recipients: []string{" mail "}, users: "U_MAIL", email: "dev@example.test"},
 							{name: "repeated and CSV recipients", recipients: []string{" first , second ", " third "}, users: "U_ONE,U_TWO,U_THREE"},
@@ -118,6 +119,9 @@ func TestBinarySendRecipientFlagsResolveExactTargets(t *testing.T) {
 								}
 								args := []string{"message", "send", "--message", "Release review ready", "--no-attribution", "--no-throttle", "--color=never", "--output=" + mode}
 								if tc.channel != "" {
+									if tc.repeated {
+										args = append(args, channelFlag, "C_IGNORED")
+									}
 									args = append(args, channelFlag, tc.channel)
 								}
 								for _, recipient := range tc.recipients {

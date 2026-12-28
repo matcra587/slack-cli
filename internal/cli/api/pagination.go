@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"math"
 	"strconv"
@@ -56,9 +57,6 @@ func callPages(cmd *cobra.Command, client *publicapi.Client, method slackcatalog
 			}
 			data.NextCursor = next
 			if next == "" {
-				if object["has_more"] == true {
-					return data, errors.New("pagination response has more results but no next cursor")
-				}
 				complete = true
 				return data, nil
 			}
@@ -67,7 +65,11 @@ func callPages(cmd *cobra.Command, client *publicapi.Client, method slackcatalog
 			}
 			params["cursor"] = next
 		} else {
-			page, pages, ok := pageBounds(object)
+			expected := 1
+			if value, exists := params["page"]; exists {
+				expected, _ = strconv.Atoi(fmt.Sprint(value))
+			}
+			page, pages, ok := pageBounds(method.Name, object, expected)
 			if !ok {
 				return data, errors.New("missing documented pagination metadata")
 			}
@@ -89,78 +91,142 @@ func callPages(cmd *cobra.Command, client *publicapi.Client, method slackcatalog
 	return data, nil
 }
 
+type cursorState struct {
+	next        string
+	found, more bool
+}
+
+func (c *cursorState) read(metadata map[string]any) error {
+	if value, exists := metadata["has_more"]; exists {
+		more, ok := value.(bool)
+		if !ok {
+			return errors.New("malformed pagination has_more flag")
+		}
+		c.more = c.more || more
+	}
+	if value, exists := metadata["next_cursor"]; exists {
+		text, ok := value.(string)
+		if (!ok && value != nil) || (c.found && c.next != text) {
+			return errors.New("malformed or conflicting pagination cursors")
+		}
+		c.next, c.found = text, true
+	}
+	return nil
+}
+
 func nextCursor(object map[string]any) (string, error) {
-	for _, key := range []string{"response_metadata", "pagination"} {
-		if value, exists := object[key]; exists {
+	var cursor cursorState
+	messages, _ := object["messages"].(map[string]any)
+	files, _ := object["files"].(map[string]any)
+	for _, resource := range []map[string]any{object, messages, files} {
+		if resource == nil {
+			continue
+		}
+		page, pages, valid := collectionBounds(resource)
+		if !valid {
+			return "", errors.New("malformed or conflicting pagination bounds")
+		}
+		cursor.more = cursor.more || page < pages
+		if err := cursor.read(resource); err != nil {
+			return "", err
+		}
+		for _, key := range []string{"response_metadata", "pagination", "paging"} {
+			value, exists := resource[key]
+			if !exists {
+				continue
+			}
 			metadata, ok := value.(map[string]any)
 			if !ok {
 				return "", errors.New("malformed pagination metadata")
 			}
-			if cursor, exists := metadata["next_cursor"]; exists {
-				text, ok := cursor.(string)
-				if !ok {
-					return "", errors.New("malformed pagination cursor")
-				}
-				return text, nil
+			if err := cursor.read(metadata); err != nil {
+				return "", err
 			}
 		}
 	}
-	if cursor, exists := object["next_cursor"]; exists {
-		text, ok := cursor.(string)
-		if !ok {
-			return "", errors.New("malformed pagination cursor")
-		}
-		return text, nil
-	}
-	for _, key := range []string{"messages", "files"} {
-		if resource, ok := object[key].(map[string]any); ok {
-			cursor, err := nextCursor(resource)
-			if err != nil || cursor != "" {
-				return cursor, err
-			}
-		}
-	}
-	if object["has_more"] == true {
+	if cursor.next == "" && cursor.more {
 		return "", errors.New("pagination response has more results but no next cursor")
 	}
-	return "", nil
+	return cursor.next, nil
 }
 
-func pageBounds(object map[string]any) (int, int, bool) {
+func pageBounds(method string, object map[string]any, expected int) (int, int, bool) {
+	if method != "search.all" {
+		if method == "search.files" {
+			object, _ = object["files"].(map[string]any)
+		}
+		page, pages, ok := collectionBounds(object)
+		return page, pages, ok && page > 0 && page == expected
+	}
+
+	// Slack may keep an exhausted collection at its last page while the
+	// other collection continues to advance.
+	var maxPages int
+	for _, name := range []string{"messages", "files"} {
+		resource, _ := object[name].(map[string]any)
+		page, pages, ok := collectionBounds(resource)
+		if !ok || page != min(expected, max(1, pages)) {
+			return 0, 0, false
+		}
+		maxPages = max(maxPages, pages)
+	}
+	return expected, maxPages, expected > 0 && expected <= max(1, maxPages)
+}
+
+// Cursor-only replies have no page bounds. When Slack supplies both
+// pagination formats they must describe the same page of the same collection.
+func collectionBounds(object map[string]any) (int, int, bool) {
+	var page, pages int
 	for _, key := range []string{"paging", "pagination"} {
-		if value, exists := object[key]; exists {
-			paging, ok := value.(map[string]any)
-			if !ok {
-				return 0, 0, false
-			}
-			page, validPage := nonnegativeInteger(paging["page"])
-			pages, validPages := nonnegativeInteger(paging["pages"])
-			if _, exists := paging["pages"]; !exists {
-				count, validCount := nonnegativeInteger(paging["count"])
-				total, validTotal := nonnegativeInteger(paging["total"])
-				if !validCount || !validTotal || count == 0 {
-					return 0, 0, false
-				}
-				pages = total / count
-				if total%count != 0 {
-					pages++
-				}
-				validPages = true
-			}
-			if !validPage || !validPages || page < 1 || page > max(pages, 1) {
-				return 0, 0, false
-			}
-			return page, pages, true
+		value, exists := object[key]
+		if !exists {
+			continue
 		}
-	}
-	for _, key := range []string{"messages", "files"} {
-		if resource, ok := object[key].(map[string]any); ok {
-			if page, pages, ok := pageBounds(resource); ok {
-				return page, pages, true
-			}
+		paging, ok := value.(map[string]any)
+		if !ok {
+			return 0, 0, false
 		}
+		_, hasPage := paging["page"]
+		_, hasPages := paging["pages"]
+		_, hasCount := paging["page_count"]
+		if key == "pagination" && !hasPage && !hasPages && !hasCount {
+			continue
+		}
+		current, validPage := nonnegativeInteger(paging["page"])
+		total, validTotal := pageCount(paging)
+		if !validPage || !validTotal || current < 1 || current > max(total, 1) {
+			return 0, 0, false
+		}
+		if page != 0 && (page != current || pages != total) {
+			return 0, 0, false
+		}
+		page, pages = current, total
 	}
-	return 0, 0, false
+	return page, pages, true
+}
+
+func pageCount(paging map[string]any) (int, bool) {
+	if pages, exists := paging["pages"]; exists {
+		total, valid := nonnegativeInteger(pages)
+		if count, exists := paging["page_count"]; exists {
+			other, ok := nonnegativeInteger(count)
+			valid = valid && ok && total == other
+		}
+		return total, valid
+	}
+	if count, exists := paging["page_count"]; exists {
+		return nonnegativeInteger(count)
+	}
+	count, validCount := nonnegativeInteger(paging["count"])
+	total, validTotal := nonnegativeInteger(paging["total"])
+	if !validCount || !validTotal || count == 0 {
+		return 0, false
+	}
+	pages := total / count
+	if total%count != 0 {
+		pages++
+	}
+	return pages, true
 }
 
 func nonnegativeInteger(value any) (int, bool) {

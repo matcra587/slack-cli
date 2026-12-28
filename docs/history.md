@@ -179,6 +179,8 @@ Pass `data.pagination.next_cursor` back as `--cursor` to fetch the next page.
 JSON also repeats pagination in `meta.pagination`. Human output shows the
 same continuation details beneath populated tables and on empty pages,
 including `has_more=false` when the page is complete.
+When Slack reports `is_limited=true`, older history is hidden. This flag
+describes visibility. Use `has_more` to decide whether to fetch another page.
 
 Slack can return more history without a cursor. In that case, channel history
 returns `next_until`; pass it as `--until`. Thread history returns `next_since`;

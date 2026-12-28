@@ -1,8 +1,11 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
+
+	"github.com/matcra587/slack-cli/internal/slackresponse"
 )
 
 type messageIdentity struct {
@@ -21,11 +24,16 @@ func validMessageList(messages []messageIdentity) bool {
 	return true
 }
 
-func validSDKHistoryResponse(body []byte) bool {
+func validSDKHistoryResponse(ctx context.Context, body []byte) bool {
 	var data struct {
+		slackresponse.HistoryMetadata
 		Messages []messageIdentity `json:"messages"`
 	}
-	return json.Unmarshal(body, &data) == nil && validMessageList(data.Messages)
+	if json.Unmarshal(body, &data) != nil || !validMessageList(data.Messages) {
+		return false
+	}
+	data.Record(ctx)
+	return true
 }
 
 func validSDKSearchResponse(method string, body []byte) bool {

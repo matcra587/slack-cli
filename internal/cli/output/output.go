@@ -118,6 +118,7 @@ type EnvelopeMeta struct {
 }
 
 type Pagination struct {
+	IsLimited     *bool   `json:"is_limited,omitempty"`
 	Cursor        *string `json:"cursor,omitempty"`
 	NextCursor    *string `json:"next_cursor,omitempty"`
 	NextSince     *string `json:"next_since,omitempty"`
@@ -443,6 +444,9 @@ func AddPaginationFields(event *clog.Event, pagination *Pagination) *clog.Event 
 			e.Str("next_until", TerminalField(*pagination.NextUntil))
 		}).
 		Bool("has_more", pagination.HasMore).
+		When(pagination.IsLimited != nil, func(e *clog.Event) {
+			e.Bool("is_limited", *pagination.IsLimited)
+		}).
 		When(pagination.MaxItems != nil, func(e *clog.Event) {
 			e.Int("max_items", *pagination.MaxItems)
 		}).

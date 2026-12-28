@@ -117,6 +117,20 @@ func runCall(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts *callOpti
 	if err != nil {
 		return fail(err.Error())
 	}
+	if opts.paginate && method.Name == "team.accessLogs" {
+		_, limit := params["limit"]
+		_, cursor := params["cursor"]
+		_, count := params["count"]
+		_, page := params["page"]
+		switch {
+		case (limit || cursor) && (page || count):
+			return fail("use either limit and cursor or count and page to paginate access logs")
+		case cursor && !limit:
+			params["limit"] = 100
+		case !limit:
+			method.Pagination = "page"
+		}
+	}
 	for _, required := range method.Required {
 		value, ok := params[required]
 		empty, isString := value.(string)

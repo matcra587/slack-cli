@@ -13,6 +13,7 @@ import (
 	cliscope "github.com/matcra587/slack-cli/internal/cli/scope"
 	slackclient "github.com/matcra587/slack-cli/internal/cli/slackclient"
 	"github.com/matcra587/slack-cli/internal/cli/slackmeta"
+	"github.com/matcra587/slack-cli/internal/slackresponse"
 	slackgo "github.com/slack-go/slack"
 	"github.com/spf13/cobra"
 )
@@ -169,7 +170,8 @@ func runHistoryList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts Li
 }
 
 func channelHistory(ctx context.Context, client *slackgo.Client, channel string, opts ListOptions) (result, error) {
-	resp, err := client.GetConversationHistoryContext(ctx, &slackgo.GetConversationHistoryParameters{
+	historyCtx, metadata := slackresponse.WithHistoryMetadata(ctx)
+	resp, err := client.GetConversationHistoryContext(historyCtx, &slackgo.GetConversationHistoryParameters{
 		ChannelID: channel,
 		Cursor:    opts.Cursor,
 		Limit:     opts.MaxItems,
@@ -186,6 +188,7 @@ func channelHistory(ctx context.Context, client *slackgo.Client, channel string,
 	if err != nil {
 		return result{}, err
 	}
+	page.Pagination.IsLimited = metadata.IsLimited
 	messages := page.Messages
 	for i := range messages {
 		messages[i].Permalink = permalink(ctx, client, channel, messages[i].TS)

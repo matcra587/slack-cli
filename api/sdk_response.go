@@ -98,7 +98,7 @@ func validSDKResult(req *http.Request, method string, body []byte) bool {
 	case "chat.postMessage", "chat.scheduleMessage", "chat.scheduledMessages.list", "chat.getPermalink":
 		return validSDKMessageResponse(method, body)
 	case "conversations.history", "conversations.replies":
-		return validSDKHistoryResponse(body)
+		return validSDKHistoryResponse(req.Context(), body)
 	case "dnd.info", "dnd.teamInfo", "dnd.setSnooze", "dnd.endSnooze", "pins.list", "bookmarks.add", "bookmarks.edit", "bookmarks.list":
 		return validSDKOrganizationResponse(method, body)
 	case "conversations.info", "conversations.open", "conversations.list", "users.info", "users.lookupByEmail", "users.list", "users.getPresence":

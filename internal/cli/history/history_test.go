@@ -207,3 +207,24 @@ func workspaceConfig(tokenType config.TokenType) *config.Config {
 		},
 	}
 }
+
+func TestHistoryVisibilityLimitDoesNotImplyMorePages(t *testing.T) {
+	for _, mode := range []string{"json", "compact", "human"} {
+		t.Run(mode, func(t *testing.T) {
+			server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{"conversations.history": func(testutil.SlackRequest) testutil.SlackResponse {
+				return testutil.JSONResponse(`{"ok":true,"messages":[],"is_limited":true,"has_more":false}`)
+			}})
+			out, diag, err := executeTestRoot(t, workspaceConfig(config.TokenTypeBot), server.BaseURL(), "", []string{"history", "list", "--channel=C1", "--output=" + mode, "--no-throttle"})
+			if err != nil || len(server.Requests("conversations.history")) != 1 {
+				t.Fatal(err)
+			}
+			if mode == "human" {
+				if !strings.Contains(out+diag, "is_limited=true") {
+					t.Fatalf("missing visibility limit: %s %s", out, diag)
+				}
+			} else if !strings.Contains(out, `"is_limited":true`) || !strings.Contains(out, `"has_more":false`) {
+				t.Fatalf("lost visibility or invented a continuation: %s", out)
+			}
+		})
+	}
+}

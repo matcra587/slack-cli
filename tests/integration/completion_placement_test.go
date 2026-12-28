@@ -56,7 +56,7 @@ func TestBinaryMisplacedCompletionActionsCannotMutateSlack(t *testing.T) {
 			if tc.flag != "" {
 				args = append(args, tc.flag)
 			} else {
-				args = append(args, "--print-completion=false", "--install-completion=false", "--uninstall-completion=false", "--@complete=", "--dry-run")
+				args = append(args, "--print-completion=false", "--install-completion=false", "--uninstall-completion=false", "--dry-run")
 			}
 			args = append(args, "--@shell=fish", "--output="+tc.mode, "--color=never", "--no-throttle", "--timeout=250ms")
 			out, diagnostic, err := runSlackBinary(t, binary, path, server.URL, "", args...)

@@ -19,6 +19,7 @@ func newReactionWatchCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	var interval time.Duration
 	cmd := &cobra.Command{
 		Use: "watch", Short: "Wait for an emoji reaction on a message", Args: cobra.NoArgs,
+		PreRunE: runtime.RejectBlankFlags("user"),
 		Long:    "Wait until a message has the requested emoji reaction. Existing matches succeed immediately. Use --timeout to bound the wait. A user filter succeeds only when Slack includes that user in the reaction response.",
 		Example: "  slick react watch --channel C123 --timestamp 1746284582.123456 --emoji :+1: --timeout 10m --output=json",
 		RunE: func(cmd *cobra.Command, _ []string) (resultErr error) {

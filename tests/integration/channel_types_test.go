@@ -92,8 +92,6 @@ func TestBinaryChannelTypesValidateEveryValueAndPreserveAliases(t *testing.T) {
 					{"DM aliases", "dm,DMS,im", "im"},
 					{"group DM aliases", "group_dm,group-dm,MPIM", "mpim"},
 					{"mixed order", "dm,public,im,group-dm", "im,public_channel,mpim"},
-					{"empty", "", "public_channel,private_channel"},
-					{"empty segments", ",,  ,", "public_channel,private_channel"},
 				} {
 					t.Run(tc.name, func(t *testing.T) {
 						for _, short := range []bool{false, true} {
@@ -122,6 +120,9 @@ func TestBinaryChannelTypesValidateEveryValueAndPreserveAliases(t *testing.T) {
 					})
 				}
 				for _, bad := range [][]string{
+					{"--types="},
+					{"-t", ",,  ,"},
+					{"--types=im,,mpim"},
 					{"--types=all,typo"},
 					{"-t", "typo,all"},
 					{"--types=im,typo,mpim"},

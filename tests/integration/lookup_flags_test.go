@@ -126,7 +126,6 @@ func TestBinaryLookupListFlagsAndRemovalKeepRequestAndPaginationContracts(t *tes
 					if kind == "user" {
 						selector, alias = "--user", "-u"
 					}
-					args = append(args, flag(selector, alias, "")...)
 					if kind == "channel" {
 						args = append(args, flag("--types", "-t", "dm,group-dm,im")...)
 					} else {
@@ -205,7 +204,7 @@ func TestBinaryLookupListFlagsAndRemovalKeepRequestAndPaginationContracts(t *tes
 							t.Fatal("lookup replayed or fetched unrequested pages")
 						}
 					}
-					for _, invalid := range [][]string{{selector + "=U1", "--filter="}, {"--max-items=-1"}} {
+					for _, invalid := range [][]string{flag(selector, alias, ""), {selector + "=U1", "--filter="}, {"--max-items=-1"}} {
 						if kind == "channel" {
 							invalid[0] = strings.ReplaceAll(invalid[0], "=U1", "=C1")
 						}

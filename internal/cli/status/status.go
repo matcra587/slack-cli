@@ -59,6 +59,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	var setOpts statusSetOptions
 	setCmd := &cobra.Command{
 		Use:          "set [text] [emoji]",
+		PreRunE:      runtime.RejectBlankFlags("until"),
 		Short:        "Set Slack status",
 		Args:         cobra.MaximumNArgs(2),
 		SilenceUsage: true,

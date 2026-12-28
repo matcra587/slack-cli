@@ -33,6 +33,14 @@ func TestAuthLoginFlagValidationAndPreviewAvoidSideEffects(t *testing.T) {
 		{"env preview", "human", []string{"-e", "SYNTHETIC_PREVIEW_TOKEN", "--dry-run"}, 0, 0},
 		{"OAuth preview", "json", []string{"--method=oauth", "--oauth-client-id=synthetic-client", "--oauth-callback-port=0", "--dry-run"}, 0, 0},
 		{"combined preset preview", "json", oauth("--scope-preset=messaging,search", "--dry-run"), 0, 0},
+		{"blank preset", "json", oauth("--scope-preset= ", "-n"), 4, 0},
+		{"blank redirect", "compact", oauth("--oauth-redirect-url=", "-n"), 4, 0},
+		{"blank callback", "human", oauth("-p", "", "-n"), 4, 0},
+		{"blank team check", "json", []string{"--team-id=", "--token-stdin", "-n"}, 4, 0},
+		{"blank profile", "json", []string{"-w", "other", "--workspace-name=", "--token-stdin", "-n"}, 4, 0},
+		{"blank file with stdin", "json", []string{"--token-file=", "--token-stdin", "-n"}, 4, 0},
+		{"blank env with stdin", "json", []string{"--token-env=", "--token-stdin", "-n"}, 4, 0},
+		{"blank method", "json", []string{"--method=", "--token-stdin", "-n"}, 4, 0},
 		{"unknown preset in list", "json", oauth("--scope-preset=messaging,unknown"), 4, 0},
 		{"empty preset in list", "json", oauth("--scope-preset=search,"), 4, 0},
 		{"token with presets", "json", []string{"-s", "--scope-preset=messaging,search"}, 4, 0},
@@ -163,9 +171,9 @@ func TestAuthLoginTokenFlagsImportExactSourcesAndOverrides(t *testing.T) {
 		old, override bool
 		exit          int
 	}{
-		{"stdin long", "xoxp-synthetic-stdin", []string{"--workspace=default", "--workspace-name= OTHER ", "--token-stdin", "--token-file=", "--method=token", "--team-id=T_FIXTURE", "--team-name=Override Team", "--force"}, true, true, 0},
+		{"stdin long", "xoxp-synthetic-stdin", []string{"--workspace=default", "--workspace-name= OTHER ", "--token-stdin", "--method=token", "--team-id=T_FIXTURE", "--team-name=Override Team", "--force"}, true, true, 0},
 		{"stdin short", "xoxb-synthetic-stdin", []string{"-w", "OTHER", "-s", "-m", "token", "-T", "T_FIXTURE", "-N", "Override Team", "-F"}, true, true, 0},
-		{"file long", "xoxe.xoxp-synthetic-file", []string{"-w", "other", "--token-file=$SYNTHETIC_FLAG_FILE", "--team-id=", "--team-name="}, false, false, 0},
+		{"file long", "xoxe.xoxp-synthetic-file", []string{"-w", "other", "--token-file=$SYNTHETIC_FLAG_FILE", "--team-name="}, false, false, 0},
 		{"file short", "xoxb-synthetic-file", []string{"-w", "other", "-f", "~/token file"}, false, false, 0},
 		{"env long", "xoxe.xoxb-synthetic-env", []string{"-w", "other", "--token-env= SYNTHETIC_FLAG_TOKEN ", "--token-stdin=false"}, false, false, 0},
 		{"env short", "xoxp-synthetic-env", []string{"-w", "other", "-e", "SYNTHETIC_FLAG_TOKEN", "--auth-method=token", "--force=false"}, false, false, 0},

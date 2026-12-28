@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -25,13 +26,22 @@ func TestFailureSelectorsKeepValuesClustersAndTerminatorsDistinct(t *testing.T) 
 		{"repeated selectors", []string{"-wFirst", "cache", "users", "--workspace=Last", "-ojson", "-ocompact"}, "compact", "Last"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root := NewRootCommand()
-			if got := failureOutputMode(root, tc.args); got != tc.output {
+			input := prepareInvocation(NewRootCommand(), tc.args)
+			if got := input.output; got != tc.output {
 				t.Fatalf("output selector=%q want=%q", got, tc.output)
 			}
-			if got := failureStringFlag(root, tc.args, "workspace", "w", ""); got != tc.workspace {
+			if got := input.workspace; got != tc.workspace {
 				t.Fatalf("workspace selector=%q want=%q", got, tc.workspace)
 			}
 		})
+	}
+}
+
+func TestEmptyShortFlagsPreserveLiteralValues(t *testing.T) {
+	root := NewRootCommand()
+	args := []string{"message", "send", "-Qc=", "-u=", "-m", "-u=", "--attribution-message", "-w=", "-o=json", "--", "-s="}
+	want := []string{"message", "send", "-Qc", "", "-u", "", "-m", "-u=", "--attribution-message", "-w=", "-o=json", "--", "-s="}
+	if got := prepareInvocation(root, args).args; !slices.Equal(got, want) {
+		t.Fatalf("prepared args = %q, want %q", got, want)
 	}
 }

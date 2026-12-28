@@ -33,7 +33,7 @@ func TestCompletionActionsCannotRunMutatingSubcommands(t *testing.T) {
 		{"file", "upload", "--channel=C123", "--file=" + file, "--no-attribution"},
 	}
 	for _, args := range commands {
-		for _, flag := range []string{"--print-completion", "--install-completion", "--uninstall-completion", "--@complete=workspace"} {
+		for _, flag := range []string{"--print-completion", "--install-completion", "--uninstall-completion", "--@complete=workspace", "--@complete="} {
 			for _, mode := range []string{"json", "compact", "human"} {
 				// Every mutation route keeps every active completion action. Status set
 				// covers the shared placement-error protocol in the other output modes.
@@ -76,7 +76,7 @@ func TestCompletionActionsCannotRunMutatingSubcommands(t *testing.T) {
 		}
 		t.Run(args[0]+"/"+args[1]+"/inactive", func(t *testing.T) {
 			input := append([]string{}, args...)
-			input = append(input, "--print-completion=false", "--install-completion=false", "--uninstall-completion=false", "--@complete=", "--@shell=fish", "--dry-run", "--output=json", "--color=never")
+			input = append(input, "--print-completion=false", "--install-completion=false", "--uninstall-completion=false", "--@shell=fish", "--dry-run", "--output=json", "--color=never")
 			out, diagnostic, resolutions, err := runCompletionPlacement(t, input)
 			if err != nil || diagnostic != "" || resolutions != 0 || !strings.Contains(out, `"ok":true`) {
 				t.Fatalf("inactive completion flags blocked normal command preview: %v", err)

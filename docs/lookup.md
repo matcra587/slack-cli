@@ -6,6 +6,9 @@ description: "Find Slack channels, users, and messages by ID, name, or search qu
 
 **Look up** channels and users, and **search** messages.
 
+Omit `--channel` or `--user` to list results. Blank selectors, blank `--filter`
+values and empty entries in `--types` fail locally with exit 4.
+
 !!! note "lookup messages needs a user token"
     `lookup messages` requires a user token with `search:read`; bot-token
     profiles cannot use it. Use `--scope-preset search-only` for search alone or

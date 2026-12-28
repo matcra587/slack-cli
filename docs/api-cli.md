@@ -63,6 +63,7 @@ result preserves `next_cursor` or `next_page` when more results remain. If a
 later request fails, the error includes completed-page and resume metadata;
 the invocation fails instead of reporting partial success.
 
+Both `--input` and `--output-file` require a nonblank value when supplied.
 Use `--output-file` to save a response in a new private file. Existing paths
 are refused. Methods classified as returning sensitive data require this flag.
 The normal result contains a file receipt instead of the response body.

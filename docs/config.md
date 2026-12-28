@@ -14,7 +14,9 @@ environment variables. `SLICK_CONFIG` takes precedence over the legacy override.
 Relative override paths are interpreted from the current directory.
 
 `SLACK_CLI_DEFAULT_WORKSPACE` selects a workspace for the current process when
-`--workspace` is omitted. It does not change the saved default. `config get` and
+`--workspace` is omitted. An explicitly blank `--workspace` fails with exit 4
+before any command can use the default profile. The environment override
+leaves the saved default unchanged. `config get` and
 `config list` show saved preferences; `config set` and `config unset` preserve
 the saved default unless you explicitly set `default_workspace`. An unknown
 environment selection fails commands that need that workspace; you can still

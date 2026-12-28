@@ -190,9 +190,12 @@ func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("config is required"))
 	}
 
-	channel, _ := cmd.Flags().GetString("channel")
-	users, _ := cmd.Flags().GetStringArray("user")
-	target, err := resolveExplicitMessageSendTarget(profile, channel, users)
+	target, err := resolveMessageSendTarget(cmd, profile)
+	if err != nil {
+		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
+	}
+
+	postAt, err := parseScheduleWhen(scheduleWhen, ctx.Now())
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
@@ -208,11 +211,6 @@ func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 	if src.Blocks && len(blocks) == 0 {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("new messages require at least one block"))
 	}
-	postAt, err := parseScheduleWhen(scheduleWhen, ctx.Now())
-	if err != nil {
-		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
-	}
-
 	data := ScheduledSendData{
 		Channel:            target.previewChannel(),
 		ScheduledMessageID: "Q-dry-run",
@@ -263,7 +261,10 @@ func runScheduledList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts 
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("limit must be 0 (Slack’s default) or a positive number"))
 	}
 
-	channel := resolveAlias(profile, strings.TrimSpace(opts.Channel))
+	channel := strings.TrimSpace(resolveAlias(profile, strings.TrimSpace(opts.Channel)))
+	if cmd.Flags().Changed("channel") && channel == "" {
+		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("channel is required"))
+	}
 	client, err := slackclient.Client(cmd, profile, runtime)
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, slackclient.CLIError(cmd.Context(), err))
@@ -294,7 +295,7 @@ func runScheduledDelete(cmd *cobra.Command, runtime *cliruntime.RootRuntime, cha
 	if err != nil {
 		return writeRuntimeError(runtime, clioutput.ValidationCLIError(err.Error()))
 	}
-	channel = resolveAlias(profile, strings.TrimSpace(channel))
+	channel = strings.TrimSpace(resolveAlias(profile, strings.TrimSpace(channel)))
 	if channel == "" {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("channel is required"))
 	}

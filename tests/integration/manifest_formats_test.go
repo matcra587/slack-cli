@@ -60,7 +60,6 @@ func TestBinaryManifestScopeOverridesRemainEquivalentAcrossFormats(t *testing.T)
 		{"both overrides", []string{"--type=both", "--preset=full", "--bot-scope=reactions:read", "--user-scope=search:read", "--user-scope=users.profile:write"}, []string{"reactions:read"}, []string{"search:read", "users.profile:write"}},
 		{"user shape ignores bot override", []string{"--type=user", "--bot-scope=files:write"}, nil, publishedManifestScopes("messaging")},
 		{"bot shape ignores user override", []string{"--type=bot", "--user-scope=users.profile:write"}, publishedManifestScopes("messaging"), nil},
-		{"blank override restores preset", []string{"--type=user", "--preset=readonly", "--user-scope= "}, nil, publishedManifestScopes("readonly")},
 		{"preset compatibility alias", []string{"--type=user", "--template=readonly"}, nil, publishedManifestScopes("readonly")},
 	} {
 		for _, format := range []string{"json", "yaml"} {

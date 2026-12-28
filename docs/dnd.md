@@ -23,7 +23,9 @@ or `--preset full`. After configuring those scopes in your app, choose the same
 to the narrower `messaging` preset; existing tokens gain no new permissions.
 
 `--minutes` must be a positive whole number. Slack checks its maximum duration.
-`team` accepts between 1 and 50 explicit user IDs; repeat `--users` or separate IDs with commas.
+Omit `--user` on `info` to check your own settings. `team` accepts 1 to 50
+IDs as repeated or comma-separated `--users` values. Both commands reject
+blank IDs.
 
 JSON uses slick's shared envelope. `data.status` contains Slack's DND fields for
 `info`; `data.users` maps user IDs to settings for `team`. Snooze changes return

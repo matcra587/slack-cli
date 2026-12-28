@@ -102,7 +102,8 @@ slick agent export --scope project --harness codex --output=json
 
 `--dir`, `-d` requires an explicit `--format`, `-f`. Alternatively,
 `--scope`, `-s` selects `project` or `user`; `--harness`, `-H` selects the
-consumer, or docent detects it. Explicit directory and scope are exclusive.
+consumer. Omit `--harness` for automatic detection. Blank destinations,
+scopes and harness names fail before export. Directory and scope are exclusive.
 Built-in formats are `agent-skill` and `claude-skill`; exported skill names
 are qualified with `slick-`. JSON reports relative written paths in
 `data.paths`. Export writes files to the selected destination and updates existing

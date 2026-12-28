@@ -88,6 +88,7 @@ func newTemplateCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	}
 	cmd := &cobra.Command{
 		Use:          "template",
+		PreRunE:      runtime.RejectBlankFlags("type", "preset", "user-scope", "bot-scope", "redirect-url", "callback-port"),
 		Aliases:      []string{"generate"},
 		Short:        "Output the Slack app manifest to import",
 		Args:         cobra.NoArgs,

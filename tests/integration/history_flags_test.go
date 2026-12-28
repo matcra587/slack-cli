@@ -136,16 +136,12 @@ func TestBinaryHistoryFlagsKeepWindowsFiltersAndNestedPages(t *testing.T) {
 										args = append(args, flag("--reply-limit", "-L", "2")...)
 									}
 								case 1:
-									for _, f := range [][]string{flag("--since", "-s", " \t "), flag("--until", "-u", ""), flag("--user", "-U", " "), flag("--max-items", "-M", "0")} {
-										args = append(args, f...)
-									}
+									args = append(args, flag("--max-items", "-M", "0")...)
 									inclusion := "--include-replies=false"
 									if short {
 										inclusion = "-R=false"
 									}
 									args = append(args, inclusion)
-								case 2:
-									args = append(args, flag("--thread", "-t", " \t ")...)
 								case 3:
 									args = append(args, flag("--user", "-U", "U_MISSING")...)
 									args = append(args, "--dry-run") // Reads still run; this flag previews Slack mutations.

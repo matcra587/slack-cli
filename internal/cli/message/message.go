@@ -11,7 +11,6 @@ import (
 
 	"github.com/gechr/clog"
 	xfilepath "github.com/gechr/x/filepath"
-	xstrings "github.com/gechr/x/strings"
 	"github.com/matcra587/slack-cli/internal/agent"
 	"github.com/matcra587/slack-cli/internal/blockkit"
 	"github.com/matcra587/slack-cli/internal/cli/cliutil"
@@ -184,6 +183,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	sendCmd.Flags().StringVarP(&scheduleWhen, "schedule", "s", "", "Schedule for future send: RFC3339, Go duration, or Unix seconds")
 	cliruntime.RegisterAttributionFlags(sendCmd)
 	sendCmd.MarkFlagsMutuallyExclusive("channel", "user")
+	sendCmd.MarkFlagsMutuallyExclusive("message", "file")
 	sendCmd.PreRunE = func(cmd *cobra.Command, _ []string) error {
 		if err := cmd.ValidateFlagGroups(); err != nil {
 			return writeRuntimeError(runtime, clioutput.ValidationCLIError(err.Error()))
@@ -207,6 +207,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	editCmd.Flags().StringVarP(&editSrc.Message, "message", "m", "", "Message body")
 	editCmd.Flags().StringVarP(&editSrc.File, "file", "f", "", "Read message body from file or - for stdin")
 	editCmd.Flags().BoolVarP(&editSrc.Blocks, "blocks", "b", false, "Treat message source as raw Block Kit JSON")
+	editCmd.MarkFlagsMutuallyExclusive("message", "file")
 	cliruntime.RegisterAttributionFlags(editCmd)
 	messageCmd.AddCommand(editCmd)
 
@@ -230,7 +231,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 }
 
 func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Source, dryRun bool, scheduleWhen string) error {
-	if strings.TrimSpace(scheduleWhen) != "" {
+	if cmd.Flags().Changed("schedule") {
 		return runScheduledMessageSend(cmd, runtime, src, dryRun, scheduleWhen)
 	}
 
@@ -242,9 +243,7 @@ func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("config is required"))
 	}
 
-	channel, _ := cmd.Flags().GetString("channel")
-	users, _ := cmd.Flags().GetStringArray("user")
-	target, err := resolveMessageSendTarget(profile, channel, users)
+	target, err := resolveMessageSendTarget(cmd, profile)
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
@@ -398,64 +397,36 @@ func runMessageDelete(cmd *cobra.Command, runtime *cliruntime.RootRuntime, dryRu
 	return ctx.WriteResult("message.delete", data)
 }
 
-func resolveMessageSendTarget(profile config.WorkspaceProfile, channel string, users []string) (sendTarget, error) {
-	channelInput := strings.TrimSpace(channel)
-	channel = strings.TrimSpace(resolveAlias(profile, channelInput))
-	if channelInput != "" && channel == "" {
-		return sendTarget{}, errors.New("channel alias resolves to an empty target")
-	}
-	resolvedUsers, err := resolveUserTargets(profile, users)
-	if err != nil {
-		return sendTarget{}, err
-	}
-	switch {
-	case channel == "" && len(resolvedUsers) == 0:
-		channel = strings.TrimSpace(resolveAlias(profile, strings.TrimSpace(profile.DefaultChannel)))
-		if channel == "" {
-			return sendTarget{}, errors.New("--channel or --user is required")
+func resolveMessageSendTarget(cmd *cobra.Command, profile config.WorkspaceProfile) (sendTarget, error) {
+	flags := cmd.Flags()
+	if flags.Changed("user") {
+		values, err := flags.GetStringArray("user")
+		if err != nil {
+			return sendTarget{}, err
 		}
-		return sendTarget{Channel: channel}, nil
-	case channel != "" && len(resolvedUsers) > 0:
-		return sendTarget{}, errors.New("--channel and --user are mutually exclusive")
-	case channel != "":
-		return sendTarget{Channel: channel}, nil
-	}
-	return sendTarget{Channel: strings.Join(resolvedUsers, ","), Users: resolvedUsers}, nil
-}
-
-func resolveExplicitMessageSendTarget(profile config.WorkspaceProfile, channel string, users []string) (sendTarget, error) {
-	channelInput := strings.TrimSpace(channel)
-	channel = strings.TrimSpace(resolveAlias(profile, channelInput))
-	if channelInput != "" && channel == "" {
-		return sendTarget{}, errors.New("channel alias resolves to an empty target")
-	}
-	resolvedUsers, err := resolveUserTargets(profile, users)
-	if err != nil {
-		return sendTarget{}, err
-	}
-	switch {
-	case channel == "" && len(resolvedUsers) == 0:
-		return sendTarget{}, errors.New("--channel or --user is required")
-	case channel != "" && len(resolvedUsers) > 0:
-		return sendTarget{}, errors.New("--channel and --user are mutually exclusive")
-	case channel != "":
-		return sendTarget{Channel: channel}, nil
-	}
-	return sendTarget{Channel: strings.Join(resolvedUsers, ","), Users: resolvedUsers}, nil
-}
-
-func resolveUserTargets(profile config.WorkspaceProfile, values []string) ([]string, error) {
-	out := make([]string, 0, len(values))
-	for _, value := range values {
-		for _, part := range xstrings.SplitCSV(value) {
-			user := strings.TrimSpace(resolveAlias(profile, part))
-			if user == "" {
-				return nil, errors.New("user alias resolves to an empty target")
+		users := strings.Split(strings.Join(values, ","), ",")
+		for i, part := range users {
+			name := strings.TrimSpace(part)
+			if name == "" {
+				return sendTarget{}, errors.New("--user must not contain a blank recipient")
 			}
-			out = append(out, user)
+			users[i] = strings.TrimSpace(resolveAlias(profile, name))
+			if users[i] == "" {
+				return sendTarget{}, errors.New("user alias resolves to an empty target")
+			}
 		}
+		return sendTarget{Channel: strings.Join(users, ","), Users: users}, nil
 	}
-	return out, nil
+
+	channel, _ := flags.GetString("channel")
+	if !flags.Changed("channel") && !flags.Changed("schedule") {
+		channel = profile.DefaultChannel
+	}
+	channel = strings.TrimSpace(resolveAlias(profile, strings.TrimSpace(channel)))
+	if channel == "" {
+		return sendTarget{}, errors.New("--channel or --user is required")
+	}
+	return sendTarget{Channel: channel}, nil
 }
 
 func messageUserTargetScopes(users []string) cliscope.Requirement {

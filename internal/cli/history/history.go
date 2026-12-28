@@ -82,6 +82,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	var replyLimit int
 	listCmd := &cobra.Command{
 		Use:          "list",
+		PreRunE:      runtime.RejectBlankFlags("thread", "user", "since", "until"),
 		Short:        "List channel or thread history",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,

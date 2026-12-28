@@ -63,6 +63,7 @@ type callOptions struct {
 func newCallCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	opts := &callOptions{}
 	cmd := &cobra.Command{Use: "call METHOD", Short: "Call a published Slack method without automatic retries", Args: cobra.ExactArgs(1)}
+	cmd.PreRunE = runtime.RejectBlankFlags("input", "output-file")
 	cmd.Flags().StringVarP(&opts.input, "input", "f", "", "JSON object file, or - for stdin")
 	cmd.Flags().StringArrayVarP(&opts.fields, "field", "e", nil, "Parameter name=value (strings; repeatable)")
 	cmd.Flags().BoolVarP(&opts.force, "force", "F", false, "Authorize a method that can change Slack state")

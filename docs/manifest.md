@@ -133,8 +133,9 @@ under user scopes only, since bot tokens cannot use the search API.
 `--user-scope` replaces the user-token preset scopes for `user` and `both`;
 `--bot-scope` replaces the bot-token preset scopes for `bot` and `both`.
 Overrides for a token shape outside the selected `--type` are ignored. Repeat
-the matching flag for multiple scopes. slick trims, deduplicates, and sorts
-custom scope lists; a list containing only blank values uses the preset.
+the matching flag for multiple scopes. Slick trims, deduplicates and sorts
+custom scope lists. Omit the override to use the preset. Any blank scope,
+preset, token type, callback port or redirect URL fails with exit 4.
 Bot scope lists omit `search:read` and `users.profile:write`. If filtering leaves
 both scope lists empty, JSON and YAML preserve an empty `scopes` object.
 

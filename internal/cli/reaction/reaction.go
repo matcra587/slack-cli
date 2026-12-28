@@ -132,7 +132,7 @@ func newReactionMutationCommand(runtime *cliruntime.RootRuntime, action string) 
 	}
 	cmd.Flags().StringP("channel", "c", "", "Channel ID or configured alias")
 	cmd.Flags().StringP("timestamp", "t", "", "Message timestamp")
-	cmd.Flags().StringSliceP("emoji", "e", nil, "Emoji name; repeat or comma-separate to apply multiple in order")
+	cliruntime.RegisterListFlag(cmd, "emoji", "e", "Emoji name; repeat or comma-separate to apply multiple in order")
 	return cmd
 }
 
@@ -164,7 +164,7 @@ func runReactionMutation(cmd *cobra.Command, runtime *cliruntime.RootRuntime, ac
 	rawEmojis, _ := cmd.Flags().GetStringSlice("emoji")
 	emojis := normalizeEmojiList(rawEmojis)
 	if len(emojis) == 0 {
-		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("emoji is required"))
+		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("--emoji requires a nonblank name for each reaction"))
 	}
 
 	if dryRun {
@@ -274,16 +274,12 @@ func normalizeEmoji(value string) string {
 	return strings.Trim(strings.TrimSpace(value), ":")
 }
 
-// normalizeEmojiList trims, strips wrapping colons, and drops empty entries
-// while preserving the input order. Repeated entries are kept (Slack rejects
-// duplicate reactions, but the CLI surfaces that as an error rather than
-// silently deduping).
 func normalizeEmojiList(values []string) []string {
 	out := make([]string, 0, len(values))
 	for _, value := range values {
 		normalized := normalizeEmoji(value)
 		if normalized == "" {
-			continue
+			return nil
 		}
 		out = append(out, normalized)
 	}

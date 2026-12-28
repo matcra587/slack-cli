@@ -85,10 +85,10 @@ values to open a group DM. If Slack returns `users_not_found` for an email,
 that address did not match a Slack user in the active workspace.
 
 Slick trims surrounding whitespace from channel and recipient inputs and stored
-alias values, including email aliases. Blank alias targets fail locally before
-authentication or Slack requests. They do not select the default channel.
-Removing both target flags restores the default for immediate sends; scheduled
-sends still require an explicit target. Recipient order is preserved.
+alias values, including email aliases. A blank channel, alias target or
+recipient fails locally with exit 4. This includes empty entries in repeated
+or comma-separated `--user` values. Slick preserves recipient order.
+A blank `--schedule` also fails. Omit the flag for immediate delivery.
 
 Slack accepts 1–8 recipient IDs when opening a DM or group DM. Leave out the
 authenticated user; Slack includes that user automatically. Slack recipient

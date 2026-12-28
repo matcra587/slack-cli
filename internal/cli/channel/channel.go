@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	xslices "github.com/gechr/x/slices"
-	xstrings "github.com/gechr/x/strings"
 	"github.com/matcra587/slack-cli/internal/cli/cliutil"
 	climessage "github.com/matcra587/slack-cli/internal/cli/message"
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
@@ -118,12 +117,13 @@ func newLookupChannelCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	var types string
 	channelCmd := &cobra.Command{
 		Use:          "channel",
+		PreRunE:      runtime.RejectBlankFlags("filter"),
 		Short:        "Look up Slack channels and conversations",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			channel, _ := cmd.Flags().GetString("channel")
-			if strings.TrimSpace(channel) != "" {
+			if cmd.Flags().Changed("channel") {
 				return runChannelInfoValue(cmd, runtime, "lookup.channel", channel)
 			}
 			return runChannelListWithTypes(cmd, runtime, "lookup.channel", maxItems, cursor, filter, types)
@@ -229,14 +229,14 @@ func filterChannels(channels []clioutput.Channel, filter string) []clioutput.Cha
 }
 
 func parseConversationTypes(value string) ([]string, error) {
-	parts := xstrings.SplitCSV(value)
+	parts := strings.Split(value, ",")
 	out := make([]string, 0, len(parts))
 	all := false
 	for _, part := range parts {
 		normalized := normalizeConversationType(part)
 		switch normalized {
 		case "":
-			continue
+			return nil, errors.New("--types must not contain a blank conversation type")
 		case "all":
 			all = true
 		case "public_channel", "private_channel", "im", "mpim":
@@ -247,9 +247,6 @@ func parseConversationTypes(value string) ([]string, error) {
 	}
 	if all {
 		return []string{"public_channel", "private_channel", "im", "mpim"}, nil
-	}
-	if len(out) == 0 {
-		return []string{"public_channel", "private_channel"}, nil
 	}
 	return xslices.Unique(out), nil
 }

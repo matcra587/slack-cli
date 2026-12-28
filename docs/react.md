@@ -30,7 +30,8 @@ Progress counts completed changes. A failed item stops the batch and leaves late
 
 === "Multiple emoji"
 
-    Apply or remove several emoji in order, left-to-right:
+    Apply or remove several emoji in order. A blank entry in a repeated or
+    comma-separated list stops the whole batch before the first request.
 
     ```sh
     slick react add --channel C1234567890 --timestamp 1746284582.123456 \
@@ -185,6 +186,8 @@ slick react watch --channel C1234567890 --timestamp 1746284582.123456 \
 The command only reads reactions. A matching reaction that already exists
 satisfies the watch immediately. `:+1:` and `:thumbsup:` match the same reaction.
 Use `--user U1234567890` to wait until Slack explicitly reports that user.
+Omit `--user` to accept a match from anyone. An empty or whitespace-only
+user ID fails with exit 4 before polling starts.
 
 | Flag | Meaning |
 | --- | --- |

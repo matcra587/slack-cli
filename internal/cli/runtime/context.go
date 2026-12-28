@@ -1,8 +1,10 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/matcra587/slack-cli/internal/agent"
@@ -84,7 +86,45 @@ func RegisterAttributionFlags(cmd *cobra.Command) {
 	cmd.MarkFlagsMutuallyExclusive("attribution", "no-attribution")
 }
 
-// CommandContextFromCmd resolves the rendering context, workspace profile, and
+// RegisterListFlag preserves repeated CSV input and rejects empty occurrences
+// before pflag can discard them while appending to a StringSlice.
+func RegisterListFlag(cmd *cobra.Command, name, shorthand, usage string) {
+	flags := cmd.Flags()
+	flags.StringSliceP(name, shorthand, nil, usage)
+	flag := flags.Lookup(name)
+	flag.Value = nonBlankList{flag.Value}
+}
+
+type nonBlankList struct{ pflag.Value }
+
+func (v nonBlankList) Set(value string) error {
+	if strings.TrimSpace(value) == "" {
+		return errors.New("list must not be blank")
+	}
+	return v.Value.Set(value)
+}
+
+// RejectBlankFlags validates optional string flags before a default can take effect.
+func (r *RootRuntime) RejectBlankFlags(names ...string) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, _ []string) error {
+		flags := cmd.Flags()
+		for _, name := range names {
+			if flags.Changed(name) && blankFlagValue(flags.Lookup(name).Value) {
+				return WriteRuntimeError(r, clioutput.ValidationCLIError("--"+name+" must not be blank"))
+			}
+		}
+		return nil
+	}
+}
+
+func blankFlagValue(value pflag.Value) bool {
+	if list, ok := value.(pflag.SliceValue); ok {
+		return slices.ContainsFunc(list.GetSlice(), func(s string) bool { return strings.TrimSpace(s) == "" })
+	}
+	return strings.TrimSpace(value.String()) == ""
+}
+
+// CommandContext resolves the rendering context, workspace profile, and
 // attribution state from a cobra command and runtime. It is the canonical
 // entry point for command handlers in internal packages.
 func CommandContext(cmd *cobra.Command, runtime *RootRuntime) (*clioutput.CommandContext, config.WorkspaceProfile, agent.Attribution, error) {

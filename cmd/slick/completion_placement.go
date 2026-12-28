@@ -14,8 +14,7 @@ func validateCompletionPlacement(cmd *cobra.Command) error {
 		return nil
 	}
 	flags := cmd.Root().PersistentFlags()
-	active, _ := flags.GetString(complete.FlagComplete)
-	if active != "" {
+	if flags.Changed(complete.FlagComplete) {
 		return errors.New("completion actions must be invoked on slick without a subcommand")
 	}
 	for _, name := range []string{complete.FlagInstallCompletion, complete.FlagUninstallCompletion, complete.FlagPrintCompletion} {

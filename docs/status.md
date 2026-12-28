@@ -79,9 +79,9 @@ value such as `+2h`, or a local clock time (`HH:MM` or `HH:MM:SS`). A clock time
 uses the process's local timezone (`TZ` when supported): today when it is
 still in the future, otherwise tomorrow. Clock times use calendar dates, including days with daylight-saving changes. Relative durations
 measure elapsed time, so `+24h` can end at a different local clock time tomorrow.
-A positive `--expires-in` value cannot be combined with a nonempty `--until`.
-Zero duration and an empty `--until` are treated as unset when choosing a format.
-With neither option, the status does not expire.
+A positive `--expires-in` value cannot be combined with `--until`.
+A zero duration counts as unset. A blank `--until` fails with exit 4.
+Omit both options for a status without an expiry.
 
 ### Output
 

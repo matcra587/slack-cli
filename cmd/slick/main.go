@@ -268,6 +268,9 @@ func NewRootCommand(options ...RootOption) *cobra.Command {
 				return cliruntime.WriteRuntimeError(runtime, validationCLIError(err.Error()))
 			}
 		}
+		if flags.Changed("workspace") && strings.TrimSpace(runtime.WorkspaceName) == "" {
+			return cliruntime.WriteRuntimeError(runtime, validationCLIError("--workspace must not be blank"))
+		}
 		if endpointErr != nil {
 			return cliruntime.WriteRuntimeError(runtime, validationCLIError("invalid or untrusted Slack API endpoint"))
 		}
@@ -474,8 +477,10 @@ func main() {
 		}
 	}()
 	root.SetContext(ctx)
-	runtime.OutputMode = failureOutputMode(root, os.Args[1:])
-	runtime.WorkspaceName = failureStringFlag(root, os.Args[1:], "workspace", "w", "")
+	input := prepareInvocation(root, os.Args[1:])
+	root.SetArgs(input.args)
+	runtime.OutputMode = input.output
+	runtime.WorkspaceName = input.workspace
 	command, err := executeRoot(ctx, root, runtime)
 	if err != nil {
 		if commandErr, ok := errors.AsType[CommandError](err); ok {
@@ -520,19 +525,20 @@ func flagNames(flag *pflag.Flag) string {
 	return "--" + flag.Name
 }
 
-// failureOutputMode resolves the global selector before Cobra can fail parsing.
-// Known value-taking flags consume their next token so message text is not
-// mistaken for an output selector. A literal -- terminates flag processing.
-func failureOutputMode(root *cobra.Command, args []string) string {
-	return failureStringFlag(root, args, "output", "o", clioutput.OutputAuto)
+type invocation struct {
+	args              []string
+	output, workspace string
 }
 
-func failureStringFlag(root *cobra.Command, args []string, longName, shortName, defaultValue string) string {
+// Resolve the global selectors even when Cobra fails before PersistentPreRunE.
+// Skip flag values and everything after -- to keep message content literal.
+func prepareInvocation(root *cobra.Command, args []string) invocation {
 	command, _, _ := root.Find(args)
 	if command == nil {
 		command = root
 	}
-	selected := defaultValue
+	input := invocation{output: clioutput.OutputAuto}
+	start := 0
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
@@ -554,8 +560,11 @@ func failureStringFlag(root *cobra.Command, args []string, longName, shortName, 
 				i++
 				value = args[i]
 			}
-			if name == longName {
-				selected = value
+			switch name {
+			case "output":
+				input.output = value
+			case "workspace":
+				input.workspace = value
 			}
 		} else if strings.HasPrefix(arg, "-") && len(arg) > 1 {
 			for j := 1; j < len(arg); j++ {
@@ -575,21 +584,30 @@ func failureStringFlag(root *cobra.Command, args []string, longName, shortName, 
 				}
 				tail := arg[j+1:]
 				value := strings.TrimPrefix(tail, "=")
-				if tail == "" {
+				if tail == "=" {
+					// pflag reads -u= as a literal "=". Pass the empty value separately.
+					input.args = append(input.args, args[start:i]...)
+					input.args = append(input.args, arg[:j+1], "")
+					start = i + 1
+				} else if tail == "" {
 					if i+1 >= len(args) {
 						break
 					}
 					i++
 					value = args[i]
 				}
-				if short == shortName {
-					selected = value
+				switch flag.Name {
+				case "output":
+					input.output = value
+				case "workspace":
+					input.workspace = value
 				}
 				break
 			}
 		}
 	}
-	return selected
+	input.args = append(input.args, args[start:]...)
+	return input
 }
 
 // A local flag placed before its command can hide that command from Cobra's

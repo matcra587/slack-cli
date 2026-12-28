@@ -77,12 +77,13 @@ func NewLookupUserCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	opts := listOptions{}
 	userCmd := &cobra.Command{
 		Use:          "user",
+		PreRunE:      runtime.RejectBlankFlags("filter"),
 		Short:        "Look up Slack users",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			userID, _ := cmd.Flags().GetString("user")
-			if strings.TrimSpace(userID) != "" {
+			if cmd.Flags().Changed("user") {
 				return runUserInfoValue(cmd, runtime, "lookup.user", userID, opts.Presence)
 			}
 			return runUserListWithCommand(cmd, runtime, "lookup.user", opts)

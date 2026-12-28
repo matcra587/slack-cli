@@ -101,6 +101,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	var thread string
 	uploadCmd := &cobra.Command{
 		Use:          "upload",
+		PreRunE:      runtime.RejectBlankFlags("thread", "filename"),
 		Short:        "Upload a file to Slack",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
@@ -111,7 +112,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 				Title:    title,
 				Message:  message,
 				Blocks:   blocks,
-				Thread:   thread,
+				Thread:   strings.TrimSpace(thread),
 				DryRun:   cliruntime.DryRun(cmd),
 			})
 		},

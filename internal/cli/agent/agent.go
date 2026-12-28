@@ -82,6 +82,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 		}
 		configureDocentFlags(child)
 		if child.Name() == "export" {
+			child.PreRunE = runtime.RejectBlankFlags("dir", "scope", "harness")
 			child.RunE = func(c *cobra.Command, _ []string) error {
 				ctx := cliruntime.LocalContextForceAgent(c, runtime, "agent")
 				if loadErr != nil {

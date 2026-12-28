@@ -123,18 +123,14 @@ func TestBinaryReactionFlagsKeepExactTargetsAndOrderedEmoji(t *testing.T) {
 								args := []string{"react", action, channelFlag, target.channel, timeFlag, target.timestamp, "--output=" + mode, "--color=never", "--no-throttle", "--timeout=2s"}
 								if mutation {
 									if len(emojis) == 3 {
-										args = append(args, emojiFlag, " :rocket: , , :heart: ", emojiFlag, ":white_check_mark:")
+										args = append(args, emojiFlag, " :rocket: , :heart: ", emojiFlag, ":white_check_mark:")
 									} else {
 										args = append(args, emojiFlag, " :thumbsup: ")
 									}
 								}
 								if action == "watch" {
 									args = append(args, emojiFlag, " :thumbsup: ", intervalFlag, "1s")
-									switch target.name {
-									case "id": // Omitted user filter must accept a positive count without users.
-									case "padded stored alias":
-										args = append(args, userFlag, "")
-									default:
+									if len(users) != 0 {
 										args = append(args, userFlag, " U_APPROVER ")
 									}
 								}

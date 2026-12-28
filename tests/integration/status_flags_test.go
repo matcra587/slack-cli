@@ -98,7 +98,7 @@ func TestBinaryStatusFlagsUpdateResetAndDryRun(t *testing.T) {
 				{name: "relative until", args: []string{"set", "--text=Heads down", "--until=+2h"}, text: "Heads down", relative: true},
 				{name: "zero until", args: []string{"set", "--text=Reading docs", "--until=0"}, text: "Reading docs"},
 				{name: "zero duration with absolute until", args: []string{"set", "--text=Vacation", "--expires-in=0", "--until=2000000000"}, text: "Vacation", expiration: 2_000_000_000},
-				{name: "empty until with positive duration", args: []string{"set", "--text=Heads down", "--expires-in=2h", "--until="}, text: "Heads down", relative: true},
+				{name: "positive duration", args: []string{"set", "--text=Heads down", "--expires-in=2h"}, text: "Heads down", relative: true},
 				{name: "plain text preserved", args: []string{"set", "--text=*PR review* <@UFIXTURE>"}, text: "*PR review* <@UFIXTURE>"},
 				{name: "clear", args: []string{"clear"}},
 			}
@@ -251,6 +251,7 @@ func TestBinaryStatusValidationPreservesStateAndRecovers(t *testing.T) {
 		{"empty emoji", []string{"set", "--emoji=::::"}},
 		{"bad duration", []string{"set", "PR review", "--expires-in=tomorrow"}},
 		{"negative duration", []string{"set", "PR review", "-x=-1s"}},
+		{"blank expiry", []string{"set", "PR review", "--until="}},
 		{"bad absolute time", []string{"set", "PR review", "--until=tomorrow"}},
 		{"bad relative time", []string{"set", "PR review", "--until=+tomorrow"}},
 		{"bad clock", []string{"set", "PR review", "-U=25:00"}},

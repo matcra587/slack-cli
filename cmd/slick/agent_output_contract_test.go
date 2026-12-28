@@ -100,7 +100,7 @@ func TestFailureOutputSelectionRespectsValuesAndTerminator(t *testing.T) {
 		{"literal terminator", []string{"--", "--output=human"}, "auto"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := failureOutputMode(NewRootCommand(), tc.args); got != tc.want {
+			if got := prepareInvocation(NewRootCommand(), tc.args).output; got != tc.want {
 				t.Fatalf("mode=%q, want %q", got, tc.want)
 			}
 		})

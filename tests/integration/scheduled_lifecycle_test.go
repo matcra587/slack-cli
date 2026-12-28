@@ -29,7 +29,7 @@ func TestBinaryScheduledCancellationLifecycle(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/%s/short=%t", kind, mode, short), func(t *testing.T) {
 					const private = "synthetic-scheduled-private-canary"
 					path := filepath.Join(t.TempDir(), "config.toml")
-					config := fmt.Sprintf("schema_version=\"1\"\ndefault_workspace=\"fixture\"\n[workspaces.fixture]\nname=\"fixture\"\nteam_id=\"T123\"\ntoken_type=%q\ntoken_ref=\"env:SLACK_TEST_TOKEN\"\ndefault_channel=\"C_UNRELATED\"\n[workspaces.fixture.aliases]\nrelease=\"C_TARGET\"\n", kind)
+					config := fmt.Sprintf("schema_version=\"1\"\ndefault_workspace=\"fixture\"\n[workspaces.fixture]\nname=\"fixture\"\nteam_id=\"T123\"\ntoken_type=%q\ntoken_ref=\"env:SLACK_TEST_TOKEN\"\ndefault_channel=\"C_UNRELATED\"\n[workspaces.fixture.aliases]\nrelease=\" C_TARGET \"\n", kind)
 					if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 						t.Fatal(err)
 					}

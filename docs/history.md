@@ -90,9 +90,10 @@ cannot be combined with `--thread`. Negative counts and counts above the limits
 return a validation error before authentication or Slack requests.
 
 Surrounding whitespace is trimmed from channel inputs, stored alias values,
-`--thread`, `--since`, `--until`, and `--user`. Empty optional values remove
-that filter; an empty `--thread` selects channel history. Timestamp digits are
-preserved as strings. Opaque `--cursor` bytes are passed unchanged.
+`--thread`, `--since`, `--until`, and `--user`. Omit a filter to remove it.
+Omit `--thread` to select channel history. Blank values for these selectors
+fail before authentication. Timestamp digits and opaque `--cursor` bytes
+are preserved.
 
 ### Output
 

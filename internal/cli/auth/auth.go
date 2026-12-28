@@ -171,7 +171,11 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	var oauthCallbackPort string
 	var force bool
 	loginCmd := &cobra.Command{
-		Use:          "login",
+		Use: "login",
+		PreRunE: runtime.RejectBlankFlags(
+			"workspace-name", "team-id", "method", "token-file", "token-env",
+			"scope-preset", "oauth-callback-port", "oauth-redirect-url",
+		),
 		Short:        "Create a workspace profile",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,

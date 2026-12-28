@@ -74,10 +74,11 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 		switch action {
 		case "info":
 			cmd.Short = "Show a user's Do Not Disturb settings"
+			cmd.PreRunE = runtime.RejectBlankFlags("user")
 			cmd.Flags().StringP("user", "u", "", "User ID; defaults to the authenticated user")
 		case "team":
 			cmd.Short = "Show Do Not Disturb settings for selected users"
-			cmd.Flags().StringSliceP("users", "U", nil, "User IDs; repeat or comma-separate")
+			cliruntime.RegisterListFlag(cmd, "users", "U", "User IDs; repeat or comma-separate")
 		case "snooze":
 			cmd.Short = "Snooze notifications for the authenticated user"
 			cmd.Flags().IntP("minutes", "m", 0, "Snooze duration in positive whole minutes")

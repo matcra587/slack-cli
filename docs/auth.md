@@ -55,11 +55,10 @@ is missing, login can restore authentication without `--force`.
 An existing malformed config must be repaired before logging in. Login does
 not replace it with a new config.
 
-The local profile name can come from either flag: the hidden
-`--workspace-name <NAME>` (preferred) or the global `--workspace <NAME>`
-selector — if `--workspace-name` is empty, slick reuses the value of
-`--workspace`. On a TTY, omitting both drops into an interactive form
-that prompts for the missing fields.
+Supply the local profile name with `--workspace-name <NAME>` or omit that
+flag to use `--workspace <NAME>`. On a TTY, omitting both opens the
+interactive form. Blank profile names, team IDs, token sources, authentication
+methods, OAuth redirects, callback ports and scope presets fail with exit 4.
 
 Use exactly one token source with `--method token`. OAuth client, redirect,
 and callback-port flags require `--method oauth`; token source flags cannot

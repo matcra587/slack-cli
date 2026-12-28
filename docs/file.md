@@ -14,6 +14,8 @@ description: "Upload files to Slack channels with slick’s probationary file up
 
 Use a Slack channel ID or an alias configured in the selected workspace profile.
 Aliases resolve locally before the Slack request and in dry-run previews.
+Omit `--thread` for a channel upload. Blank `--thread` and `--filename` values
+fail before Slick reads the file or stdin.
 
 slick buffers uploads in memory. Supply at least one byte and at most 1 GiB,
 including for dry runs.

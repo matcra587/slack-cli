@@ -319,6 +319,6 @@ That output remains plain text, including with `--output=json`.
 Completion actions (`--print-completion`, `--install-completion`,
 `--uninstall-completion`, and `--@complete`) must be invoked on `slick` without a
 subcommand. Active actions on a subcommand return validation exit 4 before
-credentials or Slack calls. Explicit false flags and an empty `--@complete`
-value leave normal command execution unchanged. Generated root callbacks may
-still pass positional context after `--`.
+credentials or Slack calls. This includes `--@complete=` with an empty value.
+Explicitly false boolean flags leave normal command execution unchanged.
+Generated root callbacks may still pass positional context after `--`.

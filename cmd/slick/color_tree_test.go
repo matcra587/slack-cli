@@ -82,8 +82,9 @@ func TestColorResultAndDiagnostics(t *testing.T) {
 			}
 			var stdout, stderr strings.Builder
 			root, runtime := NewRootCommandWithRuntime(WithConfig(&config.Config{}), WithConfigPath(t.TempDir()+"/prefs.toml"), WithIO(strings.NewReader(""), &stdout, &stderr), WithTTY(tc.tty))
-			root.SetArgs(args)
-			runtime.OutputMode = failureOutputMode(root, args)
+			input := prepareInvocation(root, args)
+			root.SetArgs(input.args)
+			runtime.OutputMode = input.output
 			_, err := executeRoot(context.Background(), root, runtime)
 			if err != nil {
 				err = cliruntime.WriteRuntimeError(runtime, validationCLIError(err.Error()))

@@ -3,6 +3,7 @@ package output
 import (
 	"strings"
 
+	"github.com/matcra587/slack-cli/internal/blockkit"
 	"github.com/matcra587/slack-cli/internal/cli/cliutil"
 	slackgo "github.com/slack-go/slack"
 )
@@ -211,11 +212,6 @@ func UserFromSlack(user slackgo.User) User {
 func SearchMessageFromSlack(message slackgo.SearchMessage) SearchMessage {
 	text := message.Text
 	if text == "" {
-		// Slack's search.messages leaves Text empty for Block Kit
-		// messages and places the body inside Blocks. Walk the blocks
-		// to recover something readable. Only the common section /
-		// header / context shapes are flattened; richer block types
-		// fall through silently rather than producing garbled output.
 		text = searchTextFromBlocks(message.Blocks)
 	}
 	return SearchMessage{
@@ -230,18 +226,6 @@ func SearchMessageFromSlack(message slackgo.SearchMessage) SearchMessage {
 	}
 }
 
-// searchTextFromBlocks pulls human-readable text out of a Block Kit
-// payload returned by search.messages. Handles the block shapes Slack
-// emits in practice:
-//
-//   - section block:        text.text
-//   - header block:         text.text
-//   - context block:        each mrkdwn element's text
-//   - rich_text block:      flattened section/quote/preformatted/list
-//     content, with inline mention/emoji/link tokens preserved in
-//     readable form
-//
-// Joined with newlines so multi-block messages stay legible.
 func searchTextFromBlocks(blocks slackgo.Blocks) string {
 	var parts []string
 	for _, block := range blocks.BlockSet {
@@ -249,6 +233,19 @@ func searchTextFromBlocks(blocks slackgo.Blocks) string {
 		case *slackgo.SectionBlock:
 			if b.Text != nil && b.Text.Text != "" {
 				parts = append(parts, b.Text.Text)
+			}
+			for _, field := range b.Fields {
+				if field != nil && field.Text != "" {
+					parts = append(parts, field.Text)
+				}
+			}
+		case *slackgo.MarkdownBlock:
+			if b.Text != "" {
+				parts = append(parts, b.Text)
+			}
+		case *slackgo.TableBlock:
+			if text := strings.TrimSuffix(blockkit.RenderMarkdown([]blockkit.Block{b}), "\n"); text != "" {
+				parts = append(parts, text)
 			}
 		case *slackgo.HeaderBlock:
 			if b.Text != nil && b.Text.Text != "" {
@@ -261,123 +258,12 @@ func searchTextFromBlocks(blocks slackgo.Blocks) string {
 				}
 			}
 		case *slackgo.RichTextBlock:
-			if text := richTextBlockToString(b); text != "" {
+			if text := blockkit.RichTextPlain(b); text != "" {
 				parts = append(parts, text)
 			}
 		}
 	}
 	return strings.Join(parts, "\n")
-}
-
-// richTextBlockToString flattens a RichTextBlock — the format Slack's
-// composer uses for human-typed messages — into a readable string.
-// Each top-level child (section, quote, preformatted, list) renders on
-// its own line; lists prefix each item with "- ".
-func richTextBlockToString(block *slackgo.RichTextBlock) string {
-	var parts []string
-	for _, el := range block.Elements {
-		if text := richTextElementToString(el); text != "" {
-			parts = append(parts, text)
-		}
-	}
-	return strings.Join(parts, "\n")
-}
-
-func richTextElementToString(el slackgo.RichTextElement) string {
-	switch e := el.(type) {
-	case *slackgo.RichTextSection:
-		return richTextSectionElementsToString(e.Elements)
-	case *slackgo.RichTextQuote:
-		body := richTextSectionElementsToString(e.Elements)
-		if body == "" {
-			return ""
-		}
-		return "> " + body
-	case *slackgo.RichTextPreformatted:
-		return richTextSectionElementsToString(e.Elements)
-	case *slackgo.RichTextList:
-		var items []string
-		for _, item := range e.Elements {
-			if text := richTextElementToString(item); text != "" {
-				items = append(items, "- "+text)
-			}
-		}
-		return strings.Join(items, "\n")
-	}
-	return ""
-}
-
-func richTextSectionElementsToString(elems []slackgo.RichTextSectionElement) string {
-	var b strings.Builder
-	for _, el := range elems {
-		switch e := el.(type) {
-		case *slackgo.RichTextSectionTextElement:
-			b.WriteString(e.Text)
-		case *slackgo.RichTextSectionLinkElement:
-			if e.Text != "" {
-				b.WriteString(e.Text)
-			} else {
-				b.WriteString(e.URL)
-			}
-		case *slackgo.RichTextSectionEmojiElement:
-			b.WriteString(":" + e.Name + ":")
-		case *slackgo.RichTextSectionUserElement:
-			b.WriteString("<@" + e.UserID + ">")
-		case *slackgo.RichTextSectionChannelElement:
-			b.WriteString("<#" + e.ChannelID + ">")
-		case *slackgo.RichTextSectionBroadcastElement:
-			b.WriteString("<!" + e.Range + ">")
-		case *slackgo.RichTextSectionFileElement:
-			if e != nil {
-				b.WriteString(cliutil.FirstNonEmpty(e.Text, e.URL, "[file "+e.FileID+"]"))
-			}
-		case *slackgo.RichTextSectionCanvasElement:
-			if e != nil {
-				label := ""
-				if e.Label != nil {
-					label = *e.Label
-				}
-				b.WriteString(cliutil.FirstNonEmpty(label, e.Text, e.URL, "[canvas "+e.FileID+"]"))
-			}
-		case *slackgo.RichTextSectionCitationElement:
-			if e != nil {
-				b.WriteString(cliutil.FirstNonEmpty(e.Text, e.URL, "[citation]"))
-			}
-		case *slackgo.RichTextSectionMessageMentionElement:
-			if e != nil {
-				b.WriteString(cliutil.FirstNonEmpty(e.Text, e.URL, "[message "+e.ChannelID+"/"+e.MessageTimestamp+"]"))
-			}
-		case *slackgo.RichTextSectionCanvasMessageUnfurlElement:
-			if e != nil {
-				b.WriteString("[message " + e.RootMessageChannel + "/" + e.RootMessageTimestamp + "]")
-			}
-		case *slackgo.RichTextSectionCanvasUserMentionElement:
-			if e != nil {
-				b.WriteString("<@" + e.UserID + ">")
-			}
-		case *slackgo.RichTextSectionListRecordElement:
-			if e != nil {
-				ref := e.FileID
-				if e.RecordID != "" {
-					ref += "/" + e.RecordID
-				}
-				b.WriteString(cliutil.FirstNonEmpty(e.Text, e.URL, "[list "+ref+"]"))
-			}
-		case *slackgo.RichTextSectionWorkflowMentionElement:
-			if e != nil {
-				b.WriteString(cliutil.FirstNonEmpty(e.Text, e.URL, "[workflow "+e.WorkflowID+"]"))
-			}
-		case *slackgo.RichTextSectionAttachmentMentionElement:
-			if e != nil {
-				b.WriteString(cliutil.FirstNonEmpty(e.Text, e.URL, "[attachment "+e.EntityID+"]"))
-			}
-		case *slackgo.RichTextSectionWorkObjectMentionElement:
-			if e != nil {
-				b.WriteString(cliutil.FirstNonEmpty(e.Text, e.URL, "[work object "+e.EntityID+"]"))
-			}
-		}
-	}
-	return b.String()
 }
 
 // invalidNameMessage returns a context-tailored message for Slack's

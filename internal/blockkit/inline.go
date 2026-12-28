@@ -56,20 +56,27 @@ func markdownLink(link *ast.Link, source []byte) string {
 	label := markdownInline(link, source)
 	destination := html.UnescapeString(string(util.UnescapePunctuations(link.Destination)))
 	fallback := "[" + label + "](" + slackutilsx.EscapeMessage(destination) + ")"
-	parsed, err := url.Parse(destination)
-	if err != nil {
+	target := linkTarget(destination)
+	if target == "" || strings.Contains(label, "|") {
 		return fallback
 	}
-	validTarget := ((parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Hostname() != "") ||
-		(parsed.Scheme == "mailto" && parsed.Opaque != "")
-	if !validTarget || strings.IndexFunc(destination, unicode.IsSpace) >= 0 || strings.Contains(label, "|") {
-		return fallback
-	}
-	// These characters delimit Slack's link/mention syntax, including in queries.
-	target := strings.NewReplacer("<", "%3C", ">", "%3E", "|", "%7C").Replace(parsed.String())
 	target = slackutilsx.EscapeMessage(target)
 	if label == "" {
 		return "<" + target + ">"
 	}
 	return "<" + target + "|" + label + ">"
+}
+
+func linkTarget(destination string) string {
+	parsed, err := url.Parse(destination)
+	if err != nil {
+		return ""
+	}
+	validTarget := ((parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Hostname() != "") ||
+		(parsed.Scheme == "mailto" && parsed.Opaque != "")
+	if !validTarget || strings.IndexFunc(destination, unicode.IsSpace) >= 0 {
+		return ""
+	}
+	// These characters delimit Slack's link/mention syntax, including in queries.
+	return strings.NewReplacer("<", "%3C", ">", "%3E", "|", "%7C").Replace(parsed.String())
 }

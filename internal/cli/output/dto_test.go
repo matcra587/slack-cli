@@ -163,3 +163,19 @@ func TestSearchMessageFromSlackPreservesNewRichTextReferences(t *testing.T) {
 		})
 	}
 }
+
+func TestSearchRecoversBodyBeforeAttribution(t *testing.T) {
+	var message slackgo.SearchMessage
+	err := json.Unmarshal([]byte(`{"blocks":[
+		{"type":"section","fields":[{"type":"plain_text","text":"First"},{"type":"mrkdwn","text":"Second"}]},
+		{"type":"table","rows":[[{"type":"raw_text","text":"Total"},{"type":"raw_number","value":0}],[{"type":"rich_text","elements":[{"type":"rich_text_section","elements":[{"type":"link","url":"https://example.test","text":"details"}]}]}]]},
+		{"type":"markdown","text":"Report"},
+		{"type":"context","elements":[{"type":"mrkdwn","text":"Sent by test"}]}
+	]}`), &message)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := SearchMessageFromSlack(message).Text; got != "First\nSecond\nTotal\t0\ndetails\nReport\nSent by test" {
+		t.Fatalf("search body = %q", got)
+	}
+}

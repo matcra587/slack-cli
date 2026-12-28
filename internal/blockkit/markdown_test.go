@@ -1,6 +1,7 @@
 package blockkit_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -191,5 +192,29 @@ func TestFromMarkdownConvertsTableToSlackTableBlock(t *testing.T) {
 	}
 	if blockkit.RenderPlain([]blockkit.Block{table}) != "Service\tStatus\nAPI\tOK\nWorker\tDegraded\n" {
 		t.Fatalf("unexpected table cells: %#v", table.Rows)
+	}
+}
+
+func TestMarkdownPreservesTableContentAndAdjacentBlocks(t *testing.T) {
+	for _, tc := range []struct{ name, input, want string }{
+		{"table", "|Code|Link|\n|---|---|\n|`abc_123`|<https://example.test>|\n|[docs](https://example.test/docs)|[bad](file:///tmp/a)|\n\nAfter", "Code\tLink\nabc_123\thttps://example.test\ndocs\t[bad](file:///tmp/a)\nAfter\n"},
+		{"indented", "    foo\nAfter", "foo\nAfter\n"},
+		{"fences", "```go\nfoo\n```\n```\nbar\n```\nAfter", "```go\nfoo\n```\n```\nbar\n```\nAfter\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			blocks, err := blockkit.FromMarkdown(tc.input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := blockkit.RenderMarkdown(blocks); got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+			if tc.name == "table" {
+				wire, err := json.Marshal(blocks)
+				if err != nil || !strings.Contains(string(wire), `"url":"https://example.test/docs"`) || strings.Contains(string(wire), `"url":"file:`) {
+					t.Fatalf("table links: %s, %v", wire, err)
+				}
+			}
+		})
 	}
 }

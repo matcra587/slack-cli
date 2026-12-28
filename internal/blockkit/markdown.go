@@ -1,6 +1,7 @@
 package blockkit
 
 import (
+	"html"
 	"strings"
 	"sync"
 
@@ -12,6 +13,7 @@ import (
 	extast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 )
 
 var defaultParser = sync.OnceValue(func() parser.Parser {
@@ -90,10 +92,53 @@ func tableRowFromNode(row ast.Node, source []byte) []slackgo.TableCell {
 		if cell.Kind() != extast.KindTableCell {
 			continue
 		}
-		text := strings.TrimSpace(textFromNode(cell, source))
-		cells = append(cells, RichTextCell(text))
+		cells = append(cells, tableCell(cell, source))
 	}
 	return cells
+}
+
+func tableCell(cell ast.Node, source []byte) TableCell {
+	var elements []slackgo.RichTextSectionElement
+	var plain strings.Builder
+	flush := func() {
+		if plain.Len() > 0 {
+			elements = append(elements, slackgo.NewRichTextSectionTextElement(plain.String(), nil))
+			plain.Reset()
+		}
+	}
+	_ = ast.Walk(cell, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch node := n.(type) {
+		case *ast.Link:
+			label := textFromNode(node, source)
+			dest := html.UnescapeString(string(util.UnescapePunctuations(node.Destination)))
+			if target := linkTarget(dest); target != "" {
+				flush()
+				elements = append(elements, slackgo.NewRichTextSectionLinkElement(target, label, nil))
+			} else {
+				plain.WriteString("[" + label + "](" + dest + ")")
+			}
+			return ast.WalkSkipChildren, nil
+		case *ast.AutoLink:
+			label := string(node.Label(source))
+			if target := linkTarget(string(node.URL(source))); target != "" {
+				flush()
+				elements = append(elements, slackgo.NewRichTextSectionLinkElement(target, label, nil))
+			} else {
+				plain.WriteString(label)
+			}
+		default:
+			writeLeaf(&plain, n, source)
+		}
+		return ast.WalkContinue, nil
+	})
+	flush()
+	if len(elements) == 0 {
+		return RichTextCell("")
+	}
+	return slackgo.NewTableRichTextCell(slackgo.NewRichTextSection(elements...))
 }
 
 func sourceFromNode(node ast.Node, source []byte) string {
@@ -115,7 +160,7 @@ func sourceFromNode(node ast.Node, source []byte) string {
 		stop = fencedCodeStop(stop, source)
 	} else {
 		start = lineStart(start, source)
-		stop = extendLineStop(stop, source)
+		stop = segmentLineEnd(stop, source)
 	}
 	if stop > len(source) {
 		stop = len(source)
@@ -148,7 +193,7 @@ func previousLineStart(pos int, source []byte) int {
 }
 
 func fencedCodeStop(stop int, source []byte) int {
-	stop = extendLineStop(stop, source)
+	stop = segmentLineEnd(stop, source)
 	if stop >= len(source) {
 		return stop
 	}
@@ -194,6 +239,13 @@ func maxSegmentStop(node ast.Node) int {
 	return max
 }
 
+func segmentLineEnd(stop int, source []byte) int {
+	if stop > 0 && stop <= len(source) && source[stop-1] == '\n' {
+		return stop
+	}
+	return extendLineStop(stop, source)
+}
+
 func extendLineStop(stop int, source []byte) int {
 	for stop < len(source) && source[stop] != '\n' {
 		stop++
@@ -210,20 +262,24 @@ func textFromNode(node ast.Node, source []byte) string {
 		if !entering {
 			return ast.WalkContinue, nil
 		}
-		switch typed := n.(type) {
-		case *ast.Text:
-			b.Write(typed.Segment.Value(source))
-			if typed.SoftLineBreak() || typed.HardLineBreak() {
-				b.WriteByte('\n')
-			}
-		case *ast.CodeSpan:
-			for segment := typed.FirstChild(); segment != nil; segment = segment.NextSibling() {
-				if text, ok := segment.(*ast.Text); ok {
-					b.Write(text.Segment.Value(source))
-				}
-			}
-		}
+		writeLeaf(&b, n, source)
 		return ast.WalkContinue, nil
 	})
 	return b.String()
+}
+
+func writeLeaf(b *strings.Builder, node ast.Node, source []byte) {
+	switch typed := node.(type) {
+	case *ast.Text:
+		b.Write(typed.Segment.Value(source))
+		if typed.SoftLineBreak() || typed.HardLineBreak() {
+			b.WriteByte('\n')
+		}
+	case *ast.String:
+		b.Write(typed.Value)
+	case *ast.AutoLink:
+		b.Write(typed.Label(source))
+	case *ast.RawHTML:
+		b.Write(typed.Segments.Value(source))
+	}
 }

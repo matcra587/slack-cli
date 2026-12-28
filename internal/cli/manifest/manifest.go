@@ -156,6 +156,8 @@ func runTemplate(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts templ
 			return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 		}
 		manifest.OAuthConfig.RedirectUrls = []string{redirect}
+	} else if err := validateRedirectURLs(manifest.OAuthConfig.RedirectUrls); err != nil {
+		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
 
 	format := strings.ToLower(strings.TrimSpace(opts.Format))

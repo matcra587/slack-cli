@@ -64,6 +64,10 @@ Pass `--callback-port` and slick builds `http://localhost:<port>/callback`.
 Without that flag, `SLACK_CLI_CALLBACK_PORT` supplies the port; otherwise slick
 allocates a free local port. Port 0 also requests automatic allocation.
 An explicit `--redirect-url` takes precedence over both callback-port settings.
+Repeat it for up to 1,000 absolute URLs of at most 2,500 characters each.
+Use HTTPS or use HTTP with `localhost` or a loopback IP address. Each URL
+requires a host and must omit credentials and fragments. An invalid URL
+fails validation with exit 4.
 
 Display text is trimmed before validation. Empty descriptions and background
 colours are omitted. Invalid display lengths, colours, or selected callback

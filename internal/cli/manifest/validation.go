@@ -3,12 +3,41 @@ package manifest
 import (
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
 var manifestColorRE = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
+
+func validateRedirectURLs(redirects []string) error {
+	if len(redirects) > 1000 {
+		return errors.New("use at most 1000 redirect URLs")
+	}
+	for _, value := range redirects {
+		if utf8.RuneCountInString(value) > 2500 {
+			return errors.New("redirect-url must contain at most 2500 characters")
+		}
+		u, err := url.Parse(value)
+		if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(value, "# \\") {
+			return errors.New("redirect-url must be an absolute web URL without credentials or a fragment")
+		}
+		loopbackHTTP := u.Scheme == "http" && (strings.EqualFold(u.Hostname(), "localhost") || net.ParseIP(u.Hostname()).IsLoopback())
+		if u.Scheme != "https" && !loopbackHTTP {
+			return errors.New("redirect-url must use HTTPS or loopback HTTP")
+		}
+		if u.Port() != "" || strings.HasSuffix(u.Host, ":") {
+			port, err := strconv.ParseUint(u.Port(), 10, 16)
+			if err != nil || port == 0 {
+				return errors.New("redirect-url port must be between 1 and 65535")
+			}
+		}
+	}
+	return nil
+}
 
 func validateTemplateDisplay(opts templateOptions) error {
 	for _, field := range []struct {

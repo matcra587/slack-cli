@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -30,6 +31,15 @@ func TestBinaryManifestRejectsInvalidDisplayAndCallback(t *testing.T) {
 		{"blank preset", "--preset", " "},
 		{"blank type", "--type", ""},
 		{"blank redirect", "--redirect-url", " "},
+		{"relative redirect", "--redirect-url", "not-a-url"},
+		{"missing host", "-r", "https:///callback"},
+		{"non-web redirect", "--redirect-url", "ftp://example.invalid/callback"},
+		{"remote HTTP", "-r", "http://example.invalid/callback"},
+		{"lookalike loopback", "--redirect-url", "http://localhost.example.invalid/callback"},
+		{"redirect credentials", "-r", "https://synthetic-manifest-private-value@example.invalid/callback"},
+		{"redirect fragment", "--redirect-url", "https://example.invalid/callback#"},
+		{"redirect port", "--redirect-url", "https://example.invalid:65536/callback"},
+		{"redirect too long", "--redirect-url", "https://example.invalid/" + strings.Repeat("a", 2501-len("https://example.invalid/"))},
 		{"blank port", "--callback-port", ""},
 		{"blank user scope", "--user-scope", " "},
 		{"blank bot scope", "--bot-scope", ""},
@@ -73,6 +83,41 @@ func TestBinaryManifestRejectsInvalidDisplayAndCallback(t *testing.T) {
 					t.Fatal("removed manifest arguments persisted in subsequent output")
 				}
 			})
+		}
+	}
+}
+
+func TestBinaryManifestRedirectURLs(t *testing.T) {
+	run := manifestFixture(t, buildSlackBinary(t))
+	const prefix = "https://example.invalid/"
+	want := []string{
+		prefix + strings.Repeat("é", 2500-len(prefix)),
+		"http://localhost:53221/callback",
+		"http://127.0.0.1/callback",
+		"http://[::1]/callback",
+		prefix + "callback?group=a,b",
+	}
+	args := []string{"--output=human"}
+	for _, value := range want {
+		args = append(args, "-r", value)
+	}
+	for len(want) < 1000 {
+		want = append(want, prefix)
+		args = append(args, "--redirect-url="+prefix)
+	}
+	out, diagnostic, code := run("invalid", args...)
+	var doc manifestDocument
+	if code != 0 || diagnostic != "" || json.Unmarshal([]byte(out), &doc) != nil || !slices.Equal(doc.OAuth.Redirects, want) {
+		t.Fatal("manifest changed valid redirect URLs or lost explicit URL precedence")
+	}
+	for _, invalid := range [][]string{
+		append(args, "-r", prefix),
+		{"--output=human", "--redirect-url=" + prefix, "-r", "synthetic-manifest-private-value"},
+		{"--output=human", "-r", "synthetic-manifest-private-value", "--redirect-url=" + prefix},
+	} {
+		out, diagnostic, code := run("53221", invalid...)
+		if code != 4 || out != "" || diagnostic == "" || strings.Contains(diagnostic, "synthetic-manifest-private-value") {
+			t.Fatalf("invalid redirect list returned exit %d or used unsafe output", code)
 		}
 	}
 }

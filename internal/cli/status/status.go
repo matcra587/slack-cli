@@ -159,12 +159,24 @@ func parseStatusExpiration(now time.Time, expiresIn time.Duration, until string)
 	if expiresIn < 0 {
 		return 0, errors.New("expires-in must be positive")
 	}
-	if expiresIn > 0 {
-		return now.Add(expiresIn).Unix(), nil
-	}
-	if until == "" {
+	if expiresIn == 0 && (until == "" || until == "0") {
 		return 0, nil
 	}
+	expiration := now.Add(expiresIn).Unix()
+	if until != "" {
+		var err error
+		expiration, err = parseStatusUntil(now, until)
+		if err != nil {
+			return 0, err
+		}
+	}
+	if expiration <= now.Unix() || expiration <= 0 {
+		return 0, errors.New("status expiration must be a future Unix second")
+	}
+	return expiration, nil
+}
+
+func parseStatusUntil(now time.Time, until string) (int64, error) {
 	if after, ok := strings.CutPrefix(until, "+"); ok {
 		duration, err := time.ParseDuration(after)
 		if err != nil {

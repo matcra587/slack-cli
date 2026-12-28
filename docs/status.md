@@ -80,8 +80,10 @@ uses the process's local timezone (`TZ` when supported): today when it is
 still in the future, otherwise tomorrow. Clock times use calendar dates, including days with daylight-saving changes. Relative durations
 measure elapsed time, so `+24h` can end at a different local clock time tomorrow.
 A positive `--expires-in` value cannot be combined with `--until`.
-A zero duration counts as unset. A blank `--until` fails with exit 4.
-Omit both options for a status without an expiry.
+A zero duration counts as unset. Use `--until=0` or omit both options for a
+status without an expiry. Slack stores expiration in whole Unix seconds.
+The expiry must fall in a future second. Past times, durations that end in
+the current second, `--until=+0s` and empty `--until` values fail with exit 4.
 
 ### Output
 

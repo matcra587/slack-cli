@@ -396,7 +396,7 @@ func assertCLIReactions(t *testing.T, r *liveRunner, target liveReceipt, want bo
 	}
 }
 
-func assertCLIScheduled(t *testing.T, r *liveRunner, s *slackObserver, target liveReceipt, want bool) {
+func assertCLIScheduled(t *testing.T, r *liveRunner, s *slackObserver, target liveReceipt, want bool) *slack.ScheduledMessage {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(r.ctx, 30*time.Second)
 	defer cancel()
@@ -404,13 +404,14 @@ func assertCLIScheduled(t *testing.T, r *liveRunner, s *slackObserver, target li
 	if err != nil || present != want {
 		t.Fatal("CLI scheduled list lost exact receipt or complete absence")
 	}
-	present, err = s.Inspect(ctx, target)
-	if err != nil || present != want {
+	row, err := s.scheduledMessage(ctx, target)
+	if err != nil || (row != nil) != want {
 		t.Fatal("independent scheduled state disagreed")
 	}
 	if !want && r.markAbsent(target) != nil {
 		t.Fatal("cannot retain exact scheduled absence proof")
 	}
+	return row
 }
 
 func assertCLILookups(t *testing.T, r *liveRunner) {
@@ -615,22 +616,29 @@ func deleteOwnedMessages(t *testing.T, r *liveRunner, s *slackObserver) {
 		if receipt.Kind != "message" || r.finished[receiptKey(receipt)] {
 			continue
 		}
-		ctx, cancel := context.WithTimeout(r.ctx, 20*time.Second)
-		present, err := s.Inspect(ctx, receipt)
-		cancel()
-		if err != nil || !present {
-			t.Fatal("owned message unavailable before CLI deletion")
-		}
-		liveCall(t, r, "delete", receipt.Channel, receipt.TS, "")
-		ctx, cancel = context.WithTimeout(r.ctx, 20*time.Second)
-		present, err = s.Inspect(ctx, receipt)
-		cancel()
-		if err != nil || present {
-			t.Fatal("independent message deletion verification failed")
-		}
-		if r.markAbsent(receipt) != nil {
-			t.Fatal("cannot retain exact message absence proof")
-		}
+		verifyMessageDeletion(t, r, s, receipt, func() {
+			liveCall(t, r, "delete", receipt.Channel, receipt.TS, "")
+		})
+	}
+}
+
+func verifyMessageDeletion(t *testing.T, r *liveRunner, s *slackObserver, receipt liveReceipt, deleteMessage func()) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(r.ctx, 20*time.Second)
+	present, err := s.Inspect(ctx, receipt)
+	cancel()
+	if err != nil || !present {
+		t.Fatal("owned message unavailable before CLI deletion")
+	}
+	deleteMessage()
+	ctx, cancel = context.WithTimeout(r.ctx, 20*time.Second)
+	present, err = s.Inspect(ctx, receipt)
+	cancel()
+	if err != nil || present {
+		t.Fatal("independent message deletion verification failed")
+	}
+	if r.markAbsent(receipt) != nil {
+		t.Fatal("cannot retain exact message absence proof")
 	}
 }
 

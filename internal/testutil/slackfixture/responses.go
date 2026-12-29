@@ -14,6 +14,12 @@ const (
 	ReactionsEmpty = reaction + `}}`
 	ReactionsEyes  = reaction + `,"reactions":[{"name":"eyes","count":1,"users":["U123"]}]}}`
 
+	Acknowledged    = `{"ok":true}`
+	PostMessage     = `{"ok":true,"channel":"C123","ts":"1746284582.000001","message":{` + message + `}}`
+	UpdateMessage   = `{"ok":true,"channel":"C123","ts":"1746284582.000001","text":"Release review approved","message":{"type":"message","user":"U123","text":"Release review approved"}}`
+	DeleteMessage   = `{"ok":true,"channel":"C123","ts":"1746284582.000001"}`
+	ScheduleMessage = `{"ok":true,"channel":"C123","scheduled_message_id":"Q123","post_at":1780000000,"message":{"type":"message","user":"U123","text":"Queued review"}}`
+
 	MessageMissing = `{"ok":false,"error":"message_not_found"}`
 	ThreadMissing  = `{"ok":false,"error":"thread_not_found"}`
 )

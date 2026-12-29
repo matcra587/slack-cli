@@ -212,35 +212,40 @@ func (s *slackObserver) Inspect(ctx context.Context, v liveReceipt) (bool, error
 		}
 		return f != nil && f.ID == v.FileID, err
 	case "scheduled":
-		cursor := ""
-		seen := map[string]bool{"": true}
-		for {
-			rows, next, err := s.client.GetScheduledMessagesContext(ctx, &slack.GetScheduledMessagesParameters{Channel: v.Channel, Cursor: cursor, Limit: 100})
-			if err != nil {
-				return false, err
-			}
-			if rows == nil {
-				return false, errLiveSafety
-			}
-			for _, row := range rows {
-				if row.ID == v.ScheduledID {
-					if row.Channel != v.Channel || !strings.Contains(row.Text, s.runID) {
-						return false, errLiveSafety
-					}
-					return true, nil
-				}
-			}
-			if next == "" {
-				return false, nil
-			}
-			if seen[next] {
-				return false, errLiveSafety
-			}
-			seen[next] = true
-			cursor = next
-		}
+		row, err := s.scheduledMessage(ctx, v)
+		return row != nil, err
 	}
 	return false, errLiveSafety
+}
+
+func (s *slackObserver) scheduledMessage(ctx context.Context, v liveReceipt) (*slack.ScheduledMessage, error) {
+	cursor := ""
+	seen := map[string]bool{"": true}
+	for {
+		rows, next, err := s.client.GetScheduledMessagesContext(ctx, &slack.GetScheduledMessagesParameters{Channel: v.Channel, Cursor: cursor, Limit: 100})
+		if err != nil {
+			return nil, err
+		}
+		if rows == nil {
+			return nil, errLiveSafety
+		}
+		for _, row := range rows {
+			if row.ID == v.ScheduledID {
+				if row.Channel != v.Channel || !strings.Contains(row.Text, s.runID) {
+					return nil, errLiveSafety
+				}
+				return &row, nil
+			}
+		}
+		if next == "" {
+			return nil, nil
+		}
+		if seen[next] {
+			return nil, errLiveSafety
+		}
+		seen[next] = true
+		cursor = next
+	}
 }
 
 func (s *slackObserver) Delete(ctx context.Context, v liveReceipt) error {

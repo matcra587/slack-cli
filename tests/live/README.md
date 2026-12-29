@@ -146,27 +146,36 @@ in the synthetic suites, not repeated live mutations.
 
 The CLI, SDK and Steep tests replay synthetic JSON from
 [`internal/testutil/slackfixture`](../../internal/testutil/slackfixture/).
-With the isolated setup above and approval for one public test message,
-one reaction and their removal, run the comparison separately.
+With the isolated setup above, get approval for seven writes in the public
+test channel. The CLI posts one message, adds and removes an eyes reaction,
+edits the message, schedules one message 90 minutes ahead, cancels it and deletes
+the original message. Run the comparison separately.
 
 ```sh
 go test -tags=live ./tests/live -run '^TestLiveResponseContracts$' \
   -count=1 -timeout 12m -v
 ```
 
-The observer checks the original Slack response before SDK decoding. It
-checks identity, public channel and user lookups, history before and after
-deletion, reaction membership before addition and after addition and removal,
-and the errors returned for the deleted message and thread. The profile
+The suite compares 18 responses when the profile permission check runs.
+A loopback relay captures the seven write responses in memory. Independent
+reads verify the message, reaction and schedule state, including the exact
+scheduled time and cancellation. The observer checks the original Slack
+response before SDK decoding. It checks identity, public channel and user
+lookups, history before and after deletion, reaction membership at each
+step and the errors returned for the deleted message and thread. The profile
 permission check skips when the token already has `users.profile:read`.
+Slack replaces the two newlines between message sections with two spaces
+in nested fallback text. The scheduled message list preserves the newlines.
 To run only the identity, lookup and permission checks, select
 `'^TestLiveResponseContracts$/^profile_scope$'`.
 
 A mismatch reports the method and field path. Check the request, target and
 independent readback before updating a fixture. Keep identifiers, names, text
 and grants synthetic. Preserve omitted fields, nulls, list order and types.
-Only the selected response fields are compared. Write acknowledgements,
-permission combinations outside the run and malformed replies remain modeled.
+Only the selected response fields are compared. For reaction changes and
+schedule cancellation, the acknowledgement confirms only `ok: true`.
+Independent reads establish the resulting state. Permission combinations
+outside the run and malformed replies remain modeled.
 Record actual passes, skips and cleanup in the private journal.
 
 Offline, run `go test ./api ./tests/live` and `mise run test:integration`.

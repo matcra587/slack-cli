@@ -98,10 +98,10 @@ func TestSDKMessageMethodsRequireExplicitAcknowledgementAndRecover(t *testing.T)
 						t.Fatal("chat guard lost deletion acknowledgement")
 					}
 				}
-				if method == "chat.postMessage" && got.message.Text != "Server normalized" {
+				if method == "chat.postMessage" && got.message.Text != "Release review" {
 					t.Fatal("chat guard replaced server message content")
 				}
-				if method == "chat.update" && got.text != "Server normalized" {
+				if method == "chat.update" && got.text != "Release review approved" {
 					t.Fatal("chat guard replaced server edit content")
 				}
 			})
@@ -214,17 +214,17 @@ func invokeSDKMessage(ctx context.Context, client *slackgo.Client, method string
 func sdkMessageSuccess(method string) string {
 	switch method {
 	case "chat.postMessage":
-		return `{"ok":true,"channel":"C123","ts":"1746284582.000001","message":{"type":"message","ts":"1746284582.000001","text":"Server normalized"}}`
+		return slackfixture.PostMessage
 	case "chat.update":
-		return `{"ok":true,"channel":"C123","ts":"1746284582.000001","text":"Server normalized"}`
+		return slackfixture.UpdateMessage
 	case "chat.delete":
-		return `{"ok":true,"channel":"C123","ts":"1746284582.000001"}`
+		return slackfixture.DeleteMessage
 	case "chat.scheduleMessage":
-		return `{"ok":true,"channel":"C123","scheduled_message_id":"Q123"}`
+		return slackfixture.ScheduleMessage
 	case "chat.scheduledMessages.list":
 		return `{"ok":true,"scheduled_messages":[{"id":"Q123","channel_id":"C123","post_at":1780000000,"text":"Server normalized"}],"response_metadata":{"next_cursor":"NEXT"}}`
 	default:
-		return `{"ok":true}`
+		return slackfixture.Acknowledged
 	}
 }
 

@@ -18,6 +18,8 @@ import (
 	"time"
 
 	termansi "github.com/gechr/x/ansi"
+
+	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 )
 
 func TestBinaryReactionFlagsKeepExactTargetsAndOrderedEmoji(t *testing.T) {
@@ -93,7 +95,7 @@ func TestBinaryReactionFlagsKeepExactTargetsAndOrderedEmoji(t *testing.T) {
 										}
 										applied = append(applied, name)
 										state[name] = action == "add"
-										writeJSON(w, `{"ok":true}`)
+										writeJSON(w, slackfixture.Acknowledged)
 									case "/api/reactions.get":
 										reads++
 										if mutation || r.PostForm.Get("channel") != "C_TARGET" || r.PostForm.Get("timestamp") != ts || r.PostForm.Get("full") != "true" || r.PostForm.Has("user") || r.PostForm.Has("name") {

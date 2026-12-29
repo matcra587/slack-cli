@@ -34,6 +34,7 @@ type faultRelay struct {
 	server *httptest.Server
 	mu     sync.Mutex
 	counts faultCounts
+	guard  *writeGuard
 }
 
 func (f *faultRelay) snapshot() faultCounts {
@@ -56,16 +57,26 @@ func faultOriginAllowed(base string) bool {
 }
 
 func newFaultRelay(token, mode, base string, plan livePlan, upstream *http.Client) (*faultRelay, error) {
+	return startFaultRelay(token, mode, base, plan, upstream, nil)
+}
+
+func startFaultRelay(token, mode, base string, plan livePlan, upstream *http.Client, guard *writeGuard) (*faultRelay, error) {
 	if token == "" || !faultOriginAllowed(base) {
 		return nil, errLiveSafety
 	}
-	f := &faultRelay{}
+	f := &faultRelay{guard: guard}
 	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, in *http.Request) {
 		reject := func() {
 			f.mu.Lock()
 			f.counts.Rejected++
 			f.mu.Unlock()
 			w.WriteHeader(http.StatusBadRequest)
+		}
+		if guard != nil && in.URL.Path == "/api/chat.getPermalink" {
+			if !f.permalink(w, in, base, upstream) {
+				reject()
+			}
+			return
 		}
 		body, err := io.ReadAll(io.LimitReader(in.Body, (1<<20)+1))
 		values, parseErr := url.ParseQuery(string(body))
@@ -78,23 +89,31 @@ func newFaultRelay(token, mode, base string, plan livePlan, upstream *http.Clien
 			"chat.postMessage":   {"token", "channel", "text", "blocks", "attachments", "parse", "link_names", "mrkdwn", "unfurl_links", "unfurl_media", "reply_broadcast", "as_user", "client_msg_id"},
 		}
 		keys, known := allowed[method]
+		write := guard != nil && method == guard.method
+		if guard != nil {
+			known = write || method == "auth.test" || method == "conversations.info"
+		}
 		if err != nil || parseErr != nil || len(body) > 1<<20 || in.Method != http.MethodPost || in.URL.Path != "/api/"+method || in.URL.RawQuery != "" || !known || !strings.HasPrefix(in.Header.Get("Content-Type"), "application/x-www-form-urlencoded") || values.Get("token") != token || len(values["token"]) != 1 {
 			reject()
 			return
 		}
 		for key, items := range values {
-			if !slices.Contains(keys, key) || len(items) != 1 {
+			if len(items) != 1 || (!write && !slices.Contains(keys, key)) {
 				reject()
 				return
 			}
 		}
-		if (method == "users.info" && values.Get("user") != plan.ActorID) ||
-			(method == "conversations.info" && values.Get("channel") != plan.PublicChannel) ||
-			(method == "chat.postMessage" && (mode != "lost-write" || values.Get("channel") != plan.PublicChannel || !strings.Contains(values.Get("text"), plan.RunID+"-created-1") || values.Get("attachments") != "")) {
+		if write && !guard.matches(values) {
 			reject()
 			return
 		}
-		target := method == "users.info" || (mode == "cache-503" && method == "users.list") || method == "chat.postMessage"
+		if (method == "users.info" && values.Get("user") != plan.ActorID) ||
+			(method == "conversations.info" && values.Get("channel") != plan.PublicChannel) ||
+			(guard == nil && method == "chat.postMessage" && (mode != "lost-write" || values.Get("channel") != plan.PublicChannel || !strings.Contains(values.Get("text"), plan.RunID+"-created-1") || values.Get("attachments") != "")) {
+			reject()
+			return
+		}
+		target := write || method == "users.info" || (mode == "cache-503" && method == "users.list") || method == "chat.postMessage"
 		attempt := 0
 		if target {
 			f.mu.Lock()
@@ -123,7 +142,7 @@ func newFaultRelay(token, mode, base string, plan livePlan, upstream *http.Clien
 				case <-time.After(3 * time.Second):
 				}
 				return
-			case mode == "lost-write" && attempt > 1:
+			case (guard != nil || mode == "lost-write") && attempt > 1:
 				// Detect a retry without permitting a second real mutation.
 				w.WriteHeader(http.StatusConflict)
 				_, _ = io.WriteString(w, `{"ok":false,"error":"duplicate_attempt_blocked"}`)
@@ -157,6 +176,14 @@ func newFaultRelay(token, mode, base string, plan livePlan, upstream *http.Clien
 		if err != nil || len(payload) > 8<<20 {
 			w.WriteHeader(http.StatusBadGateway)
 			return
+		}
+		if write && response.StatusCode == http.StatusOK {
+			var ack struct{ OK bool }
+			if json.Unmarshal(payload, &ack) == nil && ack.OK {
+				f.mu.Lock()
+				guard.response = payload
+				f.mu.Unlock()
+			}
 		}
 		if mode == "lost-write" && method == "chat.postMessage" {
 			var ack struct {

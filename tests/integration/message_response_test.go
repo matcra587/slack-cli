@@ -82,17 +82,21 @@ func TestBinaryMessageAcknowledgementsFailSafelyAndRecover(t *testing.T) {
 							}
 							switch method {
 							case "chat.postMessage":
+								if op.name == "send" {
+									writeJSON(w, strings.Replace(slackfixture.PostMessage, `"message":{`, `"message":{"unreviewed_secret":"synthetic-message-response-canary",`, 1))
+									break
+								}
 								writeJSON(w, `{"ok":true,"channel":"C123","ts":"1746284582.000002","message":{"type":"message","ts":"1746284582.000002","thread_ts":"1746284582.000000","text":"Server normalized","unreviewed_secret":"synthetic-message-response-canary"}}`)
 							case "chat.update":
-								writeJSON(w, `{"ok":true,"channel":"C123","ts":"`+r.PostForm.Get("ts")+`","text":"Server normalized"}`)
+								writeJSON(w, strings.ReplaceAll(slackfixture.UpdateMessage, "1746284582.000001", r.PostForm.Get("ts")))
 							case "chat.delete":
-								writeJSON(w, `{"ok":true,"channel":"C123","ts":"`+r.PostForm.Get("ts")+`"}`)
+								writeJSON(w, strings.ReplaceAll(slackfixture.DeleteMessage, "1746284582.000001", r.PostForm.Get("ts")))
 							case "chat.scheduleMessage":
-								writeJSON(w, `{"ok":true,"channel":"C123","scheduled_message_id":"Q2"}`)
+								writeJSON(w, slackfixture.ScheduleMessage)
 							case "chat.scheduledMessages.list":
 								writeJSON(w, `{"ok":true,"scheduled_messages":[{"id":"Q2","channel_id":"C123","post_at":1780000000,"text":"Server normalized"}],"response_metadata":{"next_cursor":"NEXT"}}`)
 							default:
-								writeJSON(w, `{"ok":true}`)
+								writeJSON(w, slackfixture.Acknowledged)
 							}
 							return
 						}
@@ -127,7 +131,7 @@ func TestBinaryMessageAcknowledgementsFailSafelyAndRecover(t *testing.T) {
 							recoveryArgs[i] = "--timestamp=1746284582.000002"
 						}
 						if value == "--scheduled-id=Q1" {
-							recoveryArgs[i] = "--scheduled-id=Q2"
+							recoveryArgs[i] = "--scheduled-id=Q123"
 						}
 					}
 					out, diagnostic, err = runSlackBinary(t, binary, path, server.URL, "", recoveryArgs...)
@@ -166,7 +170,14 @@ func TestBinaryMessageAcknowledgementsFailSafelyAndRecover(t *testing.T) {
 						}
 						switch op.name {
 						case "send", "reply", "edit":
-							if data.Message.TS != "1746284582.000002" || data.Message.Text != "Server normalized" {
+							wantTS, wantText := "1746284582.000002", "Server normalized"
+							switch op.name {
+							case "send":
+								wantTS, wantText = "1746284582.000001", "Release review"
+							case "edit":
+								wantText = "Release review approved"
+							}
+							if data.Message.TS != wantTS || data.Message.Text != wantText {
 								t.Fatal("message recovery lost precise timestamp or returned content")
 							}
 						case "delete":
@@ -174,7 +185,7 @@ func TestBinaryMessageAcknowledgementsFailSafelyAndRecover(t *testing.T) {
 								t.Fatal("delete recovery lost exact target")
 							}
 						case "schedule", "scheduled delete":
-							if data.ScheduledID != "Q2" {
+							if data.ScheduledID != "Q123" {
 								t.Fatal("scheduled recovery lost assigned or targeted ID")
 							}
 						case "scheduled list":

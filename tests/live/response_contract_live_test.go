@@ -4,8 +4,12 @@ package live_test
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 	slack "github.com/slack-go/slack"
@@ -53,9 +57,19 @@ func TestLiveResponseContracts(t *testing.T) {
 		return
 	}
 	t.Run("message lifecycle", func(t *testing.T) {
-		liveCall(t, r, "send", refs.channel, "", "Release review "+r.plan.RunID)
+		write := contractWriter(t, r, &refs)
+		compare := func(method, fixture string, body []byte) {
+			t.Helper()
+			if diff := refs.difference(body, fixture); diff != "" {
+				t.Fatalf("%s fixture drift at %s", method, diff)
+			}
+			t.Logf("matched %s", method)
+		}
+		post := write("chat.postMessage", "send", "", "Release review "+r.plan.RunID)
 		parent := lastReceipt(t, r)
 		refs.ts = parent.TS
+		readMessage(t, r, s, parent, refs.fallbackText())
+		compare("chat.postMessage", slackfixture.PostMessage, post)
 		history := func(ctx context.Context) error {
 			_, err := s.client.GetConversationHistoryContext(ctx, &slack.GetConversationHistoryParameters{ChannelID: refs.channel, Oldest: refs.ts, Latest: refs.ts, Inclusive: true, Limit: 1})
 			return err
@@ -67,17 +81,38 @@ func TestLiveResponseContracts(t *testing.T) {
 		check(t, "conversations.history", slackfixture.History, "", history)
 		check(t, "reactions.get", slackfixture.ReactionsEmpty, "", reactions)
 		assertCLIReactions(t, r, parent, false)
-		liveCall(t, r, "add", refs.channel, refs.ts, "")
+		add := write("reactions.add", "add", refs.ts, "")
 		reaction := lastReceipt(t, r)
 		check(t, "reactions.get", slackfixture.ReactionsEyes, "", reactions)
 		assertCLIReactions(t, r, parent, true)
-		liveCall(t, r, "remove", refs.channel, refs.ts, "")
+		compare("reactions.add", slackfixture.Acknowledged, add)
+		remove := write("reactions.remove", "remove", refs.ts, "")
 		check(t, "reactions.get", slackfixture.ReactionsEmpty, "", reactions)
 		assertCLIReactions(t, r, parent, false)
 		if r.markAbsent(reaction) != nil {
 			t.Fatal("could not retain reaction absence proof")
 		}
-		deleteOwnedMessages(t, r, s)
+		compare("reactions.remove", slackfixture.Acknowledged, remove)
+		edit := write("chat.update", "edit", refs.ts, "Release review approved "+r.plan.RunID)
+		readMessage(t, r, s, parent, refs.fallbackText())
+		compare("chat.update", slackfixture.UpdateMessage, edit)
+		schedule := write("chat.scheduleMessage", "schedule", "", "Queued review "+r.plan.RunID)
+		scheduled := lastReceipt(t, r)
+		refs.scheduledID = scheduled.ScheduledID
+		row := assertCLIScheduled(t, r, s, scheduled, true)
+		if row.Text != refs.text || row.PostAt <= 0 {
+			t.Fatal("independent schedule verification failed")
+		}
+		refs.postAt = int64(row.PostAt)
+		compare("chat.scheduleMessage", slackfixture.ScheduleMessage, schedule)
+		cancel := write("chat.deleteScheduledMessage", "cancel", refs.scheduledID, "")
+		assertCLIScheduled(t, r, s, scheduled, false)
+		compare("chat.deleteScheduledMessage", slackfixture.Acknowledged, cancel)
+		var deleted []byte
+		verifyMessageDeletion(t, r, s, parent, func() {
+			deleted = write("chat.delete", "delete", refs.ts, "")
+		})
+		compare("chat.delete", slackfixture.DeleteMessage, deleted)
 		check(t, "conversations.history", slackfixture.HistoryEmpty, "", history)
 		check(t, "reactions.get", slackfixture.MessageMissing, "message_not_found", reactions)
 		check(t, "conversations.replies", slackfixture.ThreadMissing, "thread_not_found", func(ctx context.Context) error {
@@ -85,4 +120,44 @@ func TestLiveResponseContracts(t *testing.T) {
 			return err
 		})
 	})
+}
+
+func contractWriter(t *testing.T, r *liveRunner, refs *contractRefs) func(string, string, string, string) []byte {
+	t.Helper()
+	var token string
+	for _, value := range r.env {
+		if after, ok := strings.CutPrefix(value, "SLICK_LIVE_ACCESS_TOKEN="); ok {
+			token = after
+		}
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	t.Cleanup(transport.CloseIdleConnections)
+	upstream := &http.Client{Transport: transport, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return func(method, op, target, body string) []byte {
+		t.Helper()
+		text := body
+		if op == "send" || op == "schedule" {
+			text = fmt.Sprintf("%s\n\n[%s-created-%d]", body, r.plan.RunID, r.sequence+1)
+		}
+		if text != "" {
+			refs.text = text
+		}
+		relay, err := newWriteRelay(token, "https://slack.com/api/", r.plan, upstream, method, target, text)
+		if err != nil {
+			t.Fatalf("%s relay setup failed", method)
+		}
+		env := r.env
+		r.env = append(slices.Clone(env), "SLACK_CLI_BASE_URL="+relay.server.URL)
+		defer func() { r.env = env }()
+		func() {
+			defer relay.server.Close()
+			liveCall(t, r, op, r.plan.PublicChannel, target, body)
+		}()
+		raw, err := relay.writeResponse()
+		if err != nil {
+			t.Fatalf("%s did not return exactly one complete response", method)
+		}
+		return raw
+	}
 }

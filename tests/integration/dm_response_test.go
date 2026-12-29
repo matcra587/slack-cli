@@ -8,15 +8,16 @@ import (
 	"testing"
 
 	"github.com/matcra587/slack-cli/internal/testutil"
+	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 )
 
 func TestBinaryDMRequiresConfirmedChannelBeforeSending(t *testing.T) {
 	binary := buildSlackBinary(t)
 	for _, op := range []struct {
-		method, recipients, ids, channel string
+		method, recipients, ids, channel, scope string
 	}{
-		{"chat.postMessage", "U1", "U1", "D1"},
-		{"chat.scheduleMessage", "U1,reviewer@example.test", "U1,U2", "G1"},
+		{"chat.postMessage", "U1", "U1", "D1", "im:write"},
+		{"chat.scheduleMessage", "U1,reviewer@example.test", "U1,U2", "G1", "mpim:write"},
 	} {
 		for _, tc := range []struct {
 			name, body string
@@ -31,7 +32,8 @@ func TestBinaryDMRequiresConfirmedChannelBeforeSending(t *testing.T) {
 			{"blank ID", `{"ok":true,"channel":{"id":" "}}`, 5},
 			{"padded ID", `{"ok":true,"channel":{"id":" D1 "}}`, 5},
 			{"multiple IDs", `{"ok":true,"channel":{"id":"D1,D2"}}`, 5},
-			{"permission", `{"ok":false,"error":"missing_scope","needed":"chat:write","channel":{"id":"D1"}}`, 1},
+			{"permission", slackfixture.MissingScope(t, "conversations.open", op.scope), 1},
+			{"synthetic error with stale channel", `{"ok":false,"error":"invalid_auth","channel":{"id":"` + op.channel + `"}}`, 1},
 			{"already open", `{"ok":true,"already_open":true,"channel":{"id":"` + op.channel + `"}}`, 0},
 		} {
 			for _, mode := range []string{"human", "json", "compact"} {

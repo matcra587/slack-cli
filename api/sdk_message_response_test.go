@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/matcra587/slack-cli/api"
+	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 	slackgo "github.com/slack-go/slack"
 )
 
@@ -32,7 +33,7 @@ func TestSDKMessageMethodsRequireExplicitAcknowledgementAndRecover(t *testing.T)
 			{"empty", ``, false},
 			{"truncated", `{"private_field":"synthetic-message-response-canary`, false},
 			{"trailing", `{"ok":true} {"private_field":"synthetic-message-response-canary"}`, false},
-			{"permission", `{"ok":false,"error":"missing_scope","needed":"chat:write"}`, true},
+			{"permission", slackfixture.ChatRejection(t, method), true},
 		} {
 			t.Run(method+"/"+tc.name, func(t *testing.T) {
 				t.Parallel()
@@ -65,8 +66,12 @@ func TestSDKMessageMethodsRequireExplicitAcknowledgementAndRecover(t *testing.T)
 					t.Fatal("invalid chat response leaked private data")
 				}
 				if tc.permission {
+					code, needed := "missing_scope", "chat:write"
+					if method == "chat.scheduledMessages.list" {
+						code, needed = "invalid_auth", ""
+					}
 					var scope slackgo.SlackErrorResponse
-					if !errors.As(err, &scope) || scope.Err != "missing_scope" || scope.Needed != "chat:write" {
+					if !errors.As(err, &scope) || scope.Err != code || scope.Needed != needed {
 						t.Fatal("chat guard lost native structured permission details")
 					}
 				}
@@ -234,13 +239,13 @@ func TestSDKScheduledListPreservesLegacyErrorMetadata(t *testing.T) {
 		if r.Method != http.MethodPost || r.URL.Path != "/api/chat.scheduledMessages.list" || r.PostForm.Get("token") != token {
 			t.Error("scheduled error request changed")
 		}
-		_, _ = io.WriteString(w, `{"ok":false,"error":"missing_scope","response_metadata":{"messages":["[ERROR] missing required scope: chat:write"],"warnings":["fixture warning"]}}`)
+		_, _ = io.WriteString(w, `{"ok":false,"error":"invalid_auth","response_metadata":{"messages":["[ERROR] invalid credentials"],"warnings":["fixture warning"]}}`)
 	}))
 	defer server.Close()
 	client := api.NewSDKClient(token, api.SDKOptions{APIURL: server.URL, NoThrottle: true})
 	_, _, err := client.GetScheduledMessagesContext(t.Context(), &slackgo.GetScheduledMessagesParameters{})
 	var slackErr slackgo.SlackErrorResponse
-	if !errors.As(err, &slackErr) || slackErr.Err != "missing_scope" || len(slackErr.ResponseMetadata.Messages) != 1 || slackErr.ResponseMetadata.Messages[0] != "[ERROR] missing required scope: chat:write" || len(slackErr.ResponseMetadata.Warnings) != 1 {
+	if !errors.As(err, &slackErr) || slackErr.Err != "invalid_auth" || len(slackErr.ResponseMetadata.Messages) != 1 || slackErr.ResponseMetadata.Messages[0] != "[ERROR] invalid credentials" || len(slackErr.ResponseMetadata.Warnings) != 1 {
 		t.Fatal("scheduled-list decoder lost native Slack error metadata")
 	}
 	if calls.Load() != 1 {

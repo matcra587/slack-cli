@@ -264,6 +264,14 @@ func isSlackError(err error, code string) bool {
 	return errors.As(err, &v) && v.Err == code
 }
 
+type contractProbeKey struct{}
+
+type contractProbe struct {
+	method string
+	body   []byte
+	calls  int
+}
+
 // The independent reader must never interpret a missing acknowledgement/list as
 // absence. This test-only transport does not reuse slick's production guards.
 type liveReadTransport struct {
@@ -312,6 +320,11 @@ func (t liveReadTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 				return nil, errLiveSafety
 			}
 		}
+	}
+	if probe, ok := req.Context().Value(contractProbeKey{}).(*contractProbe); ok {
+		probe.calls++
+		probe.method = path.Base(req.URL.Path)
+		probe.body = body
 	}
 	response.Body = io.NopCloser(bytes.NewReader(body))
 	return response, nil

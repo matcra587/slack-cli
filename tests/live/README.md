@@ -142,6 +142,38 @@ failures, OAuth browser flows, keychains, native terminals, and other OS runtime
 are not established by this run. Local validation and fault injection belong
 in the synthetic suites, not repeated live mutations.
 
+## Checking offline fixtures against Slack
+
+The CLI, SDK and Steep tests replay synthetic JSON from
+[`internal/testutil/slackfixture`](../../internal/testutil/slackfixture/).
+With the isolated setup above and approval for one public test message,
+one reaction and their removal, run the comparison separately.
+
+```sh
+go test -tags=live ./tests/live -run '^TestLiveResponseContracts$' \
+  -count=1 -timeout 12m -v
+```
+
+The observer checks the original Slack response before SDK decoding. It
+checks identity, public channel and user lookups, history before and after
+deletion, reaction membership before addition and after addition and removal,
+and the errors returned for the deleted message and thread. The profile
+permission check skips when the token already has `users.profile:read`.
+To run only the identity, lookup and permission checks, select
+`'^TestLiveResponseContracts$/^profile_scope$'`.
+
+A mismatch reports the method and field path. Check the request, target and
+independent readback before updating a fixture. Keep identifiers, names, text
+and grants synthetic. Preserve omitted fields, nulls, list order and types.
+Only the selected response fields are compared. Write acknowledgements,
+permission combinations outside the run and malformed replies remain modeled.
+Record actual passes, skips and cleanup in the private journal.
+
+Offline, run `go test ./api ./tests/live` and `mise run test:integration`.
+The scope tests check example permissions against the embedded method catalog.
+The documented invitation rejection and the synthetic partial result exercise
+different SDK behavior. Neither test sends invitations.
+
 ## Cleanup and evidence
 
 Exact receipts enter memory and a private `receipts-<run_id>.jsonl` ledger

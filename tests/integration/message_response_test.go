@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 	"github.com/slack-go/slack"
 )
 
@@ -43,11 +44,15 @@ func TestBinaryMessageAcknowledgementsFailSafelyAndRecover(t *testing.T) {
 		{"empty", ``, 5},
 		{"truncated", `{"private_field":"synthetic-message-response-canary`, 5},
 		{"trailing", `{"ok":true} {"private_field":"synthetic-message-response-canary"}`, 5},
-		{"permission", `{"ok":false,"error":"missing_scope","needed":"chat:write"}`, 1},
+		{"permission", "", 1},
 	} {
 		for _, op := range operations {
 			for _, mode := range []string{"json", "compact", "human"} {
 				t.Run(tc.name+"/"+op.name+"/"+mode, func(t *testing.T) {
+					body := tc.body
+					if tc.name == "permission" {
+						body = slackfixture.ChatRejection(t, op.method)
+					}
 					path := writeStatusUserConfig(t)
 					prior, err := os.ReadFile(path)
 					if err != nil {
@@ -69,7 +74,7 @@ func TestBinaryMessageAcknowledgementsFailSafelyAndRecover(t *testing.T) {
 								if tc.exit != 1 && method != "chat.scheduledMessages.list" {
 									acceptedOriginal.Add(1)
 								}
-								writeJSON(w, tc.body)
+								writeJSON(w, body)
 								return
 							}
 							if method != "chat.scheduledMessages.list" {

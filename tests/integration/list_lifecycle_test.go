@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/matcra587/slack-cli/internal/testutil"
+	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 )
 
 const listTarget = "1746284582.000001"
@@ -58,12 +59,12 @@ func (tc listCase) server(t *testing.T, unrelated bool) *testutil.SlackServer {
 	}
 	handlers := map[string]testutil.SlackHandler{
 		"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-			resp := testutil.JSONResponse(`{"ok":true,"team_id":"T123","user_id":"U123"}`)
-			resp.Header.Set("X-OAuth-Scopes", tc.method+":read,"+tc.method+":write")
+			resp := testutil.JSONResponse(slackfixture.Auth)
+			resp.Header.Set("X-OAuth-Scopes", "channels:read,bookmarks:read,bookmarks:write,pins:read,pins:write,reactions:read,reactions:write")
 			return resp
 		},
 		"conversations.info": func(testutil.SlackRequest) testutil.SlackResponse {
-			return testutil.JSONResponse(`{"ok":true,"channel":{"id":"C123","name":"review"}}`)
+			return testutil.JSONResponse(slackfixture.Channel)
 		},
 	}
 	for _, action := range []string{"list", "add", "edit", "remove"} {
@@ -99,6 +100,12 @@ func (tc listCase) server(t *testing.T, unrelated bool) *testutil.SlackServer {
 				if tc.family == "react" {
 					if form.Get("full") != "true" {
 						t.Error("missing full reaction list")
+					}
+					if len(state) == 0 {
+						return testutil.JSONResponse(slackfixture.ReactionsEmpty)
+					}
+					if _, eyes := state["eyes"]; eyes && len(state) == 1 {
+						return testutil.JSONResponse(slackfixture.ReactionsEyes)
 					}
 					return testutil.JSONResponse(`{"ok":true,"type":"message","message":{"ts":"` + listTarget + `","reactions":` + body + `}}`)
 				}
@@ -164,6 +171,9 @@ func runListLifecycle(t *testing.T, binary string, tc listCase, mode string, unr
 			}
 		} else {
 			call("add", tc.flag+id)
+			if tc.family == "react" && id == tc.ids[0] {
+				check(id)
+			}
 		}
 	}
 	check(tc.ids[:2]...)
@@ -306,8 +316,8 @@ func TestBinarySlackListTerminalSafety(t *testing.T) {
 		}
 		server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 			"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
-				resp := testutil.JSONResponse(`{"ok":true,"team_id":"T123","user_id":"U123"}`)
-				resp.Header.Set("X-OAuth-Scopes", tc.method+":read")
+				resp := testutil.JSONResponse(slackfixture.Auth)
+				resp.Header.Set("X-OAuth-Scopes", "bookmarks:read,pins:read")
 				return resp
 			},
 			tc.list: func(testutil.SlackRequest) testutil.SlackResponse {

@@ -15,6 +15,7 @@ import (
 	"getsteep.dev/steep/reel/vt"
 	"github.com/matcra587/slack-cli/internal/config"
 	"github.com/matcra587/slack-cli/internal/testutil"
+	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 )
 
 func terminal(t *testing.T, configPath, baseURL string, args ...string) *steep.Harness {
@@ -130,12 +131,12 @@ func watchTerminal(t *testing.T, reactions testutil.SlackHandler) *steep.Harness
 }
 
 func watchChannel(testutil.SlackRequest) testutil.SlackResponse {
-	return testutil.JSONResponse(`{"ok":true,"channel":{"id":"C123","name":"fixture"}}`)
+	return testutil.JSONResponse(slackfixture.Channel)
 }
 
 func startWatch(t *testing.T, server *testutil.SlackServer) *steep.Harness {
 	t.Helper()
-	return terminal(t, writePipeConfig(t), server.BaseURL(), "react", "watch", "--channel=C123", "--timestamp=1746284582.123456", "--emoji=+1", "--interval=1s", "--no-throttle", "--timeout=8s")
+	return terminal(t, writePipeConfig(t), server.BaseURL(), "react", "watch", "--channel=C123", "--timestamp="+listTarget, "--emoji=eyes", "--interval=1s", "--no-throttle", "--timeout=8s")
 }
 
 func TestTerminalWatchSeesIndependentReaction(t *testing.T) {
@@ -145,20 +146,20 @@ func TestTerminalWatchSeesIndependentReaction(t *testing.T) {
 	server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 		"conversations.info": watchChannel,
 		"reactions.get": func(req testutil.SlackRequest) testutil.SlackResponse {
-			if req.Form.Get("channel") != "C123" || req.Form.Get("timestamp") != "1746284582.123456" {
+			if req.Form.Get("channel") != "C123" || req.Form.Get("timestamp") != listTarget {
 				t.Error("watch changed its target")
 			}
 			if polls.Add(1) == 1 {
 				close(first)
-				return testutil.JSONResponse(`{"ok":true,"type":"message","message":{"ts":"1746284582.123456"}}`)
+				return testutil.JSONResponse(slackfixture.ReactionsEmpty)
 			}
 			if !added.Load() {
-				return testutil.JSONResponse(`{"ok":true,"type":"message","message":{"reactions":[]}}`)
+				return testutil.JSONResponse(slackfixture.ReactionsEmpty)
 			}
-			return testutil.JSONResponse(`{"ok":true,"type":"message","message":{"reactions":[{"name":"+1","count":1,"users":["U123"]}]}}`)
+			return testutil.JSONResponse(slackfixture.ReactionsEyes)
 		},
 		"reactions.add": func(req testutil.SlackRequest) testutil.SlackResponse {
-			if req.Form.Get("channel") != "C123" || req.Form.Get("timestamp") != "1746284582.123456" || req.Form.Get("name") != "+1" || added.Swap(true) {
+			if req.Form.Get("channel") != "C123" || req.Form.Get("timestamp") != listTarget || req.Form.Get("name") != "eyes" || added.Swap(true) {
 				t.Error("unexpected reaction target or duplicate mutation")
 			}
 			return testutil.JSONResponse(`{"ok":true}`)
@@ -170,12 +171,12 @@ func TestTerminalWatchSeesIndependentReaction(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("watch did not poll")
 	}
-	_, diag, err := runSlackBinary(t, buildSlackBinary(t), writePipeConfig(t), server.BaseURL(), "", "react", "add", "--channel=C123", "--timestamp=1746284582.123456", "--emoji=+1", "--no-throttle", "--output=json")
+	_, diag, err := runSlackBinary(t, buildSlackBinary(t), writePipeConfig(t), server.BaseURL(), "", "react", "add", "--channel=C123", "--timestamp="+listTarget, "--emoji=eyes", "--no-throttle", "--output=json")
 	if err != nil || diag != "" || !added.Load() {
 		t.Fatal("independent reaction failed")
 	}
 	checkWatch(t, h, 0, vt.ProgramDone)
-	h.Require("+1")
+	h.Require("eyes")
 	if polls.Load() < 2 || len(server.Requests("reactions.add")) != 1 {
 		t.Fatal("watch did not observe the independent reaction")
 	}
@@ -194,10 +195,10 @@ func checkWatch(t *testing.T, h *steep.Harness, exit int, state vt.ProgramState)
 
 func TestTerminalWatchDone(t *testing.T) {
 	h := watchTerminal(t, func(testutil.SlackRequest) testutil.SlackResponse {
-		return testutil.JSONResponse(`{"ok":true,"type":"message","message":{"reactions":[{"name":"+1","count":1,"users":["U123"]}]}}`)
+		return testutil.JSONResponse(slackfixture.ReactionsEyes)
 	})
 	checkWatch(t, h, 0, vt.ProgramDone)
-	h.Require("+1")
+	h.Require("eyes")
 	recordingCaption(h, "Reaction found · exit 0 · done")
 }
 
@@ -211,7 +212,7 @@ func TestTerminalWatchCancel(t *testing.T) {
 		default:
 		}
 		<-release
-		return testutil.JSONResponse(`{"ok":true,"type":"message","message":{"reactions":[]}}`)
+		return testutil.JSONResponse(slackfixture.ReactionsEmpty)
 	})
 	select {
 	case <-requested:

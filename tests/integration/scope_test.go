@@ -16,22 +16,32 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 )
 
 func TestBinaryScopeFailuresUseOneNeededShape(t *testing.T) {
 	binary := buildSlackBinary(t)
 	for _, tc := range []struct {
 		name, header, body, match string
+		history                   bool
 		needed                    []string
 		calls                     int32
 	}{
 		{name: "preflight", header: "chat:write", match: "all", needed: []string{"reactions:write"}},
-		{name: "structured", header: "reactions:write", body: `{"ok":false,"error":"missing_scope","needed":"reactions:write,chat:write"}`, match: "reported", needed: []string{"reactions:write", "chat:write"}, calls: 1},
+		{name: "structured", body: slackfixture.MissingScope(t, "reactions.add", "reactions:write"), match: "reported", needed: []string{"reactions:write"}, calls: 1},
+		{name: "multiple reported scopes", history: true, body: `{"ok":false,"error":"missing_scope","needed":"channels:history,groups:history"}`, match: "reported", needed: []string{"channels:history", "groups:history"}, calls: 1},
 		{name: "metadata", header: "reactions:write", body: `{"ok":false,"error":"missing_scope","response_metadata":{"messages":["missing required scope: reactions:write"]}}`, match: "reported", needed: []string{"reactions:write"}, calls: 1},
 	} {
 		for _, mode := range []string{"json", "compact"} {
 			t.Run(tc.name+"/"+mode, func(t *testing.T) {
 				const token = "xoxp-synthetic-binary-scope"
+				method := "/api/reactions.add"
+				args := []string{"react", "add", "--channel=C123", "--timestamp=1746284582.123456", "--emoji=rocket"}
+				if tc.history {
+					method = "/api/conversations.history"
+					args = []string{"history", "list", "--channel=C123"}
+				}
 				var calls atomic.Int32
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					w.Header().Set("Content-Type", "application/json")
@@ -47,7 +57,7 @@ func TestBinaryScopeFailuresUseOneNeededShape(t *testing.T) {
 						writeAuthTest(w, "T123")
 					case "/api/conversations.info":
 						writeJSON(w, `{"ok":true,"channel":{"id":"C123","name":"fixture"}}`)
-					case "/api/reactions.add":
+					case method:
 						calls.Add(1)
 						writeJSON(w, tc.body)
 					default:
@@ -64,7 +74,7 @@ func TestBinaryScopeFailuresUseOneNeededShape(t *testing.T) {
 				}
 				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 				defer cancel()
-				cmd := exec.CommandContext(ctx, binary, "react", "add", "--channel=C123", "--timestamp=1746284582.123456", "--emoji=rocket", "--output="+mode, "--no-throttle", "--timeout=8s")
+				cmd := exec.CommandContext(ctx, binary, append(args, "--output="+mode, "--no-throttle", "--timeout=8s")...)
 				cmd.Env = []string{"HOME=" + isolated, "SLICK_CONFIG=" + configPath, "SLICK_SCOPE_FIXTURE_TOKEN=" + token, "SLACK_CLI_BASE_URL=" + server.URL}
 				var stdout, stderr bytes.Buffer
 				cmd.Stdout, cmd.Stderr = &stdout, &stderr

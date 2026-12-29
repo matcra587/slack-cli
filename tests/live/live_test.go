@@ -35,6 +35,8 @@ func setupLive(t *testing.T) (*liveRunner, *slackObserver) {
 	}
 	// Separate scenario ledgers let focused tests share the approved plan safely.
 	switch t.Name() {
+	case "TestLiveResponseContracts":
+		p.RunID = p.RunID[:min(len(p.RunID), 54)] + "-contracts"
 	case "TestLiveThreadPagination":
 		p.RunID = p.RunID[:min(len(p.RunID), 56)] + "-thread"
 	case "TestLiveFileUpload":

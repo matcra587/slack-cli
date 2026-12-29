@@ -259,16 +259,21 @@ func TestBinaryMarkdownLinksUseSlackSyntax(t *testing.T) {
 	for _, kind := range []string{"inline send", "file reply", "stdin edit", "schedule"} {
 		t.Run(kind, func(t *testing.T) {
 			configPath := writeStatusUserConfig(t)
-			var calls atomic.Int32
+			var calls, permalinks atomic.Int32
 			method := "chat.postMessage"
-			if kind == "stdin edit" {
+			switch kind {
+			case "stdin edit":
 				method = "chat.update"
-			} else if kind == "schedule" {
+			case "schedule":
 				method = "chat.scheduleMessage"
 			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				current := strings.TrimPrefix(r.URL.Path, "/api/")
 				if current == "chat.getPermalink" {
+					permalinks.Add(1)
+					if kind == "file reply" && r.URL.Query().Get("message_ts") != "1746284500.000002" {
+						t.Error("permalink lost the reply timestamp")
+					}
 					writeSlackHTTPRecovery(t, w, r, current)
 					return
 				}
@@ -306,11 +311,14 @@ func TestBinaryMarkdownLinksUseSlackSyntax(t *testing.T) {
 				if got := r.PostForm.Get("text"); got != strings.Replace(source, "<!channel>", "&lt;!channel&gt;", 1) {
 					t.Errorf("fallback = %q", got)
 				}
-				if kind == "schedule" {
+				switch kind {
+				case "schedule":
 					writeJSON(w, `{"ok":true,"channel":"C123","scheduled_message_id":"Q123"}`)
-					return
+				case "file reply":
+					writeJSON(w, `{"ok":true,"channel":"C123","ts":"1746284500.000002","message":{"type":"message","user":"U123","ts":"1746284500.000002","thread_ts":"1746284500.000001","text":"posted"}}`)
+				default:
+					writeJSON(w, `{"ok":true,"channel":"C123","ts":"1746284500.000001","message":{"type":"message","user":"U123","ts":"1746284500.000001","text":"posted"}}`)
 				}
-				writeJSON(w, `{"ok":true,"channel":"C123","ts":"1746284500.000001","message":{"type":"message","user":"U123","ts":"1746284500.000001","text":"posted"}}`)
 			}))
 			defer server.Close()
 			args := []string{"message", "send", "--channel=C123", "--message", source}
@@ -330,6 +338,9 @@ func TestBinaryMarkdownLinksUseSlackSyntax(t *testing.T) {
 			}
 			args = append(args, "--no-attribution", "--no-throttle", "--output=json", "--timeout=2s")
 			out, diagnostic, err := runSlackBinary(t, binary, configPath, server.URL, stdin, args...)
+			if kind == "file reply" && permalinks.Load() != 1 {
+				t.Fatal("expected one reply permalink lookup")
+			}
 			if exitCode(err) != 0 || diagnostic != "" || calls.Load() != 1 || strings.Contains(out, "xoxb-test") {
 				t.Fatalf("Markdown command failed or replayed: exit=%d calls=%d", exitCode(err), calls.Load())
 			}

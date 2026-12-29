@@ -6,12 +6,14 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/matcra587/slack-cli/api"
+	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 	slackgo "github.com/slack-go/slack"
 )
 
@@ -118,6 +120,8 @@ func callSDKFixture(ctx context.Context, c *slackgo.Client, method string) (any,
 	case "users.conversations":
 		channels, _, err := c.GetConversationsForUserContext(ctx, &slackgo.GetConversationsForUserParameters{UserID: "U1"})
 		return channels, err
+	case "users.profile.get":
+		return c.GetUserProfileContext(ctx, &slackgo.GetUserProfileParameters{UserID: "U123"})
 	case "users.setPresence":
 		return nil, c.SetUserPresenceContext(ctx, "auto")
 	case "auth.test":
@@ -142,22 +146,65 @@ func callSDKFixture(ctx context.Context, c *slackgo.Client, method string) (any,
 }
 
 func TestSDKCompatibility(t *testing.T) {
-	for _, method := range []string{
-		"auth.test", "conversations.invite", "conversations.kick", "conversations.history", "conversations.replies",
-		"conversations.open", "conversations.info", "conversations.list", "users.info", "users.lookupByEmail", "users.getPresence", "users.list",
-		"chat.postMessage", "chat.update", "chat.delete", "chat.scheduleMessage", "chat.scheduledMessages.list", "chat.deleteScheduledMessage",
-		"reactions.add", "users.profile.set",
-		"admin.roles.listAssignments", "assistant.search.context", "conversations.create", "conversations.join", "conversations.leave", "conversations.members",
-		"dialog.open", "files.comments.delete", "files.delete", "files.info", "files.list", "files.revokePublicURL", "files.sharedPublicURL",
-		"reactions.list", "stars.list", "team.accessLogs", "users.conversations", "users.setPresence",
+	// Pick one published scope for the request made by callSDKFixture.
+	for _, tc := range []struct{ method, scope string }{
+		{"auth.test", ""},
+		{"conversations.invite", "channels:write.invites"},
+		{"conversations.kick", "channels:write"},
+		{"conversations.history", "channels:history"},
+		{"conversations.replies", "channels:history"},
+		{"conversations.open", "im:write"},
+		{"conversations.info", "channels:read"},
+		{"conversations.list", "channels:read"},
+		{"users.info", "users:read"},
+		{"users.lookupByEmail", "users:read.email"},
+		{"users.getPresence", "users:read"},
+		{"users.list", "users:read"},
+		{"chat.postMessage", "chat:write"},
+		{"chat.update", "chat:write"},
+		{"chat.delete", "chat:write"},
+		{"chat.scheduleMessage", "chat:write"},
+		{"chat.scheduledMessages.list", ""},
+		{"chat.deleteScheduledMessage", "chat:write"},
+		{"reactions.add", "reactions:write"},
+		{"users.profile.set", "users.profile:write"},
+		{"admin.roles.listAssignments", "admin.roles:read"},
+		{"assistant.search.context", "search:read.public"},
+		{"conversations.create", "channels:write"},
+		{"conversations.join", "channels:write"},
+		{"conversations.leave", "channels:write"},
+		{"conversations.members", "channels:read"},
+		{"dialog.open", ""},
+		{"files.comments.delete", "files:write"},
+		{"files.delete", "files:write"},
+		{"files.info", "files:read"},
+		{"files.list", "files:read"},
+		{"files.revokePublicURL", "files:write"},
+		{"files.sharedPublicURL", "files:write"},
+		{"reactions.list", "reactions:read"},
+		{"stars.list", "stars:read"},
+		{"team.accessLogs", "admin"},
+		{"users.conversations", "channels:read"},
+		{"users.setPresence", "users:write"},
 	} {
-		t.Run(method+"/scope", func(t *testing.T) {
-			compareSDK(t, method, `{"ok":false,"error":"missing_scope","needed":"chat:write","provided":"emoji:read","warning":"missing_charset"}`, "missing_scope")
+		method := tc.method
+		if tc.scope != "" {
+			t.Run(method+"/missing_scope", func(t *testing.T) {
+				body := slackfixture.MissingScope(t, method, tc.scope)
+				got := compareSDK(t, method, body, "missing_scope")
+				rejection, ok := errors.AsType[slackgo.SlackErrorResponse](got.err)
+				if !ok || rejection.Needed != tc.scope || rejection.Provided != "emoji:read" {
+					t.Error("missing scope details")
+				}
+			})
+		}
+		t.Run(method+"/synthetic_auth_rejection", func(t *testing.T) {
+			compareSDK(t, method, `{"ok":false,"error":"invalid_auth","warning":"missing_charset"}`, "invalid_auth")
 		})
-		t.Run(method+"/metadata", func(t *testing.T) {
-			compareSDK(t, method, `{"ok":false,"error":"missing_scope","needed":"chat:write","provided":"emoji:read","response_metadata":{"messages":["permission required"],"warnings":["charset"]}}`, "missing_scope")
+		t.Run(method+"/synthetic_diagnostics", func(t *testing.T) {
+			compareSDK(t, method, `{"ok":false,"error":"invalid_auth","response_metadata":{"messages":["authentication failed"],"warnings":["missing_charset"]}}`, "invalid_auth")
 		})
-		t.Run(method+"/ambiguous", func(t *testing.T) {
+		t.Run(method+"/synthetic_duplicate_ack", func(t *testing.T) {
 			got := observeSDK(t, method, `{"ok":false,"ok":true,"warning":"synthetic-private"}`, true)
 			if got.err == nil || len(got.headers) != 0 || len(got.warnings) != 0 || strings.Contains(got.err.Error(), "synthetic-private") {
 				t.Error("ambiguous acknowledgement accepted or forwarded to the SDK")
@@ -167,17 +214,52 @@ func TestSDKCompatibility(t *testing.T) {
 			}
 		})
 		if strings.HasPrefix(method, "chat.") {
-			t.Run(method+"/success", func(t *testing.T) {
+			t.Run(method+"/synthetic_success", func(t *testing.T) {
 				compareSDK(t, method, sdkMessageSuccess(method), "")
 			})
 		}
 	}
-	t.Run("conversations.invite/partial", func(t *testing.T) {
-		compareSDK(t, "conversations.invite", `{"ok":false,"error":"failed_for_some_users","channel":{"id":"C123"},"errors":[{"user":"U2","ok":false,"error":"user_not_found"}]}`, "failed_for_some_users")
+	t.Run("users.profile.get/permission_denied", func(t *testing.T) {
+		got := compareSDK(t, "users.profile.get", slackfixture.ProfileScope, "missing_scope")
+		rejection, ok := errors.AsType[slackgo.SlackErrorResponse](got.err)
+		if !ok || rejection.Needed != "users.profile:read" || rejection.Provided != "users:read" {
+			t.Error("lost profile scope details")
+		}
+	})
+	t.Run("conversations.invite/success_with_warning", func(t *testing.T) {
+		// The pinned SDK dispatches both callbacks here, unlike chat.postMessage.
+		body := `{"ok":true,"channel":{"id":"C123"},"warning":"missing_charset"}`
+		got := compareSDK(t, "conversations.invite", body, "")
+		if len(got.headers) != 1 || len(got.warnings) != 1 || !slices.Equal(got.warnings[0].Codes, []string{"missing_charset"}) {
+			t.Errorf("headers=%v warnings=%v", got.headers, got.warnings)
+		}
+	})
+	t.Run("conversations.invite/documented_multi_error", func(t *testing.T) {
+		// https://docs.slack.dev/reference/methods/conversations.invite/
+		got := compareSDK(t, "conversations.invite", `{"ok":false,"error":"user_not_found","errors":[{"user":"U1","ok":false,"error":"user_not_found"},{"user":"U2","ok":false,"error":"cant_invite_self"}]}`, "user_not_found")
+		form, err := url.ParseQuery(got.request)
+		if err != nil || form.Get("users") != "U1,U2" || form.Has("force") || got.value != (*slackgo.Channel)(nil) {
+			t.Error("expected a default invite for both users and no returned channel")
+		}
+		rejection, ok := errors.AsType[slackgo.SlackErrorResponse](got.err)
+		want := []slackgo.SlackResponseErrors{
+			{ConversationsInviteResponseError: &slackgo.ConversationsInviteResponseError{User: "U1", Error: "user_not_found"}},
+			{ConversationsInviteResponseError: &slackgo.ConversationsInviteResponseError{User: "U2", Error: "cant_invite_self"}},
+		}
+		if !ok || !reflect.DeepEqual(rejection.Errors, want) {
+			t.Error("expected both per-user failures")
+		}
+	})
+	t.Run("conversations.invite/synthetic_partial_with_channel", func(t *testing.T) {
+		got := compareSDK(t, "conversations.invite", `{"ok":false,"error":"failed_for_some_users","channel":{"id":"C123"},"errors":[{"user":"U2","ok":false,"error":"user_not_found"}]}`, "failed_for_some_users")
+		channel, ok := got.value.(*slackgo.Channel)
+		if !ok || channel == nil || channel.ID != "C123" {
+			t.Error("lost channel from partial response")
+		}
 	})
 }
 
-func compareSDK(t *testing.T, method, body, code string) {
+func compareSDK(t *testing.T, method, body, code string) sdkObservation {
 	t.Helper()
 	native := observeSDK(t, method, body, false)
 	got := observeSDK(t, method, body, true)
@@ -197,7 +279,7 @@ func compareSDK(t *testing.T, method, body, code string) {
 		if native.err != nil || got.err != nil {
 			t.Errorf("success rejected: SDK=%v Slick=%v", native.err, got.err)
 		}
-		return
+		return got
 	}
 	want, ok := errors.AsType[slackgo.SlackErrorResponse](native.err)
 	if !ok {
@@ -217,4 +299,5 @@ func compareSDK(t *testing.T, method, body, code string) {
 	if !ok || rejection.Err != code || !reflect.DeepEqual(rejection, want) {
 		t.Error("lost Slack error code, scope or diagnostic details")
 	}
+	return got
 }

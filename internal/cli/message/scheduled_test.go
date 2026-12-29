@@ -2,7 +2,6 @@ package message_test
 
 import (
 	"encoding/json"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -637,12 +636,20 @@ func TestScheduledCommandsMapSlackErrorsToFixedContract(t *testing.T) {
 		wantText string
 	}{
 		{
-			name:     "list missing scope",
-			method:   "chat.scheduledMessages.list",
-			args:     []string{"message", "scheduled", "list", "--channel", "C123"},
+			name:     "delete missing scope",
+			method:   "chat.deleteScheduledMessage",
+			args:     []string{"message", "scheduled", "delete", "--channel", "C123", "--scheduled-id", "Q123"},
 			slackErr: "missing_scope",
 			wantType: "auth_failure",
 			wantText: "chat:write",
+		},
+		{
+			name:     "list invalid authentication",
+			method:   "chat.scheduledMessages.list",
+			args:     []string{"message", "scheduled", "list", "--channel", "C123"},
+			slackErr: "invalid_auth",
+			wantType: "auth_failure",
+			wantText: "invalid_auth",
 		},
 		{
 			name:     "list not in channel",
@@ -681,17 +688,6 @@ func TestScheduledCommandsMapSlackErrorsToFixedContract(t *testing.T) {
 					}
 					return testutil.JSONResponse(`{"ok":false,"error":"` + tt.slackErr + `"}`)
 				},
-			}
-			if tt.slackErr == "missing_scope" {
-				handlers["auth.test"] = func(testutil.SlackRequest) testutil.SlackResponse {
-					return testutil.SlackResponse{
-						Body: `{"ok":true,"user_id":"U123"}`,
-						Header: http.Header{
-							"Content-Type":   []string{"application/json"},
-							"X-OAuth-Scopes": []string{"channels:read"},
-						},
-					}
-				}
 			}
 			server := testutil.NewSlackServer(t, handlers)
 

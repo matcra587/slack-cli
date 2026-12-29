@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 )
 
 func TestBinaryReactionWatchApprovalAndFailures(t *testing.T) {
@@ -24,21 +26,21 @@ func TestBinaryReactionWatchApprovalAndFailures(t *testing.T) {
 		polls          int32
 	}{
 		{name: "wait for selected user", response: `{"ok":true,"type":"message","message":{"reactions":[{"name":"+1","count":2,"users":["UOTHER","UAPPROVER"]}]}}`, polls: 2},
-		{name: "timeout without match", response: `{"ok":true,"type":"message","message":{"reactions":[]}}`, exit: 7, polls: 1},
+		{name: "timeout without match", response: slackfixture.ReactionsEmpty, exit: 7, polls: 1},
 		{name: "permission denied", response: `{"ok":false,"error":"missing_scope","needed":"reactions:read","provided":"chat:write"}`, exit: 1, polls: 1},
-		{name: "message disappeared", response: `{"ok":false,"error":"message_not_found"}`, exit: 2, polls: 1},
+		{name: "message disappeared", response: slackfixture.MessageMissing, exit: 2, polls: 1},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			var polls atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
 				case "/api/auth.test":
-					writeAuthTest(w, "T123")
+					writeJSON(w, slackfixture.Auth)
 				case "/api/reactions.get":
 					if err := r.ParseForm(); err != nil {
 						t.Error(err)
 					}
-					if r.Method != http.MethodPost || r.PostForm.Get("channel") != "C123" || r.PostForm.Get("timestamp") != "1746284582.123456" || r.PostForm.Get("token") != "xoxb-synthetic-watch" || r.PostForm.Get("full") != "true" {
+					if r.Method != http.MethodPost || r.PostForm.Get("channel") != "C123" || r.PostForm.Get("timestamp") != listTarget || r.PostForm.Get("token") != "xoxb-synthetic-watch" || r.PostForm.Get("full") != "true" {
 						t.Error("reaction request did not match the SDK request contract")
 					}
 					if polls.Add(1) == 1 && scenario.polls == 2 {
@@ -47,7 +49,7 @@ func TestBinaryReactionWatchApprovalAndFailures(t *testing.T) {
 					}
 					writeJSON(w, scenario.response)
 				case "/api/conversations.info":
-					writeJSON(w, `{"ok":true,"channel":{"id":"C123","name":"approval"}}`)
+					writeJSON(w, slackfixture.Channel)
 				default:
 					t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 					writeJSON(w, `{"ok":false,"error":"method_not_found"}`)
@@ -60,7 +62,7 @@ func TestBinaryReactionWatchApprovalAndFailures(t *testing.T) {
 			if scenario.polls == 2 {
 				deadline = "4s"
 			}
-			cmd := exec.CommandContext(ctx, binary, "react", "watch", "--channel", "C123", "--timestamp", "1746284582.123456", "--emoji", ":thumbsup:", "--user", "UAPPROVER", "--interval", "1s", "--timeout", deadline, "--output=json", "--no-throttle")
+			cmd := exec.CommandContext(ctx, binary, "react", "watch", "--channel", "C123", "--timestamp", listTarget, "--emoji", ":thumbsup:", "--user", "UAPPROVER", "--interval", "1s", "--timeout", deadline, "--output=json", "--no-throttle")
 			isolated := t.TempDir()
 			cmd.Env = []string{"HOME=" + isolated, "XDG_CACHE_HOME=" + filepath.Join(isolated, "cache"), "SLICK_CONFIG=" + writePipeConfig(t), "SLACK_TEST_TOKEN=xoxb-synthetic-watch", "SLACK_CLI_BASE_URL=" + server.URL}
 			var stdout, stderr bytes.Buffer
@@ -81,7 +83,8 @@ func TestBinaryReactionWatchApprovalAndFailures(t *testing.T) {
 					Command  string `json:"command"`
 					ExitCode int    `json:"exit_code"`
 				} `json:"meta"`
-				Data struct {
+				Errors []struct{ Type, Message string }
+				Data   struct {
 					Target struct {
 						TS string `json:"ts"`
 					} `json:"target"`
@@ -93,8 +96,11 @@ func TestBinaryReactionWatchApprovalAndFailures(t *testing.T) {
 			if result.OK != (scenario.exit == 0) || result.Meta.ExitCode != scenario.exit || result.Meta.Command != "react.watch" {
 				t.Fatalf("unexpected envelope: %s", &stdout)
 			}
-			if result.OK && result.Data.Target.TS != "1746284582.123456" {
+			if result.OK && result.Data.Target.TS != listTarget {
 				t.Fatal("timestamp changed in watch result")
+			}
+			if scenario.response == slackfixture.MessageMissing && (len(result.Errors) != 1 || result.Errors[0].Type != "not_found" || result.Errors[0].Message != "message_not_found") {
+				t.Fatal("deleted message lost its Slack code or classification")
 			}
 			if polls.Load() != scenario.polls {
 				t.Fatalf("requests=%d, want %d", polls.Load(), scenario.polls)

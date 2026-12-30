@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gechr/x/shell"
 	climanifest "github.com/matcra587/slack-cli/internal/cli/manifest"
@@ -148,19 +147,12 @@ func TestDefaultOpenURLSplitsBrowserCommand(t *testing.T) {
 		t.Fatalf("defaultOpenURL returned error: %v", err)
 	}
 
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		raw, err := os.ReadFile(argsPath)
-		if err == nil {
-			if got, want := string(raw), "--profile\ntest\nhttps://example.com/oauth\n"; got != want {
-				t.Fatalf("browser args = %q, want %q", got, want)
-			}
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("browser args were not written: %v", err)
-		}
-		time.Sleep(10 * time.Millisecond)
+	raw, err := os.ReadFile(argsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(raw), "--profile\ntest\nhttps://example.com/oauth\n"; got != want {
+		t.Fatalf("browser args = %q, want %q", got, want)
 	}
 }
 
@@ -174,5 +166,21 @@ func TestTokenImportAcceptsRotatingAccessTokens(t *testing.T) {
 		if err := validateLoginTokenContent(token); err == nil {
 			t.Error("unsupported or malformed credential accepted")
 		}
+	}
+}
+
+func TestDefaultOpenURLReportsOpenerFailure(t *testing.T) {
+	for _, tc := range []struct{ name, browser string }{
+		{"no opener", ""},
+		{"blank command", "   "},
+		{"nonzero exit", "/bin/sh " + shell.Quote(testutil.WriteShellScript(t, "exit 7"))},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("PATH", t.TempDir())
+			t.Setenv("BROWSER", tc.browser)
+			if err := defaultOpenURL("https://example.com/oauth"); err == nil {
+				t.Fatal("opener failure went unreported")
+			}
+		})
 	}
 }

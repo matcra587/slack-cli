@@ -77,7 +77,7 @@ var canonicalCategory = map[string]int{
 	"ok": 4, "changed": 4, "would_change": 4, "enabled": 4, "snooze_enabled": 4,
 	// 5. detail
 	"text": 5, "topic": 5, "emoji": 5, "presence": 5, "status_text": 5,
-	"timezone": 5, "permalink": 5, "description": 5, "value": 5,
+	"timezone": 5, "permalink": 5, "authorize_url": 5, "description": 5, "value": 5,
 	"default_workspace": 5, "thread_ts": 5, "text_preview": 5, "title": 5, "link": 5,
 	// 6. numbers
 	"count": 6, "members": 6, "num_members": 6, "size": 6, "replies": 6,

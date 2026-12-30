@@ -824,10 +824,6 @@ func completeOAuthLogin(reqCtx context.Context, ctx *clioutput.CommandContext, r
 		CodeChallenge: slackgo.GenerateCodeChallenge(verifier),
 		UserScopes:    input.UserScopes,
 	})
-	openURL := runtime.OpenURL
-	if openURL == nil {
-		openURL = defaultOpenURL
-	}
 
 	timeout := runtime.OAuthTimeout
 	if timeout <= 0 {
@@ -854,18 +850,25 @@ func completeOAuthLogin(reqCtx context.Context, ctx *clioutput.CommandContext, r
 			return err
 		}
 		ctx.ReportProgramStatus(clog.ProgramStateBlocked, clog.ProgramStatusKindAuth, "Waiting for Slack approval")
-		_ = openURL(authorizeURL)
-		var callback oauthCallbackResult
-		select {
-		case callback = <-resultCh:
-		case <-taskCtx.Done():
-			return taskCtx.Err()
+		browserDone := openBrowser(authorizeURL, runtime.OpenURL)
+		for {
+			select {
+			case err := <-browserDone:
+				if err != nil && ctx.Mode == clioutput.RenderModePlain {
+					ctx.StderrLogger().Warn().
+						Link("authorize_url", authorizeURL, ctx.HyperlinkText(authorizeURL)).
+						Msg("Could not open the browser. Open the Slack sign-in link to continue.")
+				}
+			case callback := <-resultCh:
+				if callback.Err != nil {
+					return callback.Err
+				}
+				callbackPtr.Store(&callback)
+				return nil
+			case <-taskCtx.Done():
+				return taskCtx.Err()
+			}
 		}
-		if callback.Err != nil {
-			return callback.Err
-		}
-		callbackPtr.Store(&callback)
-		return nil
 	})
 	spinErr := group.Wait().Silent()
 	if spinErr != nil {
@@ -1169,6 +1172,17 @@ func oauthRandomState() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw[:]), nil
 }
 
+func openBrowser(target string, opener func(string) error) <-chan error {
+	done := make(chan error, 1)
+	if opener != nil {
+		done <- opener(target)
+	} else {
+		// A browser can outlive the callback. Reap it without delaying sign-in.
+		go func() { done <- defaultOpenURL(target) }()
+	}
+	return done
+}
+
 func defaultOpenURL(target string) error {
 	if opener := os.Getenv("BROWSER"); opener != "" {
 		parts, err := shell.Split(opener)
@@ -1176,16 +1190,16 @@ func defaultOpenURL(target string) error {
 			return fmt.Errorf("parsing BROWSER: %w", err)
 		}
 		if len(parts) == 0 {
-			return nil
+			return errors.New("BROWSER has no command")
 		}
-		return exec.Command(parts[0], append(parts[1:], target)...).Start() //nolint:gosec // BROWSER is explicit user configuration and exec.Command does not invoke a shell.
+		return exec.Command(parts[0], append(parts[1:], target)...).Run() //nolint:gosec // BROWSER is explicit user configuration and exec.Command does not invoke a shell.
 	}
 	for _, opener := range []string{"xdg-open", "open"} {
 		if path, err := exec.LookPath(opener); err == nil {
-			return exec.Command(path, target).Start() //nolint:gosec // Path is resolved from a fixed opener allowlist.
+			return exec.Command(path, target).Run() //nolint:gosec // Path is resolved from a fixed opener allowlist.
 		}
 	}
-	return nil
+	return errors.New("no browser opener found")
 }
 
 func validateLoginToken(cmd *cobra.Command, runtime *cliruntime.RootRuntime, token string) (*slackgo.AuthTestResponse, error) {

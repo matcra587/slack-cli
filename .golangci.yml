@@ -171,8 +171,8 @@ linters:
         linters: [gosec]
         text: '^G204:'
         source: 'exec\.CommandContext\(ctx, (executable|binary), "-test.run='
-      # Helpers run a test fixture or the CLI validated inside the private run directory.
-      - path: '^(internal/testutil/command_testutil|tests/live/(runner|faults)_test)\.go$'
+      # Live tests run the CLI validated inside the private run directory.
+      - path: '^tests/live/(runner|faults)_test\.go$'
         linters: [gosec]
         text: '^G(204|702):'
         source: 'exec\.CommandContext\(ctx, binary, args\.\.\.\)'

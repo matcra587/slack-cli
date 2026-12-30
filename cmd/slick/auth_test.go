@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net"
 	"net/http"
 	"net/url"
@@ -1289,5 +1290,31 @@ func TestAuthLogoutPersistsRemovalOfLastProfile(t *testing.T) {
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("empty configuration remains after logout: %v", err)
+	}
+}
+
+func TestAuthLoginOAuthBrowserFailureKeepsWaiting(t *testing.T) {
+	for _, mode := range []string{"human", "json"} {
+		t.Run(mode, func(t *testing.T) {
+			args := []string{
+				"auth", "login", "--workspace-name", "fixture", "--auth-method", "oauth",
+				"--client-id", "C123", "--oauth-redirect-url", localOAuthTestRedirectURL(t), "--output", mode,
+			}
+			stdout, stderr, err := executeAuthRootWithOptions(t, nil, filepath.Join(t.TempDir(), "config.toml"),
+				config.NewMemoryCredentialStore(), "http://127.0.0.1:1", strings.NewReader(""), true, args,
+				WithOAuthTimeout(250*time.Millisecond), WithURLOpener(func(string) error {
+					return errors.New("private-opener-diagnostic")
+				}))
+			if err == nil || !strings.Contains(stdout+stderr, "oauth flow timed out") || strings.Contains(stdout+stderr, "private-opener-diagnostic") {
+				t.Fatal("browser failure leaked diagnostics or interrupted the callback wait")
+			}
+			if mode == "human" {
+				if stdout != "" || !strings.Contains(stderr, "Open the Slack sign-in link") || !strings.Contains(stderr, "authorize_url=") {
+					t.Fatal("expected a manual sign-in link and instructions on stderr")
+				}
+			} else if stderr != "" || strings.Contains(stdout, "authorize_url") || !strings.Contains(stdout, `"ok":false`) {
+				t.Fatal("expected only the machine failure on stdout")
+			}
+		})
 	}
 }

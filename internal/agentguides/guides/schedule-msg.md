@@ -1,8 +1,8 @@
 ---
 slug: schedule-msg
 title: "Schedule, list, and delete future messages"
-description: "Schedule, list, and delete future messages"
-when_to_use: "Before following the schedule msg workflow in slick."
+description: "Schedule a Slack message with Slick, filter pending posts by date or cancel a specific scheduled delivery."
+when_to_use: "You need to schedule a message, list pending messages or cancel a schedule."
 commands: ["slick message send", "slick message scheduled list", "slick message scheduled delete"]
 aliases: ["schedule_msg"]
 ---
@@ -14,6 +14,7 @@ Goal: Create, list, or cancel scheduled messages.
 ### action
 
 *   Create: scheduling is a modifier on `message send` — append `--schedule <when>` to a `send_msg` invocation without `--metadata-file`. Slack may fail to post scheduled messages with metadata.
+*   For code, tags, highlights, charts, tables, cards, layouts or progress updates, run `slick agent guide format-msg` before composing.
 *   List: `slick message scheduled list` (optional `--channel`, `--since`, `--until`, `--limit`, `--cursor`).
 *   Cancel: `slick message scheduled delete` — requires exact `--channel` (raw ID) and `--scheduled-id` from a prior list or send.
 
@@ -69,8 +70,6 @@ Delete:
 ## Preconditions
 
 *   Empty or whitespace-only bodies reject locally, including file/stdin sources. Use raw `[]` only for an explicit existing-message block clear.
-
-*   Raw Block Kit supplies `blocks` without literal JSON notification text. Raw previews expose validated blocks, omitting unknown fields. Scheduled raw receipts include the submitted `data.blocks` plan with empty `data.text`. Markdown keeps readable source fallback; removing `--blocks` restores it.
 
 *   Channel and recipient inputs and stored alias values trim surrounding whitespace. Blank alias targets fail locally; they never fall back to another destination. Recipient order is preserved.
 

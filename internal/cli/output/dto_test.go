@@ -179,3 +179,54 @@ func TestSearchRecoversBodyBeforeAttribution(t *testing.T) {
 		t.Fatalf("search body = %q", got)
 	}
 }
+
+func TestSearchMessageNativeContent(t *testing.T) {
+	var msg slackgo.SearchMessage
+	err := json.Unmarshal([]byte(`{"blocks":[
+		{"type":"header","text":{"type":"plain_text","text":"Plan"}},
+		{"type":"image","image_url":"https://example.org/chart.png","alt_text":"Latency chart"},
+		{"type":"context","elements":[{"type":"image","image_url":"https://example.org/status.png","alt_text":"Green"}]},
+		{"type":"rich_text","elements":[
+			{"type":"rich_text_section","elements":[
+				{"type":"text","text":"Run "},{"type":"text","text":"a_b","style":{"code":true}},
+				{"type":"text","text":" with "},{"type":"usergroup","usergroup_id":"S123"},
+				{"type":"text","text":" on "},{"type":"date","timestamp":0,"format":"{date}","fallback":"Thursday"},
+				{"type":"text","text":" at "},{"type":"date","timestamp":60,"format":"{time}"},
+				{"type":"emoji","name":"wave","skin_tone":3}
+			]},
+			{"type":"rich_text_list","style":"ordered","offset":2,"elements":[
+				{"type":"rich_text_section","elements":[{"type":"text","text":"Build"}]},
+				{"type":"rich_text_section","elements":[{"type":"text","text":"Deploy"}]}
+			]},
+			{"type":"rich_text_list","style":"bullet","indent":1,"elements":[
+				{"type":"rich_text_section","elements":[{"type":"text","text":"Check"}]}
+			]},
+			{"type":"rich_text_quote","elements":[{"type":"text","text":"First\nSecond"}]},
+			{"type":"rich_text_preformatted","elements":[{"type":"text","text":"curl "},{"type":"link","url":"https://example.org"}]}
+		]}
+	]}`), &msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "Plan\nLatency chart\nGreen\nRun a_b with <!subteam^S123> on Thursday at 1970-01-01T00:01:00Z:wave::skin-tone-3:\n3. Build\n4. Deploy\n  - Check\n> First\n> Second\ncurl https://example.org"
+	if got := SearchMessageFromSlack(msg).Text; got != want {
+		t.Fatalf("Text = %q, want %q", got, want)
+	}
+}
+
+func TestSearchMessageStaticBlocks(t *testing.T) {
+	var msg slackgo.SearchMessage
+	err := json.Unmarshal([]byte(`{"blocks":[
+		{"type":"card","hero_image":{"type":"image","image_url":"https://example.org/a","alt_text":"Hero"}},
+ {"type":"card","title":{"type":"plain_text","text":"Release"},"body":{"type":"mrkdwn","text":"Ready"}},
+		{"type":"data_table","caption":"Builds","rows":[[{"type":"raw_text","text":"Passed"},{"type":"raw_number","value":12},{"type":"rich_text","elements":[{"type":"rich_text_section","elements":[{"type":"text","text":"OK"}]}]}]]},
+		{"type":"data_visualization","title":"Results","chart":{"type":"pie","segments":[{"label":"Passed","value":12}]}}
+	]}`), &msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "Hero\nRelease\nReady\nBuilds\nPassed\t12\tOK\nResults\nPassed: 12"
+	if got := SearchMessageFromSlack(msg).Text; got != want {
+		t.Fatalf("Text = %q, want %q", got, want)
+	}
+}

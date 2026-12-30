@@ -82,9 +82,12 @@ content; global `--output=compact` selects the result format.
 ```sh
 slick agent guide --output=human
 slick agent guide send-msg --output=human
+slick agent guide format-msg --section Decide --output=human
 slick agent guide send_msg --section Run --output=human
 slick agent guide --all --output=json
 ```
+
+Use `format-msg` to choose a Slack format, preview a message and verify the saved blocks.
 
 No slug returns an index. A slug returns its runbook; old underscore names
 resolve as aliases. `--section`, `-s` selects one of Decide, Run, Save,

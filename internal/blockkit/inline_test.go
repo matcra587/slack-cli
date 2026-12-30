@@ -22,7 +22,6 @@ func TestMarkdownInlineSlackFormatting(t *testing.T) {
 		{"URL delimiter protection", "[docs](https://example.test/a%3Eb?x=one|two)", "<https://example.test/a%3Eb?x=one%7Ctwo|docs>"},
 		{"pipe label fallback", "[one|two](https://example.test/)", "[one|two](https://example.test/)"},
 		{"relative target", "[readme](../README.md)", "[readme](../README.md)"},
-		{"heading", "# **Release** [docs](https://docs.slack.dev/)", "*Release* <https://docs.slack.dev/|docs>"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -134,18 +134,29 @@ func TestThreadReplyCommandRejectsMalformedBlockInput(t *testing.T) {
 	}
 }
 
-func TestThreadReplyCommandPreservesUnsupportedMarkdownSourceFallback(t *testing.T) {
+func TestThreadReplyCommandPostsNativeMarkdownQuote(t *testing.T) {
 	server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 		"chat.postMessage": func(req testutil.SlackRequest) testutil.SlackResponse {
-			var blocks []map[string]any
-			if err := json.Unmarshal([]byte(req.Form.Get("blocks")), &blocks); err != nil {
-				t.Fatalf("blocks form value is not JSON: %v", err)
+			var blocks []struct {
+				Type     string
+				Elements []struct {
+					Type     string
+					Elements []struct{ Type, Text string }
+				}
 			}
-			// `>` is escaped to `&gt;` on the wire by slackutilsx.EscapeMessage;
-			// Slack decodes it before mrkdwn parsing so blockquote rendering
-			// is preserved. See internal/blockkit/markdown.go::FromMarkdown.
-			if got := rawSectionText(t, blocks[0]); got != "&gt; threaded context" {
-				t.Fatalf("block text = %q, want escaped blockquote", got)
+			raw := req.Form.Get("blocks")
+			if err := json.Unmarshal([]byte(raw), &blocks); err != nil {
+				t.Fatal(err)
+			}
+			if len(blocks) != 1 || blocks[0].Type != "rich_text" || len(blocks[0].Elements) != 1 {
+				t.Fatalf("expected one rich text block with one element, got %s", raw)
+			}
+			quote := blocks[0].Elements[0]
+			if quote.Type != "rich_text_quote" || len(quote.Elements) != 1 || quote.Elements[0].Type != "text" || quote.Elements[0].Text != "threaded context" {
+				t.Fatalf("expected native quote, got %s", raw)
+			}
+			if got := req.Form.Get("text"); got != "&gt; threaded context" {
+				t.Fatalf("notification text = %q, want escaped blockquote", got)
 			}
 			return testutil.JSONResponse(`{"ok":true,"channel":"C123","ts":"1746284599.123456","message":{"type":"message","text":"reply","ts":"1746284599.123456","thread_ts":"1746284582.123456"}}`)
 		},
@@ -297,19 +308,6 @@ func executeTestRoot(t *testing.T, cfg *config.Config, baseURL, stdin string, ar
 	// These fixtures assert requests/results; dedicated SDK and binary tests own pacing.
 	args = append([]string{"--no-throttle"}, args...)
 	return runtimetest.Run(t, root, args, stdout, stderr)
-}
-
-func rawSectionText(t *testing.T, block map[string]any) string {
-	t.Helper()
-	text, ok := block["text"].(map[string]any)
-	if !ok {
-		t.Fatalf("section block text = %#v, want object", block["text"])
-	}
-	value, ok := text["text"].(string)
-	if !ok {
-		t.Fatalf("section text value = %#v, want string", text["text"])
-	}
-	return value
 }
 
 func workspaceConfig(tokenType config.TokenType) *config.Config {

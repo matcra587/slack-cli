@@ -2,7 +2,7 @@
 slug: send-msg
 title: "Send a markdown message and read ts/permalink from JSON"
 description: "Send a Slack channel message or DM with Slick, control link previews and metadata, and save the timestamp and permalink."
-when_to_use: "Before following the send msg workflow in slick."
+when_to_use: "You need to post to a channel or recipient and capture the message timestamp for follow-up."
 commands: ["slick message send"]
 aliases: ["send_msg"]
 ---
@@ -20,6 +20,7 @@ Goal: Post a message to a channel, user, or group DM and capture the Slack times
 
 *   One line: `--message <markdown>`.
 *   Multiline / generated: `--file -` (pipe stdin; real newlines, not `\n`).
+*   For code, tags, highlights, charts, tables, cards, layouts or progress updates, run `slick agent guide format-msg` before composing.
 *   Raw Block Kit: `--blocks` (required for real mentions and explicit `<url|label>` links).
 
 ### modifiers
@@ -70,8 +71,6 @@ Dry run: `data.message.ts == "dry-run"` or `data.scheduled_message_id == "Q-dry-
 ## Preconditions
 
 *   Empty or whitespace-only bodies reject locally, including file/stdin sources. Use raw `[]` only for an explicit existing-message block clear.
-
-*   Raw Block Kit supplies `blocks` without literal JSON notification text. Raw previews expose validated blocks, omitting unknown fields. Scheduled raw receipts include the submitted `data.blocks` plan with empty `data.text`. Markdown keeps readable source fallback; removing `--blocks` restores it.
 
 *   Channel and recipient inputs and stored alias values trim surrounding whitespace. Blank alias targets fail locally; they never fall back to another destination. Recipient order is preserved.
 

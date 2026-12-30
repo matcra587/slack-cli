@@ -1,8 +1,8 @@
 ---
 slug: send-dm
 title: "Send direct messages while handling token limits"
-description: "Send direct messages while handling token limits"
-when_to_use: "Before following the send dm workflow in slick."
+description: "Preview or send a Slack direct message or group DM with Slick and save the conversation ID."
+when_to_use: "The destination is one person or a group identified by user ID, alias or Slack profile email."
 commands: ["slick message send"]
 aliases: ["send_dm"]
 ---
@@ -27,6 +27,7 @@ This is → `send_msg` with `--user` instead of `--channel`. Same body shapes, s
 ### body
 
 *   Same as → `send_msg` (`--message` / `--file -` / `--blocks`).
+*   For code, tags, highlights, charts, tables, cards, layouts or progress updates, run `slick agent guide format-msg` before composing.
 
 ### modifiers
 
@@ -52,7 +53,7 @@ This is → `send_msg` with `--user` instead of `--channel`. Same body shapes, s
 
 ### Behavior
 
-*   `message send --user` opens the DM through Slack before posting; the returned `data.message.channel` is that opened conversation.
+*   In a `--dry-run` preview, `data.message.channel` identifies the intended recipients. Only a real send opens the DM and returns its conversation ID. Never use a preview as a delivery receipt.
 *   Email recipients route through Slack `users.lookupByEmail` first; `users_not_found` means the email isn't a Slack profile in this workspace.
 
 ## Save

@@ -35,15 +35,23 @@ parent otherwise stays an exact string. Replies require an explicit channel;
     | `-l`, `--unfurl-links` | `<BOOL>` | Enable or disable link previews |
     | `-A`, `--unfurl-media` | `<BOOL>` | Enable or disable media previews |
     | `-B`, `--broadcast` | | Also show the reply in the channel |
+    | `-G`, `--display` | `container`, `layout`, `carousel`, `task`, `plan` | Build a Slack block from JSON |
+    | `-g`, `--chart` | `pie`, `bar`, `line`, `area` | Plot JSON data |
+    | `-d`, `--table` | | Turn a JSON array of objects into a sortable table |
+    | `-C`, `--card` | | Turn a JSON object into a card |
+    | `-T`, `--title` | `<TITLE>` | Title for a chart, table, card or display |
+    | `-P`, `--page-size` | `<N>` | Show 1 to 100 rows per page with `--table` |
     | `-n`, `--dry-run` | | Preview without sending |
 
 --8<-- "includes/attribution-flags.md"
 
 Use exactly one body source: `--message` or `--file`; `--file -` reads stdin.
-Raw Block Kit omits notification text instead of posting the JSON source there.
+See [display blocks](message.md#display-blocks) for the JSON fields accepted by `--display`.
+For [charts, sortable tables and cards](message.md#charts-sortable-tables-and-cards),
+use the same JSON shortcuts as `message send`. Slick omits the JSON source from
+notification text for these shortcuts and raw Block Kit.
 Its dry-run preview contains validated `data.message.blocks` and omits `text`.
-Removing `--blocks`, or passing `--blocks=false`, restores Markdown and its
-readable fallback text. See [message source behavior](message.md#message-sources-and-raw-block-kit).
+With no formatting flags, Slick uses Markdown and its readable fallback text. See [message source behavior](message.md#message-sources-and-raw-block-kit).
 
 Use `--broadcast` to share the reply in the channel as well as the thread.
 See [delivery options](message.md#delivery-options) for the metadata format,

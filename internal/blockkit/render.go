@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	slackgo "github.com/slack-go/slack"
 )
@@ -14,49 +15,84 @@ var defaultStripReplacer = sync.OnceValue(func() *strings.Replacer {
 })
 
 func RenderMarkdown(blocks []Block) string {
+	return renderBlocks(blocks, false)
+}
+
+func RenderPlain(blocks []Block) string {
+	return renderBlocks(blocks, true)
+}
+
+func renderBlocks(blocks []Block, plain bool) string {
 	var b strings.Builder
+	writeText := func(text string) {
+		if plain {
+			text = stripMarkdown(text)
+		}
+		writeLine(&b, text)
+	}
 	for _, block := range blocks {
-		switch typed := block.(type) {
-		case *SectionBlock:
-			if typed.Text != nil {
-				writeLine(&b, typed.Text.Text)
+		switch typed := elementValue(block).(type) {
+		case HeaderBlock:
+			if typed.Text != nil && typed.Text.Text != "" {
+				title := typed.Text.Text
+				if !plain {
+					title = "# " + title
+				}
+				writeLine(&b, title)
 			}
+		case DividerBlock:
+			writeLine(&b, "---")
+		case ImageBlock:
+			alt := typed.AltText
+			if !plain && typed.ImageURL != "" {
+				alt = strings.NewReplacer("\\", "\\\\", "[", "\\[", "]", "\\]").Replace(alt)
+				alt = "![" + alt + "](" + typed.ImageURL + ")"
+			}
+			writeLine(&b, alt)
 		case SectionBlock:
 			if typed.Text != nil {
-				writeLine(&b, typed.Text.Text)
-			}
-		case *ContextBlock:
-			for _, element := range typed.ContextElements.Elements {
-				if text, ok := element.(*TextObject); ok {
-					writeLine(&b, text.Text)
-				}
+				writeText(typed.Text.Text)
 			}
 		case ContextBlock:
 			for _, element := range typed.ContextElements.Elements {
 				if text, ok := element.(*TextObject); ok {
-					writeLine(&b, text.Text)
+					writeText(text.Text)
 				}
 			}
-		case *TableBlock:
-			renderTable(&b, typed)
+		case slackgo.CardBlock, slackgo.DataTableBlock, slackgo.DataVisualizationBlock, slackgo.ContainerBlock, slackgo.LayoutBlock, slackgo.CarouselBlock, slackgo.TaskCardBlock, slackgo.PlanBlock, planBlock:
+			writeLine(&b, StaticBlockText(block))
 		case TableBlock:
-			renderTable(&b, &typed)
+			renderTable(writeText, &typed)
+		case RichTextBlock:
+			for _, element := range typed.Elements {
+				text := richTextElementToString(element)
+				if pre, ok := element.(*slackgo.RichTextPreformatted); ok && !plain {
+					fence := codeFence(text)
+					text = fence + pre.Language + "\n" + text + "\n" + fence
+				}
+				writeLine(&b, text)
+			}
 		}
 	}
 	return b.String()
 }
 
-func RenderPlain(blocks []Block) string {
-	return stripMarkdown(RenderMarkdown(blocks))
+func codeFence(code string) string {
+	width := 3
+	for line := range strings.Lines(code) {
+		line = strings.TrimLeft(line, " \t")
+		width = max(width, len(line)-len(strings.TrimLeft(line, "`"))+1)
+	}
+	return strings.Repeat("`", width)
 }
 
-func renderTable(b *strings.Builder, table *TableBlock) {
+func renderTable(writeText func(string), table *TableBlock) {
 	for _, row := range table.Rows {
 		cells := make([]string, 0, len(row))
 		for _, cell := range row {
 			cells = append(cells, tableCellPlain(cell))
 		}
-		writeLine(b, strings.Join(cells, "\t"))
+		writeText(strings.Join(cells, "\t"))
 	}
 }
 
@@ -79,14 +115,20 @@ func richTextElementToString(el slackgo.RichTextElement) string {
 		if body == "" {
 			return ""
 		}
-		return "> " + body
+		return "> " + strings.ReplaceAll(body, "\n", "\n> ")
 	case *slackgo.RichTextPreformatted:
 		return richTextSectionElementsToString(e.Elements)
 	case *slackgo.RichTextList:
 		var items []string
+		indent := strings.Repeat("  ", min(max(e.Indent, 0), 64))
 		for _, item := range e.Elements {
 			if text := richTextElementToString(item); text != "" {
-				items = append(items, "- "+text)
+				marker := "- "
+				if e.Style == slackgo.RTEListOrdered {
+					marker = strconv.Itoa(max(e.Offset, 0)+len(items)+1) + ". "
+				}
+				prefix := indent + marker
+				items = append(items, prefix+strings.ReplaceAll(text, "\n", "\n"+strings.Repeat(" ", len(prefix))))
 			}
 		}
 		return strings.Join(items, "\n")
@@ -98,6 +140,10 @@ func richTextSectionElementsToString(elems []slackgo.RichTextSectionElement) str
 	var b strings.Builder
 	for _, el := range elems {
 		switch e := el.(type) {
+		case *slackgo.RichTextSectionTagElement:
+			b.WriteString(e.Text)
+		case slackgo.RichTextSectionTagElement:
+			b.WriteString(e.Text)
 		case *slackgo.RichTextSectionTextElement:
 			b.WriteString(e.Text)
 		case *slackgo.RichTextSectionLinkElement:
@@ -108,6 +154,21 @@ func richTextSectionElementsToString(elems []slackgo.RichTextSectionElement) str
 			}
 		case *slackgo.RichTextSectionEmojiElement:
 			b.WriteString(":" + e.Name + ":")
+			if e.SkinTone >= 2 && e.SkinTone <= 6 {
+				b.WriteString(":skin-tone-" + strconv.Itoa(e.SkinTone) + ":")
+			}
+		case *slackgo.RichTextSectionDateElement:
+			if e.Fallback != nil && *e.Fallback != "" {
+				b.WriteString(*e.Fallback)
+			} else {
+				b.WriteString(time.Unix(int64(e.Timestamp), 0).UTC().Format(time.RFC3339))
+			}
+		case *slackgo.RichTextSectionUserGroupElement:
+			b.WriteString("<!subteam^" + e.UsergroupID + ">")
+		case *slackgo.RichTextSectionTeamElement:
+			b.WriteString("[team " + e.TeamID + "]")
+		case *slackgo.RichTextSectionColorElement:
+			b.WriteString(e.Value)
 		case *slackgo.RichTextSectionUserElement:
 			b.WriteString("<@" + e.UserID + ">")
 		case *slackgo.RichTextSectionChannelElement:
@@ -179,29 +240,84 @@ func stripMarkdown(s string) string {
 	return defaultStripReplacer().Replace(s)
 }
 
-func tableCellPlain(cell TableCell) string {
-	switch typed := cell.(type) {
-	case *slackgo.TableRichTextCell:
-		if typed != nil {
-			return RichTextPlain(&RichTextBlock{Elements: typed.Elements})
+func dataTablePlain(table *slackgo.DataTableBlock) string {
+	var b strings.Builder
+	writeLine(&b, table.Caption)
+	for _, row := range table.Rows {
+		cells := make([]string, 0, len(row))
+		for _, cell := range row {
+			cells = append(cells, tableCellPlain(cell))
 		}
+		writeLine(&b, strings.Join(cells, "\t"))
+	}
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
+func tableCellPlain(cell any) string {
+	switch typed := elementValue(cell).(type) {
+	case slackgo.DataTableRawTextCell:
+		return typed.Text
+	case slackgo.DataTableRawNumberCell:
+		return cmp.Or(typed.Text, strconv.FormatFloat(typed.Value, 'f', -1, 64))
+	case slackgo.DataTableRichTextCell:
+		return RichTextPlain(&RichTextBlock{Elements: typed.Elements})
 	case slackgo.TableRichTextCell:
-		return tableCellPlain(&typed)
-	case *slackgo.TableRawTextCell:
-		if typed != nil {
-			return typed.Text
-		}
+		return RichTextPlain(&RichTextBlock{Elements: typed.Elements})
 	case slackgo.TableRawTextCell:
 		return typed.Text
-	case *slackgo.TableRawNumberCell:
-		if typed != nil {
-			if typed.Text != "" {
-				return typed.Text
-			}
-			return strconv.FormatFloat(typed.Value, 'f', -1, 64)
-		}
 	case slackgo.TableRawNumberCell:
-		return tableCellPlain(&typed)
+		return cmp.Or(typed.Text, strconv.FormatFloat(typed.Value, 'f', -1, 64))
 	}
 	return ""
+}
+
+func StaticBlockText(block Block) string {
+	var b strings.Builder
+	switch v := elementValue(block).(type) {
+	case slackgo.ContainerBlock:
+		return containerPlain(v)
+	case slackgo.LayoutBlock:
+		return layoutPlain(v)
+	case slackgo.CarouselBlock:
+		return carouselPlain(v)
+	case slackgo.TaskCardBlock:
+		return taskPlain(v)
+	case slackgo.PlanBlock:
+		return planPlain(v)
+	case planBlock:
+		return planPlain(v.PlanBlock)
+	case slackgo.CardBlock:
+		if v.HeroImage != nil {
+			writeLine(&b, v.HeroImage.AltText)
+		}
+		for _, f := range []*slackgo.TextBlockObject{v.Title, v.Subtitle, v.Body, v.Subtext} {
+			if f != nil {
+				writeLine(&b, f.Text)
+			}
+		}
+	case slackgo.DataTableBlock:
+		return dataTablePlain(&v)
+	case slackgo.DataVisualizationBlock:
+		writeLine(&b, v.Title)
+		var series []slackgo.DataVisualizationDataSeries
+		switch chart := elementValue(v.Chart).(type) {
+		case slackgo.DataVisualizationPieChart:
+			for _, p := range chart.Segments {
+				writeLine(&b, p.Label+": "+strconv.FormatFloat(p.Value, 'f', -1, 64))
+			}
+		case slackgo.DataVisualizationBarChart:
+			series = chart.Series
+		case slackgo.DataVisualizationLineChart:
+			series = chart.Series
+		case slackgo.DataVisualizationAreaChart:
+			series = chart.Series
+		}
+		for _, group := range series {
+			writeLine(&b, group.Name)
+			for _, p := range group.Data {
+				writeLine(&b, p.Label+": "+strconv.FormatFloat(p.Value, 'f', -1, 64))
+			}
+		}
+	}
+	return strings.TrimSuffix(b.String(), "\n")
 }

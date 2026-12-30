@@ -76,6 +76,13 @@ func TestBinaryMessagingAttributionOverridesAndRemoval(t *testing.T) {
 									contexts = append(contexts, e.(map[string]any)["text"].(string))
 								}
 							}
+							if operation == "edit" {
+								if len(contexts) == 0 || !isEditTime(contexts[len(contexts)-1]) {
+									t.Error("missing edit time")
+								} else {
+									contexts = contexts[:len(contexts)-1]
+								}
+							}
 							want := *wantContext.Load()
 							if (want == "" && len(contexts) != 0) || (want != "" && (len(contexts) != 1 || contexts[0] != want)) {
 								t.Errorf("attribution context = %q, want %q", contexts, want)

@@ -173,7 +173,7 @@ func exportReportedPaths(t *testing.T, mode, stdout string) []string {
 func expectedSlickExportPaths() []string {
 	slugs := []string{
 		"auth-setup", "cache-metadata", "check-health", "cleanup-msgs", "config-prefs",
-		"core-contract", "delete-msg", "developer-review", "discover-destination", "edit-msg",
+		"core-contract", "delete-msg", "developer-review", "discover-destination", "edit-msg", "format-msg",
 		"inspect-schema", "lookup-user", "organize", "react", "read-history", "reply", "safe-mutation",
 		"schedule-msg", "search-msgs", "send-dm", "send-msg", "set-status", "upload-file",
 	}

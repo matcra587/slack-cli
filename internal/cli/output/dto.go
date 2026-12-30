@@ -224,7 +224,7 @@ func UserFromSlack(user slackgo.User) User {
 func SearchMessageFromSlack(message slackgo.SearchMessage) SearchMessage {
 	text := message.Text
 	if text == "" {
-		text = searchTextFromBlocks(message.Blocks)
+		text = textFromBlocks(message.Blocks)
 	}
 	return SearchMessage{
 		Channel: SearchChannel{
@@ -238,7 +238,7 @@ func SearchMessageFromSlack(message slackgo.SearchMessage) SearchMessage {
 	}
 }
 
-func searchTextFromBlocks(blocks slackgo.Blocks) string {
+func textFromBlocks(blocks slackgo.Blocks) string {
 	var parts []string
 	for _, block := range blocks.BlockSet {
 		switch b := block.(type) {
@@ -259,6 +259,14 @@ func searchTextFromBlocks(blocks slackgo.Blocks) string {
 			if text := strings.TrimSuffix(blockkit.RenderMarkdown([]blockkit.Block{b}), "\n"); text != "" {
 				parts = append(parts, text)
 			}
+		case *slackgo.ImageBlock:
+			if b.AltText != "" {
+				parts = append(parts, b.AltText)
+			}
+		case *slackgo.CardBlock, *slackgo.DataTableBlock, *slackgo.DataVisualizationBlock, *slackgo.ContainerBlock, *slackgo.LayoutBlock, *slackgo.CarouselBlock, *slackgo.TaskCardBlock, *slackgo.PlanBlock:
+			if text := blockkit.StaticBlockText(b); text != "" {
+				parts = append(parts, text)
+			}
 		case *slackgo.HeaderBlock:
 			if b.Text != nil && b.Text.Text != "" {
 				parts = append(parts, b.Text.Text)
@@ -267,6 +275,8 @@ func searchTextFromBlocks(blocks slackgo.Blocks) string {
 			for _, el := range b.ContextElements.Elements {
 				if t, ok := el.(*slackgo.TextBlockObject); ok && t.Text != "" {
 					parts = append(parts, t.Text)
+				} else if image, ok := el.(*slackgo.ImageBlockElement); ok && image.AltText != "" {
+					parts = append(parts, image.AltText)
 				}
 			}
 		case *slackgo.RichTextBlock:

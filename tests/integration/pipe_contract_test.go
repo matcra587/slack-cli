@@ -33,6 +33,7 @@ func TestPipeContractForMessageEditFileUploadAndHistory(t *testing.T) {
 	}{
 		{name: "send stdin", args: []string{"message", "send", "--channel", "C123", "--file", "-"}, stdin: "hello"},
 		{name: "send blocks stdin", args: []string{"message", "send", "--channel", "C123", "--file", "-", "--blocks"}, stdin: `[{"type":"section","text":{"type":"mrkdwn","text":"hello"}}]`},
+		{name: "send preformatted blocks stdin", args: []string{"message", "send", "--channel", "C123", "--file", "-", "--blocks"}, stdin: `[{"type":"rich_text","elements":[{"type":"rich_text_preformatted","elements":[{"type":"text","text":"curl "},{"type":"link","url":"https://example.org"}]}]}]`},
 		{name: "edit stdin", args: []string{"message", "edit", "--channel", "C123", "--timestamp", "1746284582.123456", "--file", "-"}, stdin: "updated"},
 		{name: "edit blocks stdin", args: []string{"message", "edit", "--channel", "C123", "--timestamp", "1746284582.123456", "--file", "-", "--blocks"}, stdin: `[{"type":"section","text":{"type":"mrkdwn","text":"updated"}}]`},
 		{name: "file upload stdin", args: []string{"file", "upload", "--channel", "C123", "--file", "-", "--filename", "stdin.txt"}, stdin: "artifact"},
@@ -292,4 +293,29 @@ func exitCode(err error) int {
 		return exitErr.ExitCode()
 	}
 	return -1
+}
+
+func TestPipeContractRejectsInvalidPreformatted(t *testing.T) {
+	binary := buildSlackBinary(t)
+	configPath := writePipeConfig(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request to %s", r.URL.Path)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer server.Close()
+	for name, children := range map[string]string{
+		"empty":        "[]",
+		"mention":      `[{"type":"user","user_id":"U123"}]`,
+		"missing text": `[{"type":"text"}]`,
+		"invalid link": `[{"type":"link","text":"URL"}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			input := `[{"type":"rich_text","elements":[{"type":"rich_text_preformatted","elements":` + children + `}]}]`
+			stdout, stderr, err := runSlackBinary(t, binary, configPath, server.URL, input,
+				"message", "send", "--channel", "C123", "--file", "-", "--blocks")
+			if err == nil || exitCode(err) != 4 || stderr != "" || !strings.Contains(stdout, "validation_error") || !strings.Contains(stdout, "rich_text_preformatted") {
+				t.Fatalf("expected preformatted validation error, got %v, stdout=%q, stderr=%q", err, stdout, stderr)
+			}
+		})
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/matcra587/slack-cli/internal/blockkit"
+	slackgo "github.com/slack-go/slack"
 )
 
 func TestFromMarkdownConvertsParagraphToSection(t *testing.T) {
@@ -70,6 +71,156 @@ func TestFromMarkdownPreservesParagraphLineBreaks(t *testing.T) {
 	}
 }
 
+func TestFromMarkdownConvertsFencedCode(t *testing.T) {
+	input := "Before\n\n```go\ttitle=demo\n\n\tif x < y && z > 0 {  \n\t\t// <!channel>\n\t}\n\n```\n~~~\r\n  echo hi  \r\n~~~\r\nAfter"
+	blocks, err := blockkit.FromMarkdown(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blocks) != 4 {
+		t.Fatalf("block count = %d, want 4", len(blocks))
+	}
+	for i, want := range []struct{ language, text string }{
+		{"go", "\n\tif x < y && z > 0 {  \n\t\t// <!channel>\n\t}\n"},
+		{"", "  echo hi  "},
+	} {
+		block, ok := blocks[i+1].(*blockkit.RichTextBlock)
+		if !ok || block.Type != slackgo.MBTRichText || len(block.Elements) != 1 {
+			t.Fatalf("block %d = %#v, want one rich text element", i+1, blocks[i+1])
+		}
+		pre, ok := block.Elements[0].(*slackgo.RichTextPreformatted)
+		if !ok || pre.Type != slackgo.RTEPreformatted || pre.Language != want.language || len(pre.Elements) != 1 {
+			t.Fatalf("element = %#v, want preformatted %q", block.Elements[0], want.language)
+		}
+		code, ok := pre.Elements[0].(*slackgo.RichTextSectionTextElement)
+		if !ok || code.Text != want.text {
+			t.Errorf("code = %#v, want %q", pre.Elements[0], want.text)
+		}
+	}
+}
+
+func TestFromMarkdownPreservesEmptyFenceOnly(t *testing.T) {
+	input := "```go\n```"
+	blocks, err := blockkit.FromMarkdown(input)
+	if err != nil || len(blocks) != 1 {
+		t.Fatalf("blocks = %v, err = %v", blocks, err)
+	}
+	section, ok := blocks[0].(*blockkit.SectionBlock)
+	if !ok || section.Text.Text != input {
+		t.Fatalf("block = %#v, want original fence", blocks[0])
+	}
+}
+
+func TestFromMarkdownSkipsEmptyFences(t *testing.T) {
+	blocks, err := blockkit.FromMarkdown("```go\n```\n~~~\n \t\n~~~\nAfter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blocks) != 1 {
+		t.Fatalf("block count = %d, want 1", len(blocks))
+	}
+}
+
+func TestFromMarkdownNativeBlocks(t *testing.T) {
+	blocks, err := blockkit.FromMarkdown("# **Release** & notes\n\n---\n\n3. **First**\n   - [x] `<@U123>`\n4. Next\n\n> _Before_\n> [after](https://example.test) :wave: <!here>\n\n![Graph](https://example.test/chart.png)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire, err := json.Marshal(blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"type":"header"`, `"text":"Release \u0026 notes"`, `"type":"divider"`,
+		`"style":"ordered","indent":0,"border":0,"offset":2`,
+		`"style":"bullet","indent":1`, `"style":"ordered","indent":0,"border":0,"offset":3`,
+		`"text":"First","style":{"bold":true}`, `"text":"[x] "`, `"style":{"code":true}`,
+		`"type":"rich_text_quote"`, `"style":{"italic":true}`,
+		`"url":"https://example.test"`, `"name":"wave"`, `"text":" \u003c!here\u003e"`,
+		`"type":"image"`, `"alt_text":"Graph"`,
+	} {
+		if !strings.Contains(string(wire), want) {
+			t.Errorf("missing %s in %s", want, wire)
+		}
+	}
+}
+
+func TestFromMarkdownRichInlineLiterals(t *testing.T) {
+	const input = "> *bold* and ~~old~~ at 12:34:56 `&amp; :wave: <@U123>`\n> [bad](file:///x) \\:wave: <!channel>"
+	blocks, err := blockkit.FromMarkdown(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire, err := json.Marshal(blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{`"type":"emoji"`, `"type":"link"`, `"type":"broadcast"`, `"type":"user"`} {
+		if strings.Contains(string(wire), forbidden) {
+			t.Errorf("unexpected %s in %s", forbidden, wire)
+		}
+	}
+	for _, want := range []string{`"style":{"bold":true}`, `"style":{"strike":true}`, `"style":{"code":true}`} {
+		if !strings.Contains(string(wire), want) {
+			t.Errorf("missing %s in %s", want, wire)
+		}
+	}
+	quote := blocks[0].(*blockkit.RichTextBlock).Elements[0].(*slackgo.RichTextQuote)
+	var text strings.Builder
+	for _, element := range quote.Elements {
+		text.WriteString(element.(*slackgo.RichTextSectionTextElement).Text)
+	}
+	if got, want := text.String(), "bold and old at 12:34:56 &amp; :wave: <@U123>\n[bad](file:///x) :wave: <!channel>"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestFromMarkdownLongNativeFallbacks(t *testing.T) {
+	for _, input := range []string{"# " + strings.Repeat("x", 3001), "![a](https://example.test/" + strings.Repeat("x", 3000) + ")"} {
+		blocks, err := blockkit.FromMarkdown(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.TrimSpace(blockkit.RenderPlain(blocks)); got != strings.TrimPrefix(input, "# ") {
+			t.Errorf("lost long fallback text")
+		}
+	}
+}
+
+func TestFromMarkdownResumesNestedLists(t *testing.T) {
+	blocks, err := blockkit.FromMarkdown("- first\n\n  7. one\n     - nested\n  8. two\n- second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lists := blocks[0].(*blockkit.RichTextBlock).Elements
+	want := [][2]int{{0, 0}, {1, 6}, {2, 0}, {1, 7}, {0, 0}}
+	if len(lists) != len(want) {
+		t.Fatalf("lists = %#v", lists)
+	}
+	for i, element := range lists {
+		list := element.(*slackgo.RichTextList)
+		if got := ([2]int{list.Indent, list.Offset}); got != want[i] {
+			t.Errorf("list %d indent and offset = %v, want %v", i, got, want[i])
+		}
+	}
+}
+
+func TestFromMarkdownNativeFallbacks(t *testing.T) {
+	for _, input := range []string{
+		"# " + strings.Repeat("x", 151), "![a](http://example.test/a)", "![](https://example.test/a)",
+		"![a](https://localhost/a)", "![a](https://user@example.test/a)", "See ![a](https://example.test/a)",
+		"> > nested", "- > nested", "0. zero",
+		"![a](https://127.0.0.1/x)", "![a](https://host.internal/x)", "![a](https://host.localhost/x)",
+		"![a](https://example.test:999/x)",
+		"![" + strings.Repeat("a", 2001) + "](https://example.test/x)",
+	} {
+		blocks, err := blockkit.FromMarkdown(input)
+		if err != nil || len(blocks) != 1 || blocks[0].BlockType() != slackgo.MBTSection {
+			t.Errorf("%q: got %#v, %v", input, blocks, err)
+		}
+	}
+}
+
 func TestFromMarkdownPreservesUnsupportedBlockSourceFallback(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -77,23 +228,9 @@ func TestFromMarkdownPreservesUnsupportedBlockSourceFallback(t *testing.T) {
 		want  string
 	}{
 		{
-			name:  "list",
-			input: "- alpha\n- beta\n",
-			want:  "- alpha\n- beta",
-		},
-		{
-			// Markdown blockquote — `>` is escaped to `&gt;` on the wire.
-			// Verified live against Slack: the UI decodes `&gt;` before
-			// mrkdwn parsing, so the blockquote still renders visually.
-			// No user-visible regression.
-			name:  "blockquote",
-			input: "> quoted\n> source\n",
-			want:  "&gt; quoted\n&gt; source",
-		},
-		{
-			name:  "fenced code",
-			input: "```sh\necho hello\n```\n",
-			want:  "```sh\necho hello\n```",
+			name:  "quote with nested list",
+			input: "> - alpha\n> - beta",
+			want:  "&gt; - alpha\n&gt; - beta",
 		},
 		{
 			// Raw HTML in user input — angle brackets are escaped, so Slack

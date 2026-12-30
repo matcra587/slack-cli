@@ -19,6 +19,10 @@ also needs `users:read.email`. These requirements apply to scheduled sends too.
 
 ## message send
 
+Use Markdown for everyday messages. Run
+`slick agent guide format-msg --section Decide --output=human` to compare formats
+and see what input each one needs.
+
 === "Channel"
 
     Send to a channel by ID, name, or alias; `--file -` reads the body from stdin, and `--dry-run` previews without sending:
@@ -73,6 +77,12 @@ effect. Message text has no filename. Use `file upload --filename` for attachmen
     | `-M`, `--metadata-file` | `<FILE>` | Event metadata JSON file or `-` for stdin. Immediate sends only. |
     | `-l`, `--unfurl-links` | `<BOOL>` | Enable or disable link previews |
     | `-A`, `--unfurl-media` | `<BOOL>` | Enable or disable media previews |
+    | `-G`, `--display` | `container`, `layout`, `carousel`, `task`, `plan` | Build a Slack block from JSON |
+    | `-g`, `--chart` | `pie`, `bar`, `line`, `area` | Plot JSON data |
+    | `-d`, `--table` | | Turn a JSON array of objects into a sortable table |
+    | `-C`, `--card` | | Turn a JSON object into a card |
+    | `-T`, `--title` | `<TITLE>` | Title for a chart, table, card or display |
+    | `-P`, `--page-size` | `<N>` | Show 1 to 100 rows per page with `--table` |
     | `-s`, `--schedule` | `<WHEN>` | Schedule for future send: RFC3339, Go duration, or Unix seconds |
     | `-n`, `--dry-run` | | Preview without sending |
 
@@ -148,12 +158,102 @@ ignores its metadata, the receipt includes `metadata_ignored` or `invalid_metada
 `data.warnings` or on stderr in human mode. Use the returned timestamp to
 verify the post before taking further action.
 
+### Charts, sortable tables and cards
+
+Use one of `--chart`, `--table` or `--card` with `message send`, scheduled sends,
+`message edit` or `reply`. Supply JSON with `--message`, `--file path` or `--file -`
+for stdin. Use `--dry-run --output=json` to inspect the generated blocks.
+
+=== "Chart"
+
+    ```sh
+    printf '%s\n' '{"Passed":42,"Failed":3,"Skipped":5}' |
+      slick message send --channel C1234567890 --chart pie --title "Checks" --file -
+    ```
+
+    Replace `pie` with `bar`, `line` or `area` to plot the same data.
+    Pie charts take up to 12 positive numbers. The other charts accept
+    up to 20 categories and support zero and negative numbers.
+    Use a title of up to 50 characters and labels of up to 20.
+
+    For multiple series in a bar, line or area chart, give each row a unique
+    `label` string and the same 1 to 12 numeric fields. Keep series names
+    within 20 characters. Save this example as `runs.json`.
+
+    ```json
+    [
+      {"label":"Mon","Passed":40,"Failed":4},
+      {"label":"Tue","Passed":42,"Failed":3}
+    ]
+    ```
+
+    ```sh
+    slick message send --channel C1234567890 --chart line --title "Daily checks" --file runs.json
+    ```
+
+=== "Sortable table"
+
+    ```sh
+    printf '%s\n' '[{"Suite":"Unit","Passed":12},{"Suite":"Smoke","Passed":6}]' |
+      slick message send --channel C1234567890 --table --title "Checks" --page-size 5 --file -
+    ```
+
+    The first row sets column order. Every row must have the same fields
+    and types. Numbers sort numerically. Strings and booleans display as
+    text. Use up to 200 rows and 20 columns.
+
+=== "Card"
+
+    ```sh
+    slick message send --channel C1234567890 --card --title "Build ready" \
+      --message '{"body":"All checks passed.","subtext":"Ready for review"}'
+    ```
+
+    Put the title in the JSON or use `--title` once. The fields `title` and
+    `subtitle` accept up to 150 characters each. The fields `body` and
+    `subtext` accept up to 200 each. Text is literal. For an image, include
+    an HTTPS `image_url` and an `alt_text` description. Include at least a
+    title, body or image.
+
+Slick checks the contents even when a file ends in `.json`. YAML syntax,
+duplicate keys, nested values, `null`, extra documents and numbers that
+would lose precision fail locally with exit 4. Slick never posts the JSON
+source as notification text. Use `--blocks` separately for raw Block Kit.
+
+### Display blocks
+
+Use `--display` with `message send`, scheduled sends, `message edit` or `reply`. Supply one JSON document with `--message`, `--file` or `--file -`. Choose one display format per message.
+
+| Display | JSON input | Usage |
+| --- | --- | --- |
+| `--display container --title Build` | `{"Build":"Passed"}` | Pack up to 10 labelled fields in a collapsible section. |
+| `--display layout --title Build` | `[{"Build":"Passed","Tests":"42"}]` | Arrange 1 to 5 rows of 1 to 3 labelled fields. Use up to two cells per row in narrow threads. Slack stacks cells on mobile. |
+| `--display carousel` | `[{"title":"Build"},{"title":"Tests"}]` | Show 1 to 10 cards. Use the same fields as `--card` inside each object. |
+| `--display task` | `{"title":"Build","status":"complete"}` | Show a task with a title and status. Optional fields include `id`, `details` and `output`. |
+| `--display plan --title Checks` | `[{"title":"Build","status":"complete"}]` | Show 1 to 50 tasks under one title. Use stable, unique `id` values when reordering tasks. |
+
+Use `in_progress`, `complete` or `error` for task status. To update progress, supply the full updated JSON to `message edit` with the original channel and timestamp. If you omit task IDs, Slick assigns them by position.
+
+Use nonblank strings for labels and values. Slick preserves field order.
+For a layout, a multiline value becomes a list under its label. For example,
+this row puts packages and timings in separate columns.
+
+```json
+[{"Packages":"Linux 24\nmacOS 12\nWindows 12","Times":"Unit 3m\nBuild 45s"}]
+```
+
+Preview the file before posting.
+
+```sh
+slick message send --channel C123 --display container --title Build --file container.json --dry-run --output=json
+```
+
 ### Message sources and raw Block Kit
 
 Use exactly one body source: `--message` for an argument, or `--file` for a
 file path. `--file -` reads stdin. Files and stdin are limited to 4 MiB.
 Paths support `~` and environment variables.
-Removing `--blocks`, or passing `--blocks=false`, restores Markdown input.
+With no formatting flags, Slick reads the body as Markdown.
 Empty or whitespace-only bodies fail locally, including file and stdin input.
 They do not clear an existing message. Use an explicit raw `[]` to clear blocks.
 
@@ -165,34 +265,53 @@ Markdown input keeps the source as fallback text with Slack control characters e
 Raw dry runs show the validated plan in `data.message.blocks`, with no invented
 `data.message.text`. Scheduled raw sends and previews show submitted blocks in
 `data.blocks` and leave `data.text` empty; these are planned content, not a copy
-returned by Slack. Unknown JSON fields are omitted from that plan. A scheduled
-preview keeps `scheduled_message_id` equal to `Q-dry-run`.
+returned by Slack. Some block types reject unknown fields. Check the preview
+for any omitted fields. A scheduled preview keeps `scheduled_message_id` equal to `Q-dry-run`.
 
 An empty raw array clears an existing message's blocks without replacing its
 fallback text. It cannot create a new message without any blocks. Invalid input
 and missing files fail before authentication or Slack requests.
 
+For full control, use `--blocks` for a [card](https://docs.slack.dev/reference/block-kit/blocks/card-block/),
+a [sortable data table](https://docs.slack.dev/reference/block-kit/blocks/data-table-block/),
+or a [pie, bar, line or area chart](https://docs.slack.dev/reference/block-kit/blocks/data-visualization-block/).
+Slick supports display content only. Card actions and table action cells fail
+validation. Preview a card before sending it by running
+
+```sh
+slick message send --channel C1234567890 --blocks --dry-run --output=json --message '[
+  {"type":"card","title":{"type":"plain_text","text":"Build ready"}}
+]'
+```
+
 ### Markdown handling
 
-Markdown converts to Block Kit before posting:
+Slick converts Markdown to native Slack blocks automatically.
 
-*   **Paragraphs** and **headings** render as `section` blocks with mrkdwn
-    text. (Headings do not become Slack `header` blocks — slick treats them
-    as section text so Slack renders them inline with the rest of the
-    message.)
-*   **Inline links and styles** in paragraphs and headings convert to Slack's
+*   **Headings** become plain-text headers up to 150 characters. Longer
+    headings fall back to text. A horizontal rule creates a divider.
+*   **Lists and quotes** become rich text. Nested lists retain their indentation
+    and ordered lists resume numbering after a nested list.
+*   **Images** on their own line in a separate paragraph become image blocks
+    when they have alt text and an HTTPS URL with a domain name. Slick does
+    not check whether Slack can fetch the image.
+*   **Paragraphs** use sections. Inline links and styles convert to Slack's
     syntax: `[label](https://example.com)` becomes a clickable named link,
     `**bold**` becomes `*bold*`, and `~~old~~` becomes `~old~`. Existing
     Slack markers such as `*bold*` and `_italic_` stay unchanged. Inline code
     stays literal. Named links accept HTTP, HTTPS and mailto destinations;
     unsupported or relative targets stay readable text.
-*   **Tables** render as native Block Kit `table` blocks. Slick preserves inline
-    code, named links and URL labels. A message can include one table with
+*   **Tables** use `:---`, `:---:` and `---:` for left, center and right
+    alignment. Cells support bold, italic, strikethrough, inline code, emoji
+    and named links. A message can include one `table` block with
     up to 10,000 characters across its cells. Raw tables support `rich_text`,
     `raw_text` and `raw_number` cells.
-*   **Unsupported block-level constructs** — lists, blockquotes, fenced
-    code, raw HTML — are preserved as readable `section` blocks rather
-    than dropped.
+*   **Fenced code** in a top-level Markdown block becomes a native Slack
+    [code block](https://docs.slack.dev/reference/block-kit/block-elements/rich-text-preformatted-element/).
+    Add a language after the opening fence, such as `~~~python`, to request
+    syntax highlighting. Backtick fences also work. Slick preserves indentation
+    and treats the code as literal text.
+*   **Raw HTML and unsupported nesting** stay readable as source text.
 *   **User content is escaped.** Generated sections, notification fallback text
     and attribution pass through
     [`slack-go/slackutilsx.EscapeMessage`](https://pkg.go.dev/github.com/slack-go/slack/slackutilsx#EscapeMessage)
@@ -203,8 +322,8 @@ Markdown converts to Block Kit before posting:
     and attribution. Use `[label](https://example.com)` for a clickable link.
 
 !!! tip "Sending intentional mentions / links"
-    The escape applies to *every* `< > &` in Markdown source, including
-    sentinels you typed on purpose. To deliberately ping a user, channel,
+    Slick escapes `< > &` in generated sections and notification text.
+    To deliberately ping a user, channel,
     or user-group, bypass the Markdown converter with `--blocks` and use
     Slack's wire syntax inside your JSON:
 
@@ -350,10 +469,19 @@ supporting terminals.
 
 ## message edit
 
-JSON and compact edit results use the SDK-returned text, including an empty
-string. They do
-not substitute the requested text. The SDK represents an omitted response text
-field as empty too. JSON and compact dry runs show the requested text instead.
+Slack hides its native edit label when a message uses blocks. Slick adds a
+visible **Edited** time to Markdown, raw Block Kit and visual edits. Slack
+shows the time in each reader's time zone, with UTC as a fallback. The time
+comes from Slick when it prepares the update. For Slack's recorded edit time,
+read `edited.ts` in history.
+
+Leave room for the footer by using up to 49 content blocks. Attribution
+shares that footer. `--no-attribution` keeps the edit time visible.
+Passing `--blocks --message '[]'` clears all blocks, including the footer.
+
+JSON and compact previews show the proposed blocks. The live edit receipt
+uses the text Slack returns, which can be empty. Read the message in history
+to verify its saved blocks.
 
 Edit your own message. The Slack API permits edits only to messages your token
 identity sent. Configured channel aliases resolve in previews and real edits.
@@ -377,6 +505,12 @@ slick message edit --channel C1234567890 --timestamp 1746284582.123456 --message
     | `-m`, `--message` | `<TEXT>` | Message body |
     | `-f`, `--file` | `<FILE>` | Read message body from file or `-` for stdin |
     | `-b`, `--blocks` | | Treat message source as raw Block Kit JSON |
+    | `-G`, `--display` | `container`, `layout`, `carousel`, `task`, `plan` | Build a Slack block from JSON |
+    | `-g`, `--chart` | `pie`, `bar`, `line`, `area` | Plot JSON data |
+    | `-d`, `--table` | | Turn a JSON array of objects into a sortable table |
+    | `-C`, `--card` | | Turn a JSON object into a card |
+    | `-T`, `--title` | `<TITLE>` | Title for a chart, table, card or display |
+    | `-P`, `--page-size` | `<N>` | Show 1 to 100 rows per page with `--table` |
     | `-n`, `--dry-run` | | Preview without mutating |
 
 --8<-- "includes/attribution-flags.md"
@@ -395,10 +529,12 @@ slick message edit --channel C1234567890 --timestamp 1746284582.123456 \
 ```
 
 The edit sends an explicit empty blocks array and leaves text, attachments,
-and metadata out of the request. `--no-attribution` prevents an attribution
-block from being added. A dry-run JSON or compact preview shows `blocks: []`
-without inventing replacement text. Removing `--blocks` returns to Markdown
-input.
+and metadata out of the request. Clearing blocks also clears the edit time and
+attribution. A JSON or compact preview shows `blocks: []` and omits the text.
+
+To edit a chart, use its original data or the blocks from
+[`history list`](history.md#history-list). Slack's raw API response can
+contain generated `preview_images`, which Slick rejects as input.
 
 === "Human"
 

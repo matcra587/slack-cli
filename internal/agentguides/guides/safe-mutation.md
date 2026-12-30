@@ -44,6 +44,8 @@ This is not a command — it's the discipline that wraps the mutating workflows.
 
 ### Behavior
 
+*   Exit `8` means Slick could not write the result. The Slack change may have succeeded. Before retrying, use `history list` to check the saved content. For a reply, pass `--thread <parent-ts> --since <reply-ts> --until <reply-ts> --inclusive`. Use the exact same reply timestamp twice. Skip the retry if the change is present.
+
 *   Rate limits map to exit code `3` + structured `rate_limit` errors. When `errors[0].retry_after_seconds` is present, wait at least that long. When it is absent, stop or use a bounded backoff policy; keep retry attempts bounded.
 *   `chat.postMessage` has same-channel limits. Separate CLI processes do NOT share proactive throttle state, so shell fanout can still hit `rate_limit` even with conservative single-process pacing.
 

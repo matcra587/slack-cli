@@ -71,6 +71,16 @@ func TestGuideAuthSetupOAuth(t *testing.T) {
 	}
 }
 
+func TestGuideMessageFormatting(t *testing.T) {
+	for _, workflow := range []string{"send-msg", "send-dm", "reply", "edit-msg", "schedule-msg"} {
+		requireFragments(t, workflow, agenthelp.GetGuideSection(workflow), "slick agent guide format-msg")
+	}
+	requireFragments(t, "format-msg", agenthelp.GetGuideSection("format-msg"),
+		"--chart", "--table", "--page-size", "--card", "--display", "--blocks", "```python",
+		"--dry-run --output=json", "data.message.blocks", "data.blocks", "data.messages[].blocks",
+	)
+}
+
 func TestGuideAuthSetupRefusesRawTokenArgv(t *testing.T) {
 	guide := agenthelp.GetGuideSection("auth_setup")
 	requireFragments(t, "auth_setup", guide,
@@ -189,6 +199,7 @@ func TestGuideSetStatusInvariants(t *testing.T) {
 func TestGuideEditMsgInvariants(t *testing.T) {
 	guide := agenthelp.GetGuideSection("edit_msg")
 	requireFragments(t, "edit_msg", guide,
+		"block_mismatch",
 		"data.message.channel",
 		"data.message.ts",
 		"data.message.text",

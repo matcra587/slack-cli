@@ -21,11 +21,11 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 		Use:   "reply",
 		Short: "Reply to a Slack thread",
 		Args:  cobra.NoArgs,
-		Example: `  # Reply to a thread with a message
-  $ slick reply --channel <channel-id> --parent <parent-message-ts> --message <markdown> --output=json
+		Example: `  # Reply in the thread
+  $ slick reply --channel C123 --parent 1746284582.123456 --message "Tests passed"
 
-  # Reply to a thread from stdin
-  $ printf '%s\n' "$reply" | slick reply --channel <channel-id> --parent <parent-message-ts> --file - --output=json`,
+  # Preview a table in the reply
+  $ slick reply --channel C123 --parent 1746284582.123456 --table --title Results --file tests.json --dry-run --output=json`,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runThreadReply(cmd, runtime, src, cliruntime.DryRun(cmd))
@@ -33,10 +33,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	}
 	replyCmd.Flags().StringP("channel", "c", "", "Channel ID or configured alias")
 	replyCmd.Flags().StringP("parent", "p", "", "Parent message timestamp")
-	replyCmd.Flags().StringVarP(&src.Message, "message", "m", "", "Message body")
-	replyCmd.Flags().StringVarP(&src.File, "file", "f", "", "Read message body from file or - for stdin")
-	replyCmd.Flags().BoolVarP(&src.Blocks, "blocks", "b", false, "Treat message source as raw Block Kit JSON")
-	replyCmd.MarkFlagsMutuallyExclusive("message", "file")
+	src.RegisterFlags(replyCmd)
 	climessage.RegisterPostFlags(replyCmd)
 	replyCmd.Flags().BoolP("broadcast", "B", false, "Also show this reply in the channel")
 	cliruntime.RegisterAttributionFlags(replyCmd)
@@ -64,15 +61,11 @@ func runThreadReply(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src cli
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
-	content, err := climessage.ReadMessageSource(runtime.Stdin, src)
+	content, blocks, err := src.Compose(cmd, runtime.Stdin, attribution)
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
-	blocks, err := climessage.ComposeBlocks(content, src.Blocks, attribution)
-	if err != nil {
-		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
-	}
-	if src.Blocks && len(blocks) == 0 {
+	if src.Structured() && len(blocks) == 0 {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("new messages require at least one block"))
 	}
 
@@ -86,7 +79,7 @@ func runThreadReply(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src cli
 			Text:     cliutil.StringPtr(strings.TrimSpace(content)),
 			ThreadTS: cliutil.StringPtr(parent),
 		}
-		if src.Blocks {
+		if src.Structured() {
 			result.Message.Text = nil
 			result.Message.Blocks = &slackgo.Blocks{BlockSet: blocks}
 		}
@@ -100,7 +93,7 @@ func runThreadReply(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src cli
 		if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}
-		options = append(options, climessage.MessageOptions(content, blocks, src.Blocks)...)
+		options = append(options, climessage.MessageOptions(content, blocks, src.Structured())...)
 		options = append(options, slackgo.MsgOptionTS(parent))
 		respChannel, ts, sent, err := climessage.Post(cmd, client, channel, options, &result)
 		if err != nil {

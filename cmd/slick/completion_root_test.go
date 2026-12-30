@@ -158,6 +158,29 @@ func TestCompletionGeneratorAnnotatesCommonSlackFlags(t *testing.T) {
 	}
 }
 
+func TestMessageShortcutCompletions(t *testing.T) {
+	gen := clicompletion.Generator(NewRootCommand())
+	for _, path := range []string{"message send", "message edit", "reply"} {
+		t.Run(path, func(t *testing.T) {
+			cmd := completionSub(t, gen.Subs, strings.Fields(path)...)
+			assertCompletionSpec(t, cmd.Specs, "display", func(spec complete.Spec) bool {
+				return spec.ShortFlag == "G" && spec.HasArg && !spec.CommaList && slices.Equal(spec.Values, []string{"container", "layout", "carousel", "task", "plan"})
+			})
+			assertCompletionSpec(t, cmd.Specs, "chart", func(spec complete.Spec) bool {
+				return spec.HasArg && !spec.CommaList && slices.Equal(spec.Values, []string{"pie", "bar", "line", "area"})
+			})
+			for _, name := range []string{"card", "table", "title", "page-size"} {
+				assertCompletionSpec(t, cmd.Specs, name, func(spec complete.Spec) bool {
+					return spec.HasArg == (name == "title" || name == "page-size")
+				})
+			}
+			assertCompletionSpec(t, cmd.Specs, "file", func(spec complete.Spec) bool {
+				return spec.ValueHint == complete.HintFile
+			})
+		})
+	}
+}
+
 func TestOAuthCompletionMatchesOfflineScopesAndPresets(t *testing.T) {
 	gen := clicompletion.Generator(NewRootCommand())
 	login := completionSub(t, gen.Subs, "auth", "login")

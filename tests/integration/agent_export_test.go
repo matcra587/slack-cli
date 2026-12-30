@@ -5,6 +5,7 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,7 +16,21 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/matcra587/slack-cli/internal/agentguides"
 )
+
+func expectedGuideExports(t *testing.T) []string {
+	t.Helper()
+	names, err := fs.Glob(agentguides.Files(), "*.md")
+	if err != nil || len(names) == 0 {
+		t.Fatalf("read embedded guides: %v", err)
+	}
+	for i, name := range names {
+		names[i] = "slick-" + strings.TrimSuffix(name, ".md") + "/SKILL.md"
+	}
+	return names
+}
 
 func TestBinaryAgentExportLifecycle(t *testing.T) {
 	binary := buildSlackBinary(t)
@@ -77,13 +92,13 @@ func TestBinaryAgentExportLifecycle(t *testing.T) {
 					}
 				} else {
 					data := decodeAgentExportData(t, preview, mode)
-					if !data.DryRun || len(data.Paths) != 23 {
+					if !data.DryRun || !slices.Equal(data.Paths, expectedGuideExports(t)) {
 						t.Fatal("incomplete preview")
 					}
 				}
 				out := run(0, base...)
 				paths := binaryExportPaths(t, out, mode)
-				if len(paths) != 23 || paths[0] != "slick-auth-setup/SKILL.md" || paths[1] != "slick-cache-metadata/SKILL.md" {
+				if !slices.Equal(paths, expectedGuideExports(t)) {
 					t.Fatal("export missing known artifacts")
 				}
 				for _, rel := range paths {
@@ -247,7 +262,7 @@ func TestBinaryAgentExportResultFailurePreservesArtifacts(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if count != 23 {
+			if count != len(expectedGuideExports(t)) {
 				t.Fatalf("result failure lost exported artifacts: %d", count)
 			}
 		})

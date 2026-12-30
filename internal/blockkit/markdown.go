@@ -1,9 +1,9 @@
 package blockkit
 
 import (
-	"html"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	slackgo "github.com/slack-go/slack"
 	"github.com/slack-go/slack/slackutilsx"
@@ -13,7 +13,6 @@ import (
 	extast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
-	"github.com/yuin/goldmark/util"
 )
 
 var defaultParser = sync.OnceValue(func() parser.Parser {
@@ -26,6 +25,7 @@ var defaultParser = sync.OnceValue(func() parser.Parser {
 // HTTP, HTTPS or mailto destinations; raw Slack mention/link sentinels remain
 // escaped. Existing single-delimiter Slack formatting is preserved.
 //
+// Fenced code becomes literal rich text with an optional language.
 // Unsupported block-level Markdown preserves readable escaped source. Raw
 // --blocks JSON bypasses this conversion; its caller owns formatting/escaping.
 func FromMarkdown(markdown string) ([]Block, error) {
@@ -33,44 +33,122 @@ func FromMarkdown(markdown string) ([]Block, error) {
 	doc := defaultParser().Parse(text.NewReader(source))
 
 	var blocks []Block
+	var emptyFence bool
 	for node := doc.FirstChild(); node != nil; node = node.NextSibling() {
-		switch node.Kind() {
-		case ast.KindParagraph:
+		switch n := node.(type) {
+		case *ast.Heading:
+			title := strings.TrimSpace(strings.ReplaceAll(plainInline(n, source), "\n", " "))
+			if title != "" && utf8.RuneCountInString(title) <= maxHeaderText {
+				blocks = append(blocks, slackgo.NewHeaderBlock(PlainText(title)))
+				continue
+			}
+			if title != "" {
+				blocks = append(blocks, markdownFallback(n, source))
+			}
+		case *ast.Paragraph:
+			if image, ok := node.FirstChild().(*ast.Image); ok && image.NextSibling() == nil {
+				if block := markdownImage(image, source); block != nil {
+					blocks = append(blocks, block)
+					continue
+				}
+				blocks = append(blocks, markdownFallback(n, source))
+				continue
+			}
 			content := strings.TrimSpace(markdownInline(node, source))
 			if content != "" {
 				blocks = append(blocks, slackgo.NewSectionBlock(MarkdownText(content), nil, nil))
 			}
-		case ast.KindHeading:
-			content := strings.TrimSpace(markdownInline(node, source))
-			if content != "" {
-				blocks = append(blocks, slackgo.NewSectionBlock(MarkdownText(content), nil, nil))
+		case *ast.ThematicBreak:
+			blocks = append(blocks, slackgo.NewDividerBlock())
+		case *ast.List, *ast.Blockquote:
+			if block := markdownContainer(node, source); block != nil {
+				blocks = append(blocks, block)
+				continue
 			}
-		case ast.KindLinkReferenceDefinition:
+			if block := sourceFallback(node, source); block != nil {
+				blocks = append(blocks, block)
+			}
+		case *ast.LinkReferenceDefinition:
 			continue
-		case extast.KindTable:
-			table := tableFromNode(node, source)
+		case *ast.FencedCodeBlock:
+			code := fencedCodeBlock(n, source)
+			if code == nil {
+				emptyFence = true
+				continue
+			}
+			blocks = append(blocks, code)
+		case *extast.Table:
+			table := tableFromNode(n, source)
 			if len(table.Rows) > 0 {
 				blocks = append(blocks, table)
 			}
 		default:
-			content := strings.TrimSpace(sourceFromNode(node, source))
-			if content == "" {
-				content = strings.TrimSpace(textFromNode(node, source))
-			}
-			if content != "" {
-				blocks = append(blocks, slackgo.NewSectionBlock(MarkdownText(slackutilsx.EscapeMessage(content)), nil, nil))
+			if block := sourceFallback(node, source); block != nil {
+				blocks = append(blocks, block)
 			}
 		}
 	}
 
+	if len(blocks) == 0 && emptyFence {
+		content := slackutilsx.EscapeMessage(strings.TrimSpace(markdown))
+		blocks = append(blocks, slackgo.NewSectionBlock(MarkdownText(content), nil, nil))
+	}
 	if err := ValidateBlocks(blocks); err != nil {
 		return nil, err
 	}
 	return blocks, nil
 }
 
-func tableFromNode(table ast.Node, source []byte) TableBlock {
+func markdownFallback(node ast.Node, source []byte) Block {
+	content := strings.TrimSpace(markdownInline(node, source))
+	if utf8.RuneCountInString(content) > maxSectionText {
+		literal := strings.TrimSpace(string(node.Lines().Value(source)))
+		return slackgo.NewRichTextBlock("", slackgo.NewRichTextSection(slackgo.NewRichTextSectionTextElement(literal, nil)))
+	}
+	return slackgo.NewSectionBlock(MarkdownText(content), nil, nil)
+}
+
+func sourceFallback(node ast.Node, source []byte) Block {
+	content := strings.TrimSpace(sourceFromNode(node, source))
+	if content == "" {
+		content = strings.TrimSpace(textFromNode(node, source))
+	}
+	if content == "" {
+		return nil
+	}
+	return slackgo.NewSectionBlock(MarkdownText(slackutilsx.EscapeMessage(content)), nil, nil)
+}
+
+func fencedCodeBlock(node *ast.FencedCodeBlock, source []byte) *RichTextBlock {
+	code := string(node.Lines().Value(source))
+	code = strings.TrimSuffix(strings.ReplaceAll(code, "\r\n", "\n"), "\n")
+	if strings.TrimSpace(code) == "" {
+		return nil
+	}
+	pre := &slackgo.RichTextPreformatted{
+		Type:     slackgo.RTEPreformatted,
+		Elements: []slackgo.RichTextSectionElement{slackgo.NewRichTextSectionTextElement(code, nil)},
+	}
+	if node.Info != nil {
+		for language := range strings.FieldsSeq(string(node.Info.Segment.Value(source))) {
+			pre.Language = language
+			break
+		}
+	}
+	return slackgo.NewRichTextBlock("", pre)
+}
+
+func tableFromNode(table *extast.Table, source []byte) TableBlock {
 	block := slackgo.NewTableBlock("")
+	for i, alignment := range table.Alignments {
+		if alignment == extast.AlignNone {
+			continue
+		}
+		for len(block.ColumnSettings) <= i {
+			block.ColumnSettings = append(block.ColumnSettings, slackgo.ColumnSetting{Align: slackgo.ColumnAlignmentLeft})
+		}
+		block.ColumnSettings[i].Align = slackgo.ColumnAlignment(alignment.String())
+	}
 	for node := table.FirstChild(); node != nil; node = node.NextSibling() {
 		switch node.Kind() {
 		case extast.KindTableHeader:
@@ -98,43 +176,7 @@ func tableRowFromNode(row ast.Node, source []byte) []slackgo.TableCell {
 }
 
 func tableCell(cell ast.Node, source []byte) TableCell {
-	var elements []slackgo.RichTextSectionElement
-	var plain strings.Builder
-	flush := func() {
-		if plain.Len() > 0 {
-			elements = append(elements, slackgo.NewRichTextSectionTextElement(plain.String(), nil))
-			plain.Reset()
-		}
-	}
-	_ = ast.Walk(cell, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
-		}
-		switch node := n.(type) {
-		case *ast.Link:
-			label := textFromNode(node, source)
-			dest := html.UnescapeString(string(util.UnescapePunctuations(node.Destination)))
-			if target := linkTarget(dest); target != "" {
-				flush()
-				elements = append(elements, slackgo.NewRichTextSectionLinkElement(target, label, nil))
-			} else {
-				plain.WriteString("[" + label + "](" + dest + ")")
-			}
-			return ast.WalkSkipChildren, nil
-		case *ast.AutoLink:
-			label := string(node.Label(source))
-			if target := linkTarget(string(node.URL(source))); target != "" {
-				flush()
-				elements = append(elements, slackgo.NewRichTextSectionLinkElement(target, label, nil))
-			} else {
-				plain.WriteString(label)
-			}
-		default:
-			writeLeaf(&plain, n, source)
-		}
-		return ast.WalkContinue, nil
-	})
-	flush()
+	elements := richInline(cell, source)
 	if len(elements) == 0 {
 		return RichTextCell("")
 	}
@@ -150,21 +192,8 @@ func sourceFromNode(node ast.Node, source []byte) string {
 		return ""
 	}
 
-	stop := maxSegmentStop(node)
-	if fenced, ok := node.(*ast.FencedCodeBlock); ok {
-		if fenced.Info != nil && fenced.Info.Segment.Start >= 0 {
-			start = lineStart(fenced.Info.Segment.Start, source)
-		} else {
-			start = previousLineStart(lineStart(start, source), source)
-		}
-		stop = fencedCodeStop(stop, source)
-	} else {
-		start = lineStart(start, source)
-		stop = segmentLineEnd(stop, source)
-	}
-	if stop > len(source) {
-		stop = len(source)
-	}
+	start = lineStart(start, source)
+	stop := min(segmentLineEnd(maxSegmentStop(node), source), len(source))
 	if stop <= start {
 		return ""
 	}
@@ -179,30 +208,6 @@ func lineStart(pos int, source []byte) int {
 		pos--
 	}
 	return pos
-}
-
-func previousLineStart(pos int, source []byte) int {
-	if pos <= 0 {
-		return 0
-	}
-	pos--
-	for pos > 0 && source[pos-1] != '\n' {
-		pos--
-	}
-	return pos
-}
-
-func fencedCodeStop(stop int, source []byte) int {
-	stop = segmentLineEnd(stop, source)
-	if stop >= len(source) {
-		return stop
-	}
-	lineEnd := extendLineStop(stop, source)
-	line := strings.TrimSpace(string(source[stop:lineEnd]))
-	if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
-		return lineEnd
-	}
-	return stop
 }
 
 func minSegmentStart(node ast.Node) int {

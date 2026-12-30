@@ -2,7 +2,7 @@
 slug: reply
 title: "Reply to a message thread by parent timestamp"
 description: "Reply in a Slack thread by parent timestamp with Slick. Choose whether to broadcast to the channel or include previews and metadata."
-when_to_use: "Before following the reply workflow in slick."
+when_to_use: "The response belongs in an existing thread and you have the parent timestamp."
 commands: ["slick reply"]
 ---
 
@@ -18,6 +18,7 @@ Goal: Post a threaded reply to a parent message, returning the new `ts` and the 
 
 *   One line: `--message <markdown>`
 *   Multiline or generated: pipe to `--file -`
+*   For code, tags, highlights, charts, tables, cards, layouts or progress updates, run `slick agent guide format-msg` before composing.
 *   Raw Block Kit: `--blocks` (required for real mentions / explicit `<url|label>` links)
 
 ### Delivery
@@ -63,8 +64,6 @@ Goal: Post a threaded reply to a parent message, returning the new `ts` and the 
 ## Preconditions
 
 *   Empty or whitespace-only bodies reject locally, including file/stdin sources. Use raw `[]` only for an explicit existing-message block clear.
-
-*   Raw Block Kit supplies `blocks` without literal JSON notification text. Raw previews expose validated blocks, omitting unknown fields. Scheduled raw receipts include the submitted `data.blocks` plan with empty `data.text`. Markdown keeps readable source fallback; removing `--blocks` restores it.
 
 *   `--parent` is the parent message timestamp, not a permalink or a search-result index.
 *   The parent must still exist; a deleted parent breaks the thread.

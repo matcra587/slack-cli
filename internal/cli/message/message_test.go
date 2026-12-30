@@ -502,8 +502,8 @@ func TestMessageSendHelpDocumentsScheduledDMEmailTargets(t *testing.T) {
 		t.Fatalf("stderr = %q, want empty", stderr)
 	}
 	for _, want := range []string{
-		"User ID, alias, or Slack-profile email for DM target",
-		"slick message send --user <user-id-or-slack-profile-email> --message <markdown> --schedule 90m --output=json",
+		"DM a user by ID, alias or email",
+		"slick message send --user dev@example.com --message \"Ready for review\" --schedule 90m",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Fatalf("help output missing %q\nstdout=%s", want, stdout)
@@ -597,10 +597,6 @@ func TestMessageSendCommandPreservesUnsupportedMarkdownSourceFallback(t *testing
 		"",
 		"> quoted",
 		"",
-		"```sh",
-		"echo hello",
-		"```",
-		"",
 		"<details>",
 		"<summary>Deploy</summary>",
 		"</details>",
@@ -612,24 +608,17 @@ func TestMessageSendCommandPreservesUnsupportedMarkdownSourceFallback(t *testing
 			if err := json.Unmarshal([]byte(req.Form.Get("blocks")), &blocks); err != nil {
 				t.Fatalf("blocks form value is not JSON: %v", err)
 			}
-			got := make([]string, 0, len(blocks))
-			for _, block := range blocks {
-				if block["type"] == "section" {
-					got = append(got, rawSectionText(t, block))
+			if len(blocks) != 3 {
+				t.Fatalf("blocks = %#v", blocks)
+			}
+			for i, want := range []string{"rich_text_list", "rich_text_quote"} {
+				elements, ok := blocks[i]["elements"].([]any)
+				if !ok || len(elements) != 1 || elements[0].(map[string]any)["type"] != want {
+					t.Fatalf("expected %s, got %#v", want, blocks[i])
 				}
 			}
-			// `&`, `<`, and `>` are escaped through slackutilsx.EscapeMessage
-			// before reaching Slack so user content cannot inject mention or
-			// link sentinels. See internal/blockkit/markdown.go::FromMarkdown.
-			for _, want := range []string{
-				"- alpha\n- beta",
-				"&gt; quoted",
-				"```sh\necho hello\n```",
-				"&lt;details&gt;\n&lt;summary&gt;Deploy&lt;/summary&gt;\n&lt;/details&gt;",
-			} {
-				if !containsString(got, want) {
-					t.Fatalf("section texts = %#v, want source-preserving fallback %q", got, want)
-				}
+			if got := rawSectionText(t, blocks[2]); got != "&lt;details&gt;\n&lt;summary&gt;Deploy&lt;/summary&gt;\n&lt;/details&gt;" {
+				t.Fatalf("fallback = %q", got)
 			}
 			return testutil.JSONResponse(`{"ok":true,"channel":"C123","ts":"1746284582.123456","message":{"type":"message","text":"fallback","ts":"1746284582.123456"}}`)
 		},
@@ -1076,6 +1065,9 @@ func TestOutboundBlockLimits(t *testing.T) {
 		{"raw cells", `[{"type":"table","rows":[[{"type":"raw_text","text":"count"},{"type":"raw_number","value":0}]]}]`, true},
 		{"missing number", `[{"type":"table","rows":[[{"type":"raw_number"}]]}]`, false},
 		{"remote file", `[{"type":"file","external_id":"report","source":"remote"}]`, false},
+		{"empty tag color", `[{"type":"rich_text","elements":[{"type":"rich_text_section","elements":[{"type":"tag","text":"OK","color":""}]}]}]`, false},
+		{"null tag color", `[{"type":"rich_text","elements":[{"type":"rich_text_section","elements":[{"type":"tag","text":"OK","color":null}]}]}]`, false},
+		{"default tag color", `[{"type":"rich_text","elements":[{"type":"rich_text_section","elements":[{"type":"tag","text":"OK"}]}]}]`, true},
 		{"message mention", `[{"type":"rich_text","elements":[{"type":"rich_text_section","elements":[{"type":"message_mention","channel_id":"C123"}]}]}]`, false},
 		{"context image", `[{"type":"context","elements":[{"type":"image","image_url":"https://example.test"}]}]`, false},
 		{"hosted image", `[{"type":"context","elements":[{"type":"image","slack_file":{"id":"F123"},"alt_text":"report"}]}]`, true},

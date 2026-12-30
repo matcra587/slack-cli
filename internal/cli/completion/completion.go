@@ -14,6 +14,7 @@ import (
 	"github.com/gechr/clib/complete"
 	"github.com/gechr/x/shell"
 	"github.com/matcra587/slack-cli/internal/agenthelp"
+	"github.com/matcra587/slack-cli/internal/blockkit"
 	slackcache "github.com/matcra587/slack-cli/internal/cache"
 	clicache "github.com/matcra587/slack-cli/internal/cli/cache"
 	cliconfig "github.com/matcra587/slack-cli/internal/cli/config"
@@ -449,28 +450,14 @@ func extendAttributionFlags(cmd *cobra.Command) {
 func extendMessageFlags(root *cobra.Command) {
 	send := commandPath(root, "message", "send")
 	extendSlackMessageInputFlags(send)
-	extendSlackTargetFlags(send)
-	extendFileHint(send, "file")
-	extendFileHint(send, "metadata-file")
 	extendFileNameHint(send)
-	extendDryRunFlag(send)
-	extendAttributionFlags(send)
-
-	edit := commandPath(root, "message", "edit")
-	extendSlackTargetFlags(edit)
-	extendTimestampFlag(edit, "timestamp")
-	extendSlackMessageInputFlags(edit)
-	extendFileHint(edit, "file")
-	extendDryRunFlag(edit)
-	extendAttributionFlags(edit)
+	extendSlackMessageInputFlags(commandPath(root, "message", "edit"))
 
 	deleteCmd := commandPath(root, "message", "delete")
 	extendSlackTargetFlags(deleteCmd)
 	extendTimestampFlag(deleteCmd, "timestamp")
 	extendDryRunFlag(deleteCmd)
 	extendForceFlag(deleteCmd)
-
-	cobracli.Extend(flag(send, "schedule"), cobracli.FlagExtra{Placeholder: "WHEN", Terse: "schedule"})
 
 	scheduledList := commandPath(root, "message", "scheduled", "list")
 	extendChannelFlag(scheduledList, "channel")
@@ -495,14 +482,7 @@ func extendHistoryFlags(root *cobra.Command) {
 }
 
 func extendReplyFlags(root *cobra.Command) {
-	cmd := commandPath(root, "reply")
-	extendChannelFlag(cmd, "channel")
-	extendTimestampFlag(cmd, "parent")
-	extendSlackMessageInputFlags(cmd)
-	extendFileHint(cmd, "file")
-	extendFileHint(cmd, "metadata-file")
-	extendDryRunFlag(cmd)
-	extendAttributionFlags(cmd)
+	extendSlackMessageInputFlags(commandPath(root, "reply"))
 }
 
 func extendReactFlags(root *cobra.Command) {
@@ -731,7 +711,31 @@ func extendSlackTargetFlags(cmd *cobra.Command) {
 }
 
 func extendSlackMessageInputFlags(cmd *cobra.Command) {
-	cobracli.Extend(flag(cmd, "message"), cobracli.FlagExtra{Placeholder: "TEXT", Terse: "message"})
+	cobracli.Extend(flag(cmd, "channel"), cobracli.FlagExtra{Group: "Message", Complete: "predictor=channel", Placeholder: "CHANNEL", Terse: "channel"})
+	cobracli.Extend(flag(cmd, "user"), cobracli.FlagExtra{Group: "Message", Complete: "predictor=user", Placeholder: "USER", Terse: "user"})
+	for _, name := range []string{"timestamp", "parent"} {
+		cobracli.Extend(flag(cmd, name), cobracli.FlagExtra{Group: "Message", Placeholder: "TS", Terse: name})
+	}
+	cobracli.Extend(flag(cmd, "message"), cobracli.FlagExtra{Group: "Message", Placeholder: "TEXT", Terse: "message"})
+	cobracli.Extend(flag(cmd, "file"), cobracli.FlagExtra{Group: "Message", Hint: complete.HintFile, Placeholder: "FILE", Terse: "file"})
+
+	cobracli.Extend(flag(cmd, "blocks"), cobracli.FlagExtra{Group: "Format", Terse: "raw blocks"})
+	displays := blockkit.DisplayTypes()
+	cobracli.Extend(flag(cmd, "display"), cobracli.FlagExtra{Group: "Format", Complete: "values=" + strings.Join(displays, " "), Enum: displays, Placeholder: "TYPE", Terse: "display type"})
+	kinds := blockkit.ChartTypes()
+	cobracli.Extend(flag(cmd, "chart"), cobracli.FlagExtra{Group: "Format", Complete: "values=" + strings.Join(kinds, " "), Enum: kinds, Placeholder: "TYPE", Terse: "chart type"})
+	cobracli.Extend(flag(cmd, "table"), cobracli.FlagExtra{Group: "Format", Terse: "sortable table"})
+	cobracli.Extend(flag(cmd, "card"), cobracli.FlagExtra{Group: "Format", Terse: "display card"})
+	cobracli.Extend(flag(cmd, "title"), cobracli.FlagExtra{Group: "Format", Placeholder: "TITLE", Terse: "display title"})
+	cobracli.Extend(flag(cmd, "page-size"), cobracli.FlagExtra{Group: "Format", Placeholder: "N", Terse: "table rows per page"})
+
+	cobracli.Extend(flag(cmd, "schedule"), cobracli.FlagExtra{Group: "Delivery", Placeholder: "WHEN", Terse: "schedule"})
+	cobracli.Extend(flag(cmd, "metadata-file"), cobracli.FlagExtra{Group: "Delivery", Hint: complete.HintFile, Placeholder: "FILE", Terse: "event metadata"})
+	for _, name := range []string{"unfurl-links", "unfurl-media", "broadcast"} {
+		cobracli.Extend(flag(cmd, name), cobracli.FlagExtra{Group: "Delivery"})
+	}
+	extendDryRunFlag(cmd)
+	extendAttributionFlags(cmd)
 }
 
 func extendChannelFlag(cmd *cobra.Command, name string) {

@@ -16,6 +16,7 @@ import (
 	"github.com/matcra587/slack-cli/internal/cli/runtime/runtimetest"
 	"github.com/matcra587/slack-cli/internal/config"
 	"github.com/matcra587/slack-cli/internal/testutil"
+	slackgo "github.com/slack-go/slack"
 )
 
 func TestMain(m *testing.M) {
@@ -274,7 +275,7 @@ func TestFileUploadCommandRejectsMalformedBlockComment(t *testing.T) {
 	}
 }
 
-func TestFileUploadCommandPreservesUnsupportedMarkdownSourceFallbackInComment(t *testing.T) {
+func TestFileUploadCommandConvertsMarkdownListInComment(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/auth.test":
@@ -287,12 +288,27 @@ func TestFileUploadCommandPreservesUnsupportedMarkdownSourceFallbackInComment(t 
 			_, _ = io.ReadAll(r.Body)
 			w.WriteHeader(http.StatusOK)
 		case "/api/files.completeUploadExternal":
-			var blocks []map[string]any
+			var blocks []slackgo.RichTextBlock
 			if err := json.Unmarshal([]byte(r.FormValue("blocks")), &blocks); err != nil {
-				t.Fatalf("blocks form value is not JSON: %v", err)
+				t.Fatal(err)
 			}
-			if got := rawSectionText(t, blocks[0]); got != "- artifact\n- report" {
-				t.Fatalf("block text = %q, want source-preserving list", got)
+			if len(blocks) != 1 || len(blocks[0].Elements) != 1 {
+				t.Fatalf("blocks = %#v", blocks)
+			}
+			list, ok := blocks[0].Elements[0].(*slackgo.RichTextList)
+			if !ok || list.Style != slackgo.RTEListBullet || len(list.Elements) != 2 {
+				t.Fatalf("list = %#v", blocks[0].Elements)
+			}
+			for i, want := range []string{"artifact", "report"} {
+				section, ok := list.Elements[i].(*slackgo.RichTextSection)
+				if !ok || len(section.Elements) != 1 {
+					t.Fatalf("item = %#v", list.Elements[i])
+				}
+				text, ok := section.Elements[0].(*slackgo.RichTextSectionTextElement)
+				if !ok || text.Text != want {
+					t.Fatalf("expected %q, got %#v", want, section.Elements)
+				}
+
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"ok":true,"files":[{"id":"F123","name":"stdin.txt","size":11,"permalink":"https://example.slack.com/files/F123"}]}`))
@@ -378,19 +394,6 @@ func fileUploadServer(t *testing.T, titles ...string) *httptest.Server {
 	}))
 	t.Cleanup(s.Close)
 	return s
-}
-
-func rawSectionText(t *testing.T, block map[string]any) string {
-	t.Helper()
-	text, ok := block["text"].(map[string]any)
-	if !ok {
-		t.Fatalf("section block text = %#v, want object", block["text"])
-	}
-	value, ok := text["text"].(string)
-	if !ok {
-		t.Fatalf("section text value = %#v, want string", text["text"])
-	}
-	return value
 }
 
 func executeTestRoot(t *testing.T, cfg *config.Config, baseURL, stdin string, args []string) (string, string, error) {

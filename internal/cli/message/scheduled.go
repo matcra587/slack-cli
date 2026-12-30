@@ -207,15 +207,11 @@ func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
 
-	content, err := ReadMessageSource(runtime.Stdin, src)
+	content, blocks, err := src.Compose(cmd, runtime.Stdin, attribution)
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
-	blocks, err := ComposeBlocks(content, src.Blocks, attribution)
-	if err != nil {
-		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
-	}
-	if src.Blocks && len(blocks) == 0 {
+	if src.Structured() && len(blocks) == 0 {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("new messages require at least one block"))
 	}
 	data := ScheduledSendData{
@@ -227,7 +223,7 @@ func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 		Attribution:        AttributionData{Enabled: attribution.Enabled, Label: attribution.Label},
 		DryRun:             dryRun,
 	}
-	if src.Blocks {
+	if src.Structured() {
 		data.Text = ""
 		data.Blocks = &slackgo.Blocks{BlockSet: blocks}
 	}
@@ -249,7 +245,7 @@ func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 	} else if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), fmt.Errorf("check scheduled message scopes: %w", err), ""))
 	}
-	respChannel, scheduledID, err := client.ScheduleMessageContext(cmd.Context(), target.Channel, strconv.FormatInt(postAt.Unix(), 10), append(MessageOptions(content, blocks, src.Blocks), options...)...)
+	respChannel, scheduledID, err := client.ScheduleMessageContext(cmd.Context(), target.Channel, strconv.FormatInt(postAt.Unix(), 10), append(MessageOptions(content, blocks, src.Structured()), options...)...)
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), fmt.Errorf("schedule message: %w", err), ""))
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/matcra587/slack-cli/internal/config"
 	"github.com/matcra587/slack-cli/internal/testutil"
+	slackgo "github.com/slack-go/slack"
 )
 
 func TestMessageEditCommandUpdatesOwnedMessage(t *testing.T) {
@@ -75,7 +76,7 @@ func TestMessageEditCommandRejectsMalformedBlockInput(t *testing.T) {
 	}
 }
 
-func TestMessageEditCommandPreservesUnsupportedMarkdownSourceFallback(t *testing.T) {
+func TestMessageEditCommandConvertsMarkdownList(t *testing.T) {
 	server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
 		"auth.test": func(testutil.SlackRequest) testutil.SlackResponse {
 			return testutil.JSONResponse(`{"ok":true,"user_id":"U123","team_id":"T123"}`)
@@ -84,12 +85,31 @@ func TestMessageEditCommandPreservesUnsupportedMarkdownSourceFallback(t *testing
 			return testutil.JSONResponse(`{"ok":true,"messages":[{"type":"message","user":"U123","text":"old","ts":"1746284582.123456"}]}`)
 		},
 		"chat.update": func(req testutil.SlackRequest) testutil.SlackResponse {
-			var blocks []map[string]any
+			var blocks slackgo.Blocks
 			if err := json.Unmarshal([]byte(req.Form.Get("blocks")), &blocks); err != nil {
-				t.Fatalf("blocks form value is not JSON: %v", err)
+				t.Fatal(err)
 			}
-			if got := rawSectionText(t, blocks[0]); got != "```text\nfixed\n```" {
-				t.Fatalf("block text = %q, want source-preserving fenced code", got)
+			if len(blocks.BlockSet) != 2 || blocks.BlockSet[1].BlockType() != slackgo.MBTContext {
+				t.Fatalf("blocks = %#v", blocks)
+			}
+			body, ok := blocks.BlockSet[0].(*slackgo.RichTextBlock)
+			if !ok || len(body.Elements) != 1 {
+				t.Fatalf("body = %#v", body)
+			}
+			list, ok := body.Elements[0].(*slackgo.RichTextList)
+			if !ok || list.Style != slackgo.RTEListBullet || len(list.Elements) != 2 {
+				t.Fatalf("list = %#v", body.Elements)
+			}
+			for i, want := range []string{"fixed", "verified"} {
+				section, ok := list.Elements[i].(*slackgo.RichTextSection)
+				if !ok || len(section.Elements) != 1 {
+					t.Fatalf("item = %#v", list.Elements[i])
+				}
+				text, ok := section.Elements[0].(*slackgo.RichTextSectionTextElement)
+				if !ok || text.Text != want {
+					t.Fatalf("expected %q, got %#v", want, section.Elements)
+				}
+
 			}
 			return testutil.JSONResponse(`{"ok":true,"channel":"C123","ts":"1746284582.123456","message":{"type":"message","user":"U123","text":"fixed","ts":"1746284582.123456"}}`)
 		},
@@ -97,7 +117,7 @@ func TestMessageEditCommandPreservesUnsupportedMarkdownSourceFallback(t *testing
 
 	_, stderr, err := executeTestRoot(t, workspaceConfig(config.TokenTypeBot), server.BaseURL(),
 		"",
-		[]string{"message", "edit", "--channel", "C123", "--timestamp", "1746284582.123456", "--message", "```text\nfixed\n```\n"},
+		[]string{"message", "edit", "--channel", "C123", "--timestamp", "1746284582.123456", "--message", "- fixed\n- verified\n"},
 	)
 	if err != nil {
 		t.Fatalf("Execute returned error: %v\nstderr=%s", err, stderr)

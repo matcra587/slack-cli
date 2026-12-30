@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -26,17 +27,19 @@ const (
 	maxTableText    = 10000
 )
 
-// DecodeBlocks rejects missing or lossy table numbers before sending SDK blocks.
+// DecodeBlocks checks fields that would otherwise be lost during SDK decoding.
 func DecodeBlocks(input []byte) ([]Block, error) {
 	var parsed slackgo.Blocks
 	if err := json.Unmarshal(input, &parsed); err != nil {
 		return nil, errors.New("blocks contain invalid or unsupported Block Kit JSON")
 	}
 	for _, block := range parsed.BlockSet {
-		if _, ok := block.(*TableBlock); !ok {
+		switch block.(type) {
+		case *RichTextBlock, *TableBlock, *slackgo.CardBlock, *slackgo.DataTableBlock, *slackgo.DataVisualizationBlock, *slackgo.ContainerBlock, *slackgo.LayoutBlock, *slackgo.CarouselBlock, *slackgo.TaskCardBlock, *slackgo.PlanBlock:
+		default:
 			continue
 		}
-		if err := checkNumberCells(input); err != nil {
+		if err := checkBlockInput(input, parsed.BlockSet); err != nil {
 			return nil, err
 		}
 		break
@@ -44,30 +47,66 @@ func DecodeBlocks(input []byte) ([]Block, error) {
 	if parsed.BlockSet == nil {
 		return []Block{}, nil
 	}
+
+	for i, b := range parsed.BlockSet {
+		if p, ok := b.(*slackgo.PlanBlock); ok && p != nil {
+			parsed.BlockSet[i] = &planBlock{*p}
+		}
+	}
 	return parsed.BlockSet, nil
 }
 
-func checkNumberCells(input []byte) error {
-	var raw []struct {
-		Rows [][]struct {
+func checkBlockInput(input []byte, blocks []Block) error {
+	var source []json.RawMessage
+	if err := json.Unmarshal(input, &source); err != nil {
+		return err
+	}
+	if len(source) != len(blocks) {
+		return errors.New("invalid Block Kit block count")
+	}
+	for i, block := range blocks {
+		switch block.(type) {
+		case *RichTextBlock, *TableBlock, *slackgo.LayoutBlock, *slackgo.DataTableBlock:
+			var value any
+			if err := json.Unmarshal(source[i], &value); err != nil {
+				return fmt.Errorf("block %d invalid rich text input", i)
+			}
+			if err := checkTagInput(i, value); err != nil {
+				return err
+			}
+		}
+		var err error
+		if table, ok := block.(*TableBlock); ok {
+			err = checkTableInput(source[i], table)
+		} else {
+			err = checkDisplayInput(i, source[i], block)
+		}
+		if err != nil {
+			return fmt.Errorf("block %d: %w", i, err)
+		}
+	}
+	return nil
+}
+
+func checkTableInput(input json.RawMessage, parsed *TableBlock) error {
+	var table struct {
+		ColumnSettings json.RawMessage `json:"column_settings"`
+		Rows           [][]struct {
 			Type  string
 			Value *json.Number
 		}
 	}
-	if err := json.Unmarshal(input, &raw); err != nil {
+	if err := json.Unmarshal(input, &table); err != nil {
 		return errors.New("invalid table cells")
 	}
-	for i, b := range raw {
-		for _, row := range b.Rows {
-			for _, cell := range row {
-				if cell.Type != "raw_number" {
-					continue
-				}
-				if cell.Value == nil {
-					return fmt.Errorf("block %d raw_number value is required", i)
-				}
-				if !preservesTableNumber(*cell.Value) {
-					return fmt.Errorf("block %d raw_number value would lose precision", i)
+	if err := checkColumnSettings(table.ColumnSettings, parsed); err != nil {
+		return err
+	}
+	for _, row := range table.Rows {
+		for _, cell := range row {
+			if cell.Type == "raw_number" {
+				if err := checkNumber("raw_number", cell.Value); err != nil {
+					return err
 				}
 			}
 		}
@@ -75,9 +114,19 @@ func checkNumberCells(input []byte) error {
 	return nil
 }
 
+func checkNumber(label string, value *json.Number) error {
+	if value == nil {
+		return fmt.Errorf("%s value is required", label)
+	}
+	if !preservesNumber(*value) {
+		return fmt.Errorf("%s value would lose precision", label)
+	}
+	return nil
+}
+
 // Compare decimal values after the SDK's float64 round trip. Slack can
 // receive 0.10 as 0.1, but an order number must never be rounded.
-func preservesTableNumber(number json.Number) bool {
+func preservesNumber(number json.Number) bool {
 	value, err := number.Float64()
 	if err != nil {
 		return false
@@ -120,6 +169,7 @@ func ValidateBlocks(blocks []Block) error {
 	}
 	var markdown int
 	var table bool
+	var display displayLimits
 	for i, block := range blocks {
 		value := elementValue(block)
 		if value == nil {
@@ -170,8 +220,12 @@ func ValidateBlocks(blocks []Block) error {
 			if err := validateTable(i, &b); err != nil {
 				return err
 			}
+		case slackgo.CardBlock, slackgo.DataTableBlock, slackgo.DataVisualizationBlock, slackgo.ContainerBlock, slackgo.LayoutBlock, slackgo.CarouselBlock, slackgo.TaskCardBlock, slackgo.PlanBlock, planBlock:
+			if err := display.validate(i, b); err != nil {
+				return err
+			}
 		case RichTextBlock:
-			if err := validateMentions(i, b.Elements); err != nil {
+			if err := validateRichTextElements(i, b.Elements); err != nil {
 				return err
 			}
 		default:
@@ -224,23 +278,100 @@ func validateImage(index int, url string, file *slackgo.SlackFileObject, alt str
 	return nil
 }
 
-func validateMentions(index int, elements []slackgo.RichTextElement) error {
+// TagColors returns Slack's supported rich text tag colors.
+func TagColors() []string {
+	return []string{
+		string(slackgo.RichTextTagColorGray),
+		string(slackgo.RichTextTagColorBrown),
+		string(slackgo.RichTextTagColorPurple),
+		string(slackgo.RichTextTagColorIndigo),
+		string(slackgo.RichTextTagColorBlue),
+		string(slackgo.RichTextTagColorGreen),
+		string(slackgo.RichTextTagColorYellow),
+		string(slackgo.RichTextTagColorOrange),
+		string(slackgo.RichTextTagColorRed),
+	}
+}
+
+// The SDK maps omitted, null and empty colors to the same Go value.
+// Only an omitted color requests Slack's default.
+func checkTagInput(index int, value any) error {
+	switch v := value.(type) {
+	case []any:
+		for _, item := range v {
+			if err := checkTagInput(index, item); err != nil {
+				return err
+			}
+		}
+	case map[string]any:
+		if v["type"] == "tag" {
+			text, _ := v["text"].(string)
+			color, ok := v["color"].(string)
+			if _, present := v["color"]; present && (!ok || color == "") {
+				return fmt.Errorf("block %d tag color must be a non-empty string", index)
+			}
+			return validateTag(index, text, color)
+		}
+		for _, key := range []string{"elements", "rows", "items", "block"} {
+			if child, ok := v[key]; ok {
+				if err := checkTagInput(index, child); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func validateTag(index int, text, color string) error {
+	if strings.TrimSpace(text) == "" {
+		return fmt.Errorf("block %d tag requires text", index)
+	}
+	if color != "" && !slices.Contains(TagColors(), color) {
+		return fmt.Errorf("block %d tag color must be one of %s", index, strings.Join(TagColors(), ", "))
+	}
+	return nil
+}
+
+func validateRichTextElements(index int, elements []slackgo.RichTextElement) error {
 	for _, element := range elements {
 		var children []slackgo.RichTextSectionElement
 		switch e := elementValue(element).(type) {
 		case slackgo.RichTextSection:
 			children = e.Elements
 		case slackgo.RichTextPreformatted:
-			children = e.Elements
+			if len(e.Elements) == 0 {
+				return fmt.Errorf("block %d rich_text_preformatted requires elements", index)
+			}
+			for _, child := range e.Elements {
+				switch value := elementValue(child).(type) {
+				case slackgo.RichTextSectionTextElement:
+					if value.Text == "" {
+						return fmt.Errorf("block %d rich_text_preformatted text is required", index)
+					}
+				case slackgo.RichTextSectionLinkElement:
+					if strings.TrimSpace(value.URL) == "" {
+						return fmt.Errorf("block %d rich_text_preformatted link requires url", index)
+					}
+				default:
+					return fmt.Errorf("block %d rich_text_preformatted accepts only text and link elements", index)
+				}
+			}
 		case slackgo.RichTextQuote:
 			children = e.Elements
 		case slackgo.RichTextList:
-			if err := validateMentions(index, e.Elements); err != nil {
+			if err := validateRichTextElements(index, e.Elements); err != nil {
 				return err
 			}
 		}
 		for _, child := range children {
-			if mention, ok := elementValue(child).(slackgo.RichTextSectionMessageMentionElement); ok && (mention.ChannelID == "" || mention.MessageTimestamp == "") {
+			value := elementValue(child)
+			if tag, ok := value.(slackgo.RichTextSectionTagElement); ok {
+				if err := validateTag(index, tag.Text, string(tag.Color)); err != nil {
+					return err
+				}
+			}
+			if mention, ok := value.(slackgo.RichTextSectionMessageMentionElement); ok && (mention.ChannelID == "" || mention.MessageTimestamp == "") {
 				return fmt.Errorf("block %d message_mention requires channel_id and message_ts", index)
 			}
 		}
@@ -254,6 +385,7 @@ func ValidateRawBlocks(blocks []map[string]any) error {
 	}
 
 	tableCount := 0
+	var display displayLimits
 	for i, block := range blocks {
 		blockType, _ := block["type"].(string)
 		if blockType == "" {
@@ -269,6 +401,18 @@ func ValidateRawBlocks(blocks []map[string]any) error {
 			}
 		case "context":
 			if err := validateRawContextBlock(i, block); err != nil {
+				return err
+			}
+		case "card", "data_table", "data_visualization", "container", "layout", "carousel", "task_card", "plan":
+			raw, err := json.Marshal([]map[string]any{block})
+			if err != nil {
+				return err
+			}
+			decoded, err := DecodeBlocks(raw)
+			if err != nil {
+				return fmt.Errorf("block %d: %w", i, err)
+			}
+			if err := display.validate(i, elementValue(decoded[0])); err != nil {
 				return err
 			}
 		case "divider", "header", "markdown":
@@ -392,19 +536,76 @@ func validateRawFileBlock(index int, block map[string]any) error {
 	return nil
 }
 
+func validAlignment(align string) bool {
+	return align == "left" || align == "center" || align == "right"
+}
+
+func checkColumnSettings(raw json.RawMessage, table *TableBlock) error {
+	if raw == nil {
+		return nil
+	}
+	var settings []any
+	if err := json.Unmarshal(raw, &settings); err != nil || len(settings) != len(table.ColumnSettings) {
+		return errors.New("invalid table column settings")
+	}
+	if err := validateColumnSettings(settings); err != nil {
+		return err
+	}
+	// The SDK serializes an omitted alignment as an invalid empty string.
+	for i := range table.ColumnSettings {
+		if table.ColumnSettings[i].Align == "" {
+			table.ColumnSettings[i].Align = slackgo.ColumnAlignmentLeft
+		}
+	}
+	return nil
+}
+
+func validateColumnSettings(settings []any) error {
+	if settings == nil || len(settings) > maxTableColumns {
+		return errors.New("invalid table column_settings")
+	}
+	for i, value := range settings {
+		setting, ok := value.(map[string]any)
+		if !ok {
+			return fmt.Errorf("table column setting %d must be an object", i)
+		}
+		if value, present := setting["align"]; present {
+			align, _ := value.(string)
+			if !validAlignment(align) {
+				return fmt.Errorf("table column %d has invalid alignment", i)
+			}
+		}
+		if value, present := setting["is_wrapped"]; present {
+			if _, ok := value.(bool); !ok {
+				return fmt.Errorf("table column %d is_wrapped must be a boolean", i)
+			}
+		}
+	}
+	return nil
+}
+
 func validateRawTableBlock(index int, block map[string]any) error {
 	rows, ok := block["rows"].([]any)
 	if !ok || len(rows) == 0 {
 		return fmt.Errorf("block %d table rows are required", index)
 	}
+	var settings []any
+	if value, present := block["column_settings"]; present {
+		settings, _ = value.([]any)
+		if err := validateColumnSettings(settings); err != nil {
+			return fmt.Errorf("block %d: %w", index, err)
+		}
+	}
 	if len(rows) > maxTableRows {
 		return fmt.Errorf("block %d table rows exceed %d", index, maxTableRows)
 	}
+	width := 0
 	for rowIndex, row := range rows {
 		cells, ok := row.([]any)
 		if !ok || len(cells) == 0 {
 			return fmt.Errorf("block %d table row %d is empty", index, rowIndex)
 		}
+		width = max(width, len(cells))
 		if len(cells) > maxTableColumns {
 			return fmt.Errorf("block %d table row %d exceeds %d columns", index, rowIndex, maxTableColumns)
 		}
@@ -420,6 +621,9 @@ func validateRawTableBlock(index int, block map[string]any) error {
 				return err
 			}
 		}
+	}
+	if len(settings) > width {
+		return fmt.Errorf("block %d table has too many column settings", index)
 	}
 	return nil
 }
@@ -455,6 +659,9 @@ func validateRawRichTextObject(index int, label string, block map[string]any) er
 }
 
 func validateRawRichTextChildElements(index int, label, parentType string, elements []any) error {
+	if parentType == "rich_text_preformatted" && len(elements) == 0 {
+		return fmt.Errorf("block %d %s requires elements", index, label)
+	}
 	for childIndex, child := range elements {
 		childObject, ok := child.(map[string]any)
 		if !ok {
@@ -463,6 +670,9 @@ func validateRawRichTextChildElements(index int, label, parentType string, eleme
 		childType, _ := childObject["type"].(string)
 		if childType == "" {
 			return fmt.Errorf("block %d %s element %d type is required", index, label, childIndex)
+		}
+		if parentType == "rich_text_preformatted" && childType != "text" && childType != "link" {
+			return fmt.Errorf("block %d %s accepts only text and link elements", index, label)
 		}
 		if parentType == "rich_text_list" {
 			if childType != "rich_text_section" {
@@ -517,6 +727,8 @@ func validateRawRichTextSectionChild(index int, label string, childIndex int, ch
 		requiredField = "format"
 	case "team":
 		requiredField = "team_id"
+	case "tag":
+		return checkTagInput(index, child)
 	case "color":
 		requiredField = "value"
 	default:
@@ -607,6 +819,18 @@ func validateTable(index int, block *TableBlock) error {
 	if len(block.Rows) == 0 {
 		return fmt.Errorf("block %d table rows are required", index)
 	}
+	width := 0
+	for _, row := range block.Rows {
+		width = max(width, len(row))
+	}
+	if len(block.ColumnSettings) > min(width, maxTableColumns) {
+		return fmt.Errorf("block %d table has too many column settings", index)
+	}
+	for j, setting := range block.ColumnSettings {
+		if !validAlignment(string(setting.Align)) {
+			return fmt.Errorf("block %d table column %d has invalid alignment", index, j)
+		}
+	}
 	if len(block.Rows) > maxTableRows {
 		return fmt.Errorf("block %d table rows exceed %d", index, maxTableRows)
 	}
@@ -621,7 +845,7 @@ func validateTable(index int, block *TableBlock) error {
 		for colIndex, cell := range row {
 			switch typed := elementValue(cell).(type) {
 			case slackgo.TableRichTextCell:
-				if err := validateMentions(index, typed.Elements); err != nil {
+				if err := validateRichTextElements(index, typed.Elements); err != nil {
 					return err
 				}
 			case slackgo.TableRawTextCell, slackgo.TableRawNumberCell:

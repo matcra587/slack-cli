@@ -122,13 +122,6 @@ func showConversationField(ref clioutput.SlackConversationRef) bool {
 	return clioutput.ShouldShowSlackConversationField(ref, clog.IsVerbose())
 }
 
-// Source describes where the message body comes from.
-type Source struct {
-	Message string
-	File    string
-	Blocks  bool
-}
-
 type sendTarget struct {
 	Channel string
 	Users   []string
@@ -160,16 +153,16 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 		Short: "Send a Slack message",
 		Args:  cobra.NoArgs,
 		Example: `  # Send a message to a channel
-  $ slick message send --channel <channel-id-or-alias> --message <markdown> --output=json
+  $ slick message send --channel builds --message "Release ready"
 
-  # Send a message from stdin
-  $ printf '%s\n' "$body" | slick message send --channel <channel-id-or-alias> --file - --output=json
+  # Preview a Markdown file without sending it
+  $ slick message send --channel builds --file release.md --dry-run
 
-  # Send a direct message
-  $ slick message send --user <user-id-or-slack-profile-email> --message <markdown> --output=json
+  # Preview a chart from counts such as {"Passed":42,"Failed":3}
+  $ slick message send --channel builds --chart pie --title Checks --file counts.json --dry-run --output=json
 
   # Schedule a direct message
-  $ slick message send --user <user-id-or-slack-profile-email> --message <markdown> --schedule 90m --output=json`,
+  $ slick message send --user dev@example.com --message "Ready for review" --schedule 90m`,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if cmd.Flags().Changed("filename") {
@@ -178,18 +171,15 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 			return runMessageSend(cmd, runtime, src, cliruntime.DryRun(cmd), scheduleWhen)
 		},
 	}
-	sendCmd.Flags().StringVarP(&src.Message, "message", "m", "", "Message body")
-	sendCmd.Flags().StringVarP(&src.File, "file", "f", "", "Read message body from file or - for stdin")
 	sendCmd.Flags().StringP("channel", "c", "", "Channel ID, name, or alias")
-	sendCmd.Flags().StringArrayP("user", "u", nil, "User ID, alias, or Slack-profile email for DM target; repeat or comma-separate for group DMs")
+	sendCmd.Flags().StringArrayP("user", "u", nil, "DM a user by ID, alias or email. Repeat or separate with commas for a group DM")
+	src.RegisterFlags(sendCmd)
 	sendCmd.Flags().StringP("filename", "N", "", "Deprecated compatibility option; message bodies have no filename")
 	_ = sendCmd.Flags().MarkHidden("filename")
-	sendCmd.Flags().BoolVarP(&src.Blocks, "blocks", "b", false, "Treat message source as raw Block Kit JSON")
 	sendCmd.Flags().StringVarP(&scheduleWhen, "schedule", "s", "", "Schedule for future send: RFC3339, Go duration, or Unix seconds")
 	RegisterPostFlags(sendCmd)
 	cliruntime.RegisterAttributionFlags(sendCmd)
 	sendCmd.MarkFlagsMutuallyExclusive("channel", "user")
-	sendCmd.MarkFlagsMutuallyExclusive("message", "file")
 	sendCmd.PreRunE = func(cmd *cobra.Command, _ []string) error {
 		if err := cmd.ValidateFlagGroups(); err != nil {
 			return writeRuntimeError(runtime, clioutput.ValidationCLIError(err.Error()))
@@ -200,8 +190,13 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 
 	var editSrc Source
 	editCmd := &cobra.Command{
-		Use:          "edit",
-		Short:        "Edit an owned Slack message",
+		Use:   "edit",
+		Short: "Edit an owned Slack message",
+		Example: `  # Update your message
+  $ slick message edit --channel C123 --timestamp 1746284582.123456 --message "Release approved"
+
+  # Preview an updated checklist
+  $ slick message edit --channel C123 --timestamp 1746284582.123456 --display plan --title Release --file plan.json --dry-run --output=json`,
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -210,10 +205,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	}
 	editCmd.Flags().StringP("channel", "c", "", "Channel ID, name, or alias")
 	editCmd.Flags().StringP("timestamp", "t", "", "Message timestamp")
-	editCmd.Flags().StringVarP(&editSrc.Message, "message", "m", "", "Message body")
-	editCmd.Flags().StringVarP(&editSrc.File, "file", "f", "", "Read message body from file or - for stdin")
-	editCmd.Flags().BoolVarP(&editSrc.Blocks, "blocks", "b", false, "Treat message source as raw Block Kit JSON")
-	editCmd.MarkFlagsMutuallyExclusive("message", "file")
+	editSrc.RegisterFlags(editCmd)
 	cliruntime.RegisterAttributionFlags(editCmd)
 	messageCmd.AddCommand(editCmd)
 
@@ -258,15 +250,11 @@ func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
 
-	content, err := ReadMessageSource(runtime.Stdin, src)
+	content, blocks, err := src.Compose(cmd, runtime.Stdin, attribution)
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
-	blocks, err := ComposeBlocks(content, src.Blocks, attribution)
-	if err != nil {
-		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
-	}
-	if src.Blocks && len(blocks) == 0 {
+	if src.Structured() && len(blocks) == 0 {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("new messages require at least one block"))
 	}
 
@@ -274,7 +262,7 @@ func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 	if dryRun {
 		result.Delivery = delivery
 		result.Message = clioutput.Message{Type: "message", TS: "dry-run", Channel: cliutil.StringPtr(target.previewChannel()), Text: cliutil.StringPtr(strings.TrimSpace(content))}
-		if src.Blocks {
+		if src.Structured() {
 			result.Message.Text = nil
 			result.Message.Blocks = &slackgo.Blocks{BlockSet: blocks}
 		}
@@ -293,7 +281,7 @@ func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 		} else if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}
-		channel, ts, sent, err := Post(cmd, client, target.Channel, append(MessageOptions(content, blocks, src.Blocks), options...), &result)
+		channel, ts, sent, err := Post(cmd, client, target.Channel, append(MessageOptions(content, blocks, src.Structured()), options...), &result)
 		if err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}
@@ -322,23 +310,21 @@ func runMessageEdit(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 	if timestamp == "" {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("timestamp is required"))
 	}
-	content, err := ReadMessageSource(runtime.Stdin, src)
+	content, blocks, err := src.Compose(cmd, runtime.Stdin, agent.Attribution{})
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
-	blocks, err := ComposeBlocks(content, src.Blocks, attribution)
+	blocks, err = blockkit.WithEditTime(blocks, ctx.Now(), attributionBlock(attribution))
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
 	}
-	fallbackText := strings.TrimSpace(content)
-	if src.Blocks && len(blocks) == 0 {
-		fallbackText = ""
-	}
-	result := SendData{Attribution: attribution.Enabled}
+	result := SendData{Attribution: attribution.Enabled && len(blocks) > 0}
 	if dryRun {
-		result.Message = clioutput.Message{Type: "message", TS: timestamp, Channel: cliutil.StringPtr(channel), Text: cliutil.StringPtr(fallbackText)}
-		if src.Blocks {
-			result.Message.Text = nil
+		result.Message = clioutput.Message{Type: "message", TS: timestamp, Channel: cliutil.StringPtr(channel)}
+		if !src.Structured() {
+			result.Message.Text = cliutil.StringPtr(strings.TrimSpace(content))
+		}
+		if blocks != nil {
 			result.Message.Blocks = &slackgo.Blocks{BlockSet: blocks}
 		}
 		result.DryRun = true
@@ -351,7 +337,7 @@ func runMessageEdit(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 		if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}
-		respChannel, respTS, respText, err := client.UpdateMessageContext(cmd.Context(), channel, timestamp, MessageOptions(content, blocks, src.Blocks)...)
+		respChannel, respTS, respText, err := client.UpdateMessageContext(cmd.Context(), channel, timestamp, MessageOptions(content, blocks, src.Structured())...)
 		if err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}
@@ -570,8 +556,19 @@ func ComposeBlocks(content string, raw bool, attribution agent.Attribution) ([]s
 	if err != nil {
 		return nil, err
 	}
-	if attribution.Enabled {
-		blocks = append(blocks, blockkit.AttributionBlockWithMessage(attribution.Emoji, attribution.Message))
+	return finishBlocks(blocks, attribution)
+}
+
+func attributionBlock(attribution agent.Attribution) *blockkit.ContextBlock {
+	if !attribution.Enabled {
+		return nil
+	}
+	return blockkit.AttributionBlockWithMessage(attribution.Emoji, attribution.Message)
+}
+
+func finishBlocks(blocks []slackgo.Block, attribution agent.Attribution) ([]slackgo.Block, error) {
+	if footer := attributionBlock(attribution); footer != nil {
+		blocks = append(blocks, footer)
 	}
 	if err := blockkit.ValidateBlocks(blocks); err != nil {
 		return nil, err

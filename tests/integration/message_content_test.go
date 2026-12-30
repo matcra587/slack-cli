@@ -303,7 +303,11 @@ func TestBinaryMarkdownLinksUseSlackSyntax(t *testing.T) {
 						Verbatim bool
 					}
 				}
-				if json.Unmarshal([]byte(r.PostForm.Get("blocks")), &blocks) != nil || len(blocks) != 1 || blocks[0].Text.Text != want {
+				raw := r.PostForm.Get("blocks")
+				if method == "chat.update" {
+					raw = editBody(t, raw)
+				}
+				if json.Unmarshal([]byte(raw), &blocks) != nil || len(blocks) != 1 || blocks[0].Text.Text != want {
 					t.Error("Markdown was not translated and escaped in the outgoing request")
 				} else if !blocks[0].Text.Verbatim {
 					t.Error("generated text enabled automatic parsing")

@@ -31,8 +31,8 @@ func TestBinaryUploadFlagsPreserveValuesAndRemoveOptionalArguments(t *testing.T)
 					}
 					const thread = "1746284582.001000"
 					type expectation struct {
-						title, thread, context, comment string
-						blocks, attribution, raw        bool
+						title, thread, context, comment  string
+						blocks, attribution, raw, fenced bool
 					}
 					var mu sync.Mutex
 					expected := expectation{}
@@ -111,6 +111,9 @@ func TestBinaryUploadFlagsPreserveValuesAndRemoveOptionalArguments(t *testing.T)
 								if err := json.Unmarshal([]byte(r.PostForm.Get("blocks")), &blocks); err != nil {
 									t.Error(err)
 								}
+								if want.fenced {
+									checkPythonBlock(t, r.PostForm.Get("blocks"))
+								}
 								if want.raw {
 									var text struct{ Type, Text string }
 									if len(blocks) != 1 || string(blocks[0]["type"]) != `"section"` {
@@ -178,6 +181,7 @@ func TestBinaryUploadFlagsPreserveValuesAndRemoveOptionalArguments(t *testing.T)
 						{"custom label", append(append(append(flag("--title", "-T", "Release evidence"), flag("--thread", "-t", thread)...), flag("--message", "-m", "Review complete")...), "--attribution", "--attribution-label=Release helper", "--attribution-emoji=:rocket:"), expectation{title: "Release evidence", thread: thread, context: ":rocket: _Sent via slick (Release helper)_", comment: "Review complete", blocks: true, attribution: true}},
 						{"remove title thread and comment", []string{"--no-attribution"}, expectation{}},
 						{"message overrides label", []string{"--attribution", "--attribution-label=Release helper", "--attribution-message=Prepared by release automation"}, expectation{context: ":robot_face: _Prepared by release automation_", blocks: true, attribution: true}},
+						{"Python comment", append(flag("--message", "-m", pythonFence), "--no-attribution"), expectation{blocks: true, fenced: true}},
 						{"raw comment", append(flag("--message", "-m", `[{"type":"section","text":{"type":"plain_text","text":"Release ready"}}]`), "--no-attribution"), expectation{blocks: true, comment: "Release ready", raw: true}},
 						{"remove raw comment and attribution", nil, expectation{}},
 						{"disable in CI", []string{"--no-attribution"}, expectation{}},

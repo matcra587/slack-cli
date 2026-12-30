@@ -89,7 +89,14 @@ func TestBinaryMessageBlockRoutes(t *testing.T) {
 				if !blocks[1].Text.Verbatim || blocks[1].Text.Text != "&lt;!channel&gt;" {
 					t.Fatal("unsafe message controls")
 				}
-				if blocks[2].Type != "context" || len(blocks[2].Elements) != 1 || !blocks[2].Elements[0].Verbatim || blocks[2].Elements[0].Text != "&lt;!here&gt; _Check &amp; &lt;@U123&gt; (agent mode)_" {
+				wantElements := 1
+				if route.name == "edit" {
+					wantElements++
+					if len(blocks[2].Elements) != 2 || !isEditTime(blocks[2].Elements[1].Text) {
+						t.Fatal("missing edit time alongside attribution")
+					}
+				}
+				if blocks[2].Type != "context" || len(blocks[2].Elements) != wantElements || !blocks[2].Elements[0].Verbatim || blocks[2].Elements[0].Text != "&lt;!here&gt; _Check &amp; &lt;@U123&gt; (agent mode)_" {
 					t.Fatalf("unsafe attribution: %s", form.Get("blocks"))
 				}
 				if route.name == "upload" {
@@ -102,4 +109,31 @@ func TestBinaryMessageBlockRoutes(t *testing.T) {
 			})
 		})
 	}
+}
+
+func isEditTime(text string) bool {
+	return strings.HasPrefix(text, "Edited <!date^") && strings.HasSuffix(text, " UTC>")
+}
+
+// editBody checks an unattributed edit's final context and returns the original content blocks.
+func editBody(t *testing.T, raw string) string {
+	t.Helper()
+	var blocks []json.RawMessage
+	if json.Unmarshal([]byte(raw), &blocks) != nil || len(blocks) < 2 {
+		t.Errorf("missing edit context: %s", raw)
+		return raw
+	}
+	var footer struct {
+		Type     string
+		Elements []struct{ Type, Text string }
+	}
+	if json.Unmarshal(blocks[len(blocks)-1], &footer) != nil || footer.Type != "context" || len(footer.Elements) != 1 ||
+		footer.Elements[0].Type != "mrkdwn" || !isEditTime(footer.Elements[0].Text) {
+		t.Errorf("wrong edit context: %s", raw)
+	}
+	body, err := json.Marshal(blocks[:len(blocks)-1])
+	if err != nil {
+		t.Error(err)
+	}
+	return string(body)
 }

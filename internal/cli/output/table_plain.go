@@ -236,7 +236,13 @@ func (c *CommandContext) WriteMessageTable(messages []Message) error {
 			id := ptrString(row.User)
 			return c.hashCell("user:"+id, id)
 		}},
-		{Name: "text", Header: "TEXT", Flex: true, Render: func(row Message, _ *table.RenderContext) table.Cell { return table.TextCell(ptrString(row.Text)) }},
+		{Name: "text", Header: "TEXT", Flex: true, Render: func(row Message, _ *table.RenderContext) table.Cell {
+			text := ptrString(row.Text)
+			if text == "" && row.Blocks != nil {
+				text = textFromBlocks(*row.Blocks)
+			}
+			return table.TextCell(terminalText(text))
+		}},
 		{Name: "replies", Header: "REPLIES", Render: func(row Message, _ *table.RenderContext) table.Cell { return c.numberCell(row.ReplyCount) }},
 	}
 	return c.WriteString(renderTable(c, columns, messages))

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -106,7 +107,7 @@ func TestBinaryAgentExportFlagsSelectDestinationAndFormat(t *testing.T) {
 					return
 				}
 				paths := binaryExportPaths(t, out.String(), mode)
-				if len(paths) != 23 {
+				if !slices.Equal(paths, expectedGuideExports(t)) {
 					t.Fatal("export selection lost the guide set")
 				}
 				for _, rel := range paths {

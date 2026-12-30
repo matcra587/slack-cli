@@ -15,6 +15,35 @@ import (
 	"testing"
 )
 
+const (
+	pythonCode  = "if a < b:\n    print(\"*ok* & ready\")"
+	pythonFence = "```python\n" + pythonCode + "\n```"
+)
+
+func checkPythonBlock(t *testing.T, raw string) {
+	t.Helper()
+	var blocks []struct {
+		Type     string
+		Elements []struct {
+			Type, Language string
+			Elements       []struct{ Type, Text string }
+		}
+	}
+	if err := json.Unmarshal([]byte(raw), &blocks); err != nil {
+		t.Error(err)
+		return
+	}
+	if len(blocks) != 1 || blocks[0].Type != "rich_text" || len(blocks[0].Elements) != 1 {
+		t.Errorf("expected one rich text element, got %s", raw)
+		return
+	}
+	pre := blocks[0].Elements[0]
+	if pre.Type != "rich_text_preformatted" || pre.Language != "python" ||
+		len(pre.Elements) != 1 || pre.Elements[0].Type != "text" || pre.Elements[0].Text != pythonCode {
+		t.Errorf("expected literal Python code, got %s", raw)
+	}
+}
+
 func TestBinaryMessageSourcesKeepRawBlocksOutOfNotificationText(t *testing.T) {
 	binary := buildSlackBinary(t)
 	const private = "synthetic-unreviewed-block-field"
@@ -52,6 +81,9 @@ func TestBinaryMessageSourcesKeepRawBlocksOutOfNotificationText(t *testing.T) {
 						{name: "whitespace argument", body: " \t\n ", code: 4},
 						{name: "empty file", source: "file", code: 4},
 						{name: "whitespace stdin", body: " \n\t", source: "stdin", code: 4},
+					}
+					if mode == "json" && !short {
+						cases = append(cases, inputCase{name: "Python fence", body: pythonFence})
 					}
 					if operation != "edit" {
 						cases[9].code = 4
@@ -105,12 +137,16 @@ func TestBinaryMessageSourcesKeepRawBlocksOutOfNotificationText(t *testing.T) {
 									t.Error("message source overwrote unrelated message fields")
 								}
 							}
+							blocks := r.PostForm.Get("blocks")
+							if operation == "edit" && tc.body != "[]" {
+								blocks = editBody(t, blocks)
+							}
 							if tc.raw {
 								if r.PostForm.Has("text") {
 									t.Error("raw Block Kit source was copied into notification text")
 								}
 								var decoded []map[string]any
-								if err := json.Unmarshal([]byte(r.PostForm.Get("blocks")), &decoded); err != nil {
+								if err := json.Unmarshal([]byte(blocks), &decoded); err != nil {
 									t.Error("raw Block Kit request is not a JSON array")
 								} else if tc.body == "[]" {
 									if len(decoded) != 0 {
@@ -122,7 +158,12 @@ func TestBinaryMessageSourcesKeepRawBlocksOutOfNotificationText(t *testing.T) {
 								if strings.Contains(r.PostForm.Get("blocks"), private) {
 									t.Error("raw Block Kit retained unreviewed fields")
 								}
-							} else if r.PostForm.Get("text") != plainBody || !strings.Contains(r.PostForm.Get("blocks"), "Review ready") {
+							} else if tc.body == pythonFence {
+								if got := r.PostForm.Get("text"); got != "```python\nif a &lt; b:\n    print(\"*ok* &amp; ready\")\n```" {
+									t.Errorf("notification text = %q", got)
+								}
+								checkPythonBlock(t, blocks)
+							} else if r.PostForm.Get("text") != plainBody || !strings.Contains(blocks, "Review ready") {
 								t.Error("Markdown source lost its readable fallback after raw/file removal")
 							}
 							if tc.denied {

@@ -78,8 +78,8 @@ func completionFile(sh string) (string, error) {
 }
 
 // Follow existing leaf links as the previous installer did. Resolve relative
-// links from their real parent, and retain an existing file's mode and write
-// access requirement before replacing its directory entry atomically.
+// links from their real parent. Preserve write access checks, but never
+// publish a shell script writable by the group or other users.
 func completionWritePath(path string, probeWrite bool) (string, os.FileMode, error) {
 	for range 255 {
 		info, err := os.Lstat(path)
@@ -102,7 +102,7 @@ func completionWritePath(path string, probeWrite bool) (string, os.FileMode, err
 					return "", 0, err
 				}
 			}
-			return path, info.Mode().Perm(), nil
+			return path, info.Mode().Perm() &^ 0o022, nil
 		}
 		target, err := os.Readlink(path)
 		if err != nil {

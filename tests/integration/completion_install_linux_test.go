@@ -40,8 +40,17 @@ func TestCompletionFileSizeLimitHelper(t *testing.T) {
 
 func TestBinaryCompletionFailedUpdatePreservesPriorScript(t *testing.T) {
 	binary := buildSlackBinary(t)
-	for _, kind := range []string{"regular", "absolute link", "relative link", "relative link with parent alias"} {
-		t.Run(kind, func(t *testing.T) {
+	for _, tc := range []struct {
+		kind          string
+		before, after os.FileMode
+	}{
+		{"regular", 0o666, 0o644},
+		{"absolute link", 0o664, 0o644},
+		{"relative link", 0o757, 0o755},
+		{"relative link with parent alias", 0o640, 0o640},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			kind := tc.kind
 			base := t.TempDir()
 			configHome := filepath.Join(base, "config")
 			realConfig := configHome
@@ -86,7 +95,7 @@ func TestBinaryCompletionFailedUpdatePreservesPriorScript(t *testing.T) {
 			if err := os.WriteFile(priorPath, prior, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Chmod(priorPath, 0o640); err != nil { //nolint:gosec // Synthetic script tests preservation of an existing group-read mode regardless of umask.
+			if err := os.Chmod(priorPath, tc.before); err != nil {
 				t.Fatal(err)
 			}
 			unrelated := filepath.Join(parent, "unrelated.settings")
@@ -148,6 +157,9 @@ func TestBinaryCompletionFailedUpdatePreservesPriorScript(t *testing.T) {
 			if err != nil || !bytes.Equal(prior, after) {
 				t.Fatal("failed installation destroyed the prior completion script")
 			}
+			if info, err := os.Stat(priorPath); err != nil || info.Mode().Perm() != tc.before {
+				t.Fatal("failed installation changed prior script permissions")
+			}
 			var frame struct {
 				OK     bool
 				Data   json.RawMessage
@@ -184,8 +196,11 @@ func TestBinaryCompletionFailedUpdatePreservesPriorScript(t *testing.T) {
 				t.Fatal("installation changed configured symlink behavior")
 			}
 			targetInfo, err := os.Stat(priorPath)
-			if err != nil || targetInfo.Mode().Perm() != 0o640 {
-				t.Fatal("installation changed prior script permissions")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := targetInfo.Mode().Perm(); got != tc.after {
+				t.Fatalf("published script permissions = %o, want %o", got, tc.after)
 			}
 			saved, err := os.ReadFile(unrelated)
 			if err != nil || !bytes.Equal(saved, settings) {

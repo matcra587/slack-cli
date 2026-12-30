@@ -300,6 +300,10 @@ Removal unlinks a symlink without deleting its target. A directory or another
 non-file object at the completion path is left alone and returns exit 5.
 Other scripts and shell settings remain untouched.
 
+On Unix, new completion scripts use mode `0600`. Updates remove group and
+other write permissions while preserving read and execute permissions.
+For a symlink, the update applies to its target.
+
 Install and removal successes use stdout in every output mode: JSON has the
 standard envelope, compact has the data object, and human mode has a text
 status. Failures follow the usual error contract. Operation data has these fields:

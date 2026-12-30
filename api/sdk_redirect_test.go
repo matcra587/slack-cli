@@ -178,3 +178,70 @@ func TestSDKDownloadRedirectRejectsURLCredentials(t *testing.T) {
 		t.Fatal("redirect target injected URL credentials")
 	}
 }
+
+func TestSDKDownloadRedirectKeepsHTTPS(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, start, target string
+		wantOK              bool
+	}{
+		{"secure redirect", "https", "https", true},
+		{"upgrade", "http", "https", true},
+		{"downgrade", "https", "http", false},
+		{"downgrade after upgrade", "http", "http", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var destinations atomic.Int32
+			transport := sdkTestRoundTripper(func(r *http.Request) (*http.Response, error) {
+				const origin = "https://files.slack.com"
+				response := &http.Response{Request: r, Header: make(http.Header), Body: http.NoBody, StatusCode: http.StatusFound}
+				switch r.URL.Path {
+				case "/start":
+					response.Header.Set("Location", origin+"/secure")
+				case "/secure":
+					response.Header.Set("Location", tc.target+"://files.slack.com/file")
+				case "/file":
+					destinations.Add(1)
+					response.StatusCode = http.StatusOK
+					response.Body = io.NopCloser(strings.NewReader("artifact"))
+				default:
+					t.Errorf("unexpected path %q", r.URL.Path)
+				}
+				return response, nil
+			})
+			start := tc.start + "://127.0.0.1:12345"
+			client := api.NewSDKClient("xoxp-synthetic-redirect", api.SDKOptions{APIURL: start, HTTPClient: &http.Client{Transport: transport}, NoThrottle: true})
+			var out bytes.Buffer
+			err := client.GetFileContext(t.Context(), start+"/start", &out)
+			if tc.wantOK {
+				if err != nil || destinations.Load() != 1 || out.String() != "artifact" {
+					t.Fatalf("secure transfer failed: calls=%d err=%v", destinations.Load(), err)
+				}
+				return
+			}
+			status, ok := errors.AsType[slackgo.StatusCodeError](err)
+			if !ok || status.Code != http.StatusFound || destinations.Load() != 0 || out.Len() != 0 {
+				t.Fatalf("expected downgrade to stop at the redirect: calls=%d err=%v", destinations.Load(), err)
+			}
+		})
+	}
+}
+
+func TestSDKFileTransfersRejectUntrustedInitialURLs(t *testing.T) {
+	t.Parallel()
+	transport := sdkTestRoundTripper(func(*http.Request) (*http.Response, error) {
+		t.Error("untrusted file URL reached the HTTP transport")
+		return nil, errors.New("unexpected request")
+	})
+	client := api.NewSDKClient("xoxp-synthetic-transfer", api.SDKOptions{HTTPClient: &http.Client{Transport: transport}, NoThrottle: true})
+	for _, target := range []string{"http://files.slack.com/file", "https://example.invalid/file"} {
+		t.Run(target, func(t *testing.T) {
+			if err := client.GetFileContext(t.Context(), target, io.Discard); err == nil {
+				t.Error("untrusted download accepted")
+			}
+			if err := client.UploadToURL(t.Context(), slackgo.UploadToURLParameters{UploadURL: target, Filename: "file", Content: "fixture"}); err == nil {
+				t.Error("untrusted upload accepted")
+			}
+		})
+	}
+}

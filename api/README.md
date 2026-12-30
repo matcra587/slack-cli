@@ -54,8 +54,12 @@ For a custom native SDK endpoint, prefer `SDKOptions.APIURL` when calling
 `NewSDKClient`. It keeps endpoint-aware pacing for multipart API methods.
 With a native `slack.OptionAPIURL` override, multipart pacing and response
 checks require canonical `/api/<method>` paths.
-File transfers keep their separate byte-stream contract. Explicit
-`slack.OptionHTTPClient` overrides retain the native SDK's precedence.
+File transfers keep their separate byte-stream contract.
+
+By default, `NewSDKClient` stops POST redirects. Downloads can follow
+redirects, but once a request uses HTTPS, all later hops must also use
+HTTPS. An explicit `HTTPClient.CheckRedirect` replaces this policy.
+A native `slack.OptionHTTPClient` overrides Slick's HTTP client.
 
 ## Generic requests
 

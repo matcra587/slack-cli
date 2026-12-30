@@ -8,11 +8,14 @@ import (
 )
 
 // Slack RPC and multipart POSTs carry credentials and can mutate state. Never
-// replay them or turn them into GETs after a redirect. Downloads may redirect,
-// but HTTP's hostname-based header policy is too broad for a different origin.
+// replay them or turn them into GETs after a redirect. Downloads must retain
+// HTTPS after any secure hop and drop credentials when changing origin.
 func sdkCheckRedirect(req *http.Request, via []*http.Request) error {
 	for _, previous := range via {
 		if previous.Method != http.MethodGet && previous.Method != http.MethodHead {
+			return http.ErrUseLastResponse
+		}
+		if previous.URL.Scheme == "https" && req.URL.Scheme != "https" {
 			return http.ErrUseLastResponse
 		}
 	}

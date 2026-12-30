@@ -1192,11 +1192,11 @@ func defaultOpenURL(target string) error {
 		if len(parts) == 0 {
 			return errors.New("BROWSER has no command")
 		}
-		return exec.Command(parts[0], append(parts[1:], target)...).Run() //nolint:gosec // BROWSER is explicit user configuration and exec.Command does not invoke a shell.
+		return exec.Command(parts[0], append(parts[1:], target)...).Run() // #nosec G702 G204 -- BROWSER is trusted local configuration. The OAuth URL is one argument.
 	}
 	for _, opener := range []string{"xdg-open", "open"} {
 		if path, err := exec.LookPath(opener); err == nil {
-			return exec.Command(path, target).Run() //nolint:gosec // Path is resolved from a fixed opener allowlist.
+			return exec.Command(path, target).Run() // #nosec G204 -- Only xdg-open and open are looked up on PATH.
 		}
 	}
 	return errors.New("no browser opener found")

@@ -26,7 +26,7 @@ func EncodeCredential(payload CredentialPayload) (string, error) {
 	if strings.TrimSpace(payload.AccessToken) == "" {
 		return "", errors.New("access_token is required")
 	}
-	raw, err := json.Marshal(payload)
+	raw, err := json.Marshal(payload) // #nosec G117 -- The credential store needs the token. Workspace config stores only its reference.
 	if err != nil {
 		return "", err
 	}

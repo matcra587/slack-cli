@@ -70,7 +70,8 @@ linters:
           per_char_threshold: "3.0"
           truncate: "32"
         global:
-          nosec: enabled
+          nosec-require-rules: enabled
+          nosec-require-justification: enabled
 
     misspell:
       locale: US
@@ -81,16 +82,6 @@ linters:
 
   exclusions:
     rules:
-      # Config stores a reference. Only the keyring payload contains the token.
-      - path: '^internal/config/credentials\.go$'
-        linters: [gosec]
-        text: '^G117:'
-        source: 'json\.Marshal\(payload\)'
-      # The CLI validates its endpoint. Explicit SDK endpoint overrides are trusted.
-      - path: '^api/sdk_http\.go$'
-        linters: [gosec]
-        text: '^G704:'
-        source: 'c\.client\.Do\(req\)'
       # Fixture tokens are synthetic or literal names of credential references.
       - path: '_test\.go$'
         linters: [gosec]

@@ -103,6 +103,17 @@ mise run security
 mise run deps:update
 ```
 
+### Reviewing GoSec findings
+
+`mise run security` runs GoSec and govulncheck. Run `mise run security:gosec`
+for GoSec alone. After verifying a finding, record any accepted exception on
+the reported line with the specific rule IDs and a reason. For example,
+`// #nosec G204 -- The executable comes from a fixed list of browser openers.`
+Both the rule ID and the reason are required.
+
+Run `mise run security:audit` to ignore those exceptions and review all
+findings again. It exits nonzero when it finds issues, including accepted ones.
+
 ## Repository Layout
 
 | Path | Purpose |

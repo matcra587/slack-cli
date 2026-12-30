@@ -47,7 +47,7 @@ func (c *sdkHTTPClient) Do(req *http.Request) (*http.Response, error) {
 	if method != "" {
 		req = req.WithContext(context.WithValue(req.Context(), sdkCallKey{}, &sdkCall{method: method}))
 	}
-	response, err := c.client.Do(req)
+	response, err := c.client.Do(req) // #nosec G704 -- The CLI validates its endpoint and slack-go checks transfer URLs. Go callers control overrides.
 	if err != nil {
 		return response, err
 	}

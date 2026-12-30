@@ -117,8 +117,17 @@ description = "Run go vet"
 run = "go vet ./..."
 
 [tasks.security]
-description = "Run govulncheck"
+description = "Run GoSec and govulncheck"
+depends = ["security:gosec"]
 run = "go tool govulncheck ./..."
+
+[tasks."security:gosec"]
+description = "Check Go code and require rule IDs and reasons for GoSec exceptions"
+run = "go tool gosec -terse -nosec-require-rules -nosec-require-justification ./..."
+
+[tasks."security:audit"]
+description = "Show all GoSec findings, including accepted ones"
+run = "go tool gosec -terse -nosec ./..."
 
 [tasks."shell:check"]
 description = "Check shell scripts and sourced helpers with ShellCheck"

@@ -72,7 +72,7 @@ func (opSecretReader) Read(ctx context.Context, ref string) (string, error) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	out := secretOutput{cancel: cancel}
-	cmd := exec.CommandContext(ctx, "op", "read", ref) //nolint:gosec // The 1Password reference is explicit user configuration, not shell-expanded input.
+	cmd := exec.CommandContext(ctx, "op", "read", ref) // #nosec G204 -- The selected profile's op:// reference is one argument to a fixed command.
 	cmd.Stdout = &out
 	cmd.WaitDelay = time.Second
 	err := cmd.Run()

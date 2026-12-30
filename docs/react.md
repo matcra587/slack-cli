@@ -194,7 +194,7 @@ user ID fails with exit 4 before polling starts.
 | `--channel`, `-c` | Channel containing the message |
 | `--timestamp`, `--ts`, `-t` | Message timestamp, kept as a string |
 | `--emoji`, `-e` | One emoji name, with or without colons |
-| `--user`, `-U` | Optional reacting user ID |
+| `--user`, `-u` | Optional reacting user ID |
 | `--interval`, `-i` | Polling interval; default 5 seconds, minimum 1 second |
 | `--timeout`, `-I` | Total command deadline; default 30 seconds |
 

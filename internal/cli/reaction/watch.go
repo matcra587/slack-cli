@@ -61,7 +61,7 @@ func newReactionWatchCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	cmd.Flags().StringP("channel", "c", "", "Channel ID or configured alias")
 	cmd.Flags().StringP("timestamp", "t", "", "Message timestamp")
 	cmd.Flags().StringVarP(&emoji, "emoji", "e", "", "Emoji to wait for, such as :+1:")
-	cmd.Flags().StringVarP(&user, "user", "U", "", "Require this reacting Slack user ID")
+	cmd.Flags().StringVarP(&user, "user", "u", "", "Require this reacting Slack user ID")
 	cmd.Flags().DurationVarP(&interval, "interval", "i", 5*time.Second, "Polling interval, at least 1s")
 	return cmd
 }

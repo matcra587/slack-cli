@@ -111,7 +111,7 @@ func newTemplateCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	cmd.Flags().StringVarP(&opts.Type, "type", "t", opts.Type, "Auth shape: user, bot, or both")
 	cmd.Flags().StringVarP(&opts.BackgroundColor, "background-color", "B", opts.BackgroundColor, "App background color (#RGB or #RRGGBB)")
 	cmd.Flags().StringArrayVarP(&opts.BotScopes, "bot-scope", "S", nil, "Override bot OAuth scope")
-	cmd.Flags().StringArrayVarP(&opts.UserScopes, "user-scope", "U", nil, "Override user OAuth scope")
+	cmd.Flags().StringArrayVarP(&opts.UserScopes, "user-scope", "s", nil, "Override user OAuth scope")
 	cmd.Flags().StringArrayVarP(&opts.RedirectURLs, "redirect-url", "r", opts.RedirectURLs, "OAuth redirect URL")
 	cmd.Flags().StringVarP(&opts.CallbackPort, "callback-port", "C", "", "Local OAuth callback port (1-65535; 0 allocates a free port)")
 	cmd.Flags().StringVarP(&opts.Format, "format", "f", "json", "Output format: json or yaml")

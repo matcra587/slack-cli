@@ -33,6 +33,32 @@ func TestCommandAliases(t *testing.T) {
 	})
 }
 
+func TestUserAndUntilShortcuts(t *testing.T) {
+	want := map[string]string{"user": "u", "users": "u", "until": "U", "user-scope": "s"}
+	visitCommands(NewRootCommand(), func(cmd *cobra.Command) {
+		for _, flag := range cobracli.FlagMeta(cmd) {
+			short, reserved := want[flag.Name]
+			if (reserved || flag.Short == "u" || flag.Short == "U") && flag.Short != short {
+				t.Errorf("%s --%s has -%s, want shorthand %q", cmd.CommandPath(), flag.Name, flag.Short, short)
+			}
+		}
+	})
+}
+
+func TestRetiredShortcutsSuggestCurrentFlags(t *testing.T) {
+	for _, tc := range []struct{ command, replacement string }{
+		{"react watch -U", "--user (-u)"},
+		{"dnd team -U", "--users (-u)"},
+		{"message scheduled list -u", "--until (-U)"},
+		{"manifest template -U", "--user-scope (-s)"},
+	} {
+		_, _, err := executeTestRoot(t, nil, "", "", strings.Fields(tc.command+"=synthetic-value"))
+		if err == nil || !strings.Contains(err.Error(), tc.replacement) || strings.Contains(err.Error(), "synthetic-value") {
+			t.Errorf("%s should suggest %s without printing the value, got %v", tc.command, tc.replacement, err)
+		}
+	}
+}
+
 func TestTimestampAliases(t *testing.T) {
 	root := NewRootCommand()
 	gen := clicompletion.Generator(root)

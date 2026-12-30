@@ -33,7 +33,7 @@ func TestBinaryScheduledListRangeContinuation(t *testing.T) {
 				},
 			})
 			for i, cursor := range []string{"", "page+/="} {
-				out, diag, err := runSlackBinary(t, binary, writePipeConfig(t), server.BaseURL(), "", "message", "scheduled", "list", "-s", "2024-01-01T00:00:00Z", "-u", "1704067202", "-C", cursor, "-L", "1", "--output="+mode, "--color=never", "--no-throttle")
+				out, diag, err := runSlackBinary(t, binary, writePipeConfig(t), server.BaseURL(), "", "message", "scheduled", "list", "-s", "2024-01-01T00:00:00Z", "-U", "1704067202", "-C", cursor, "-L", "1", "--output="+mode, "--color=never", "--no-throttle")
 				if err != nil || diag != "" {
 					t.Fatalf("page %d failed: %v %s %s", i, err, out, diag)
 				}
@@ -94,8 +94,8 @@ func TestBinaryScheduledListRequestContract(t *testing.T) {
 			}{
 				{name: "removed optional arguments"},
 				{name: "epoch", args: []string{"-s", "0"}, oldest: "0"},
-				{name: "fractional RFC3339", args: []string{"-u", "2024-01-01T00:00:00.500Z"}, latest: "1704067200"},
-				{name: "same wire second", args: []string{"-s", "1704067200", "-u", "2024-01-01T00:00:00.500Z"}, code: 4},
+				{name: "fractional RFC3339", args: []string{"-U", "2024-01-01T00:00:00.500Z"}, latest: "1704067200"},
+				{name: "same wire second", args: []string{"-s", "1704067200", "-U", "2024-01-01T00:00:00.500Z"}, code: 4},
 				{name: "since only", args: []string{"--since=1704067200"}, oldest: "1704067200"},
 				{name: "until only", args: []string{"--until=2024-01-01T00:00:00Z"}, latest: "1704067200"},
 				{name: "range and pagination", args: []string{"--since=2023-12-31T19:00:00-05:00", "--until=1704070800", "-c", "release", "-C", "NEXT +/=", "-L", "2"}, channel: "C_RELEASE", cursor: "NEXT +/=", limit: "2", oldest: "1704067200", latest: "1704070800"},

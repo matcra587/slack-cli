@@ -112,7 +112,7 @@ func TestDNDTeamUserLimit(t *testing.T) {
 		params: url.Values{"users": {strings.Join(users, ",")}},
 	}
 	server := organizationServer(t, row, testutil.JSONResponse(`{"ok":true,"users":{"U000":{"dnd_enabled":true}}}`))
-	args := []string{"dnd", "team", "--output=json", "--users=" + strings.Join(users[:49], ","), "-U", users[49]}
+	args := []string{"dnd", "team", "--output=json", "--users=" + strings.Join(users[:49], ","), "-u", users[49]}
 	cfg := workspaceConfig(config.TokenTypeUser)
 	out, stderr, err := executeTestRoot(t, cfg, server.BaseURL(), "", args)
 	if err != nil || stderr != "" || !strings.Contains(out, `"ok":true`) || len(server.Requests(row.method)) != 1 {

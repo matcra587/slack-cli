@@ -24,7 +24,8 @@ to the narrower `messaging` preset; existing tokens gain no new permissions.
 
 `--minutes` must be a positive whole number. Slack checks its maximum duration.
 Omit `--user` on `info` to check your own settings. `team` accepts 1 to 50
-IDs as repeated or comma-separated `--users` values. Both commands reject
+IDs as repeated or comma-separated `--users` values. Use `-u` for `--user` on
+`info` and `--users` on `team`. Both commands reject
 blank IDs.
 
 JSON uses slick's shared envelope. `data.status` contains Slack's DND fields for

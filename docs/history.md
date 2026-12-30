@@ -71,10 +71,10 @@ Aliases resolve locally before the Slack request. History is read-only;
     | `-c`, `--channel` | `<CHANNEL>` | Channel ID or configured alias |
     | `-M`, `--max-items` | `<N>` | Page size: 1–999 for channels, 1–1000 for threads; 0 uses Slack's default |
     | `-s`, `--since` | `<TS>` | Oldest Slack timestamp |
-    | `-u`, `--until` | `<TS>` | Latest Slack timestamp |
+    | `-U`, `--until` | `<TS>` | Latest Slack timestamp |
     | `-i`, `--inclusive` | | Include messages exactly at `--since` or `--until`. Requires at least one bound. |
     | `-m`, `--include-metadata` | | Request event metadata for messages and replies in JSON and compact output |
-    | `-U`, `--user` | `<USER>` | Filter by user ID |
+    | `-u`, `--user` | `<USER>` | Filter by user ID |
     | `-t`, `--thread`, `--thread-ts` | `<TS>` | Read replies for parent timestamp |
     | `-C`, `--cursor` | `<CURSOR>` | Pagination cursor |
     | `-R`, `--include-replies` | | Include bounded thread replies |

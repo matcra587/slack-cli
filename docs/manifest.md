@@ -63,7 +63,7 @@ Review these settings with the app owner before updating an existing app.
     | `-t`, `--type` | `<TYPE>` | Auth shape: user, bot, or both |
     | `-B`, `--background-color` | `<#RGB>` or `<#RRGGBB>` | App background color in hexadecimal |
     | `-S`, `--bot-scope` | `<SCOPE>…` | Override bot OAuth scope |
-    | `-U`, `--user-scope` | `<SCOPE>…` | Override user OAuth scope |
+    | `-s`, `--user-scope` | `<SCOPE>…` | Override user OAuth scope |
     | `-r`, `--redirect-url` | `<URL>…` | OAuth redirect URL |
     | `-C`, `--callback-port` | `<PORT>` | Local OAuth callback port, 1–65535; 0 allocates a free port |
     | `-f`, `--format` | `<FORMAT>` | Output format: json or yaml |

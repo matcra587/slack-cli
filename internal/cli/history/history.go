@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/matcra587/slack-cli/internal/cli/cliutil"
@@ -108,10 +109,10 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	listCmd.Flags().StringP("channel", "c", "", "Channel ID or configured alias")
 	listCmd.Flags().IntVarP(&maxItems, "max-items", "M", 0, "Maximum messages on one page (1-999; 1-1000 with --thread; 0 uses Slack's default)")
 	listCmd.Flags().StringVarP(&since, "since", "s", "", "Oldest Slack timestamp")
-	listCmd.Flags().StringVarP(&until, "until", "u", "", "Latest Slack timestamp")
+	listCmd.Flags().StringVarP(&until, "until", "U", "", "Latest Slack timestamp")
 	listCmd.Flags().BoolVarP(&inclusive, "inclusive", "i", false, "Include messages exactly at --since or --until (requires a time bound)")
 	listCmd.Flags().BoolVarP(&includeMetadata, "include-metadata", "m", false, "Request message event metadata in JSON and compact output, including replies")
-	listCmd.Flags().StringVarP(&user, "user", "U", "", "Filter by user ID")
+	listCmd.Flags().StringVarP(&user, "user", "u", "", "Filter by user ID")
 	listCmd.Flags().StringVarP(&thread, "thread", "t", "", "Read replies for parent timestamp")
 	listCmd.Flags().StringVarP(&cursor, "cursor", "C", "", "Pagination cursor")
 	listCmd.Flags().BoolVarP(&includeReplies, "include-replies", "R", false, "Include bounded thread replies")
@@ -120,6 +121,8 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 
 	return historyCmd
 }
+
+var numericTimestamp = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
 
 func runHistoryList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts ListOptions) error {
 	ctx, profile, _, err := cliruntime.CommandContext(cmd, runtime)
@@ -136,6 +139,9 @@ func runHistoryList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts Li
 	opts.Until = strings.TrimSpace(opts.Until)
 	opts.User = strings.TrimSpace(opts.User)
 	opts.Thread = strings.TrimSpace(opts.Thread)
+	if numericTimestamp.MatchString(opts.User) || strings.HasPrefix(opts.Until, "U") || strings.HasPrefix(opts.Until, "W") {
+		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("Use --user (-u) for a user ID and --until (-U) for a Slack timestamp."))
+	}
 	if opts.Inclusive && opts.Since == "" && opts.Until == "" {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("inclusive requires since or until"))
 	}

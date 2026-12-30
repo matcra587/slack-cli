@@ -497,10 +497,22 @@ func main() {
 	}
 }
 
-func safeFlagError(_ *cobra.Command, err error) error {
+func safeFlagError(cmd *cobra.Command, err error) error {
 	if unknown, ok := errors.AsType[*pflag.NotExistError](err); ok {
 		name := unknown.GetSpecifiedName()
 		if unknown.GetSpecifiedShortnames() != "" {
+			var alternatives []string
+			switch name {
+			case "U":
+				alternatives = []string{"user", "users", "user-scope"}
+			case "u":
+				alternatives = []string{"until"}
+			}
+			for _, candidate := range alternatives {
+				if f := cmd.Flags().Lookup(candidate); f != nil && f.Shorthand != "" {
+					return fmt.Errorf("unknown shorthand flag -%s. Use --%s (-%s) instead", name, f.Name, f.Shorthand)
+				}
+			}
 			return fmt.Errorf("unknown shorthand flag: %q", name)
 		}
 		return fmt.Errorf("unknown flag: --%s", clioutput.TerminalField(name))

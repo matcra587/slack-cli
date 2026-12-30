@@ -208,7 +208,7 @@ func TestBinaryManifestPreservesLongAndShortOverrides(t *testing.T) {
 				run := manifestFixture(t, binary)
 				flags := []string{"--name", "--description", "--long-description", "--preset", "--type", "--background-color", "--bot-scope", "--user-scope", "--redirect-url", "--callback-port", "--format"}
 				if spelling == "short" {
-					flags = []string{"-N", "-d", "-L", "-p", "-t", "-B", "-S", "-U", "-r", "-C", "-f"}
+					flags = []string{"-N", "-d", "-L", "-p", "-t", "-B", "-S", "-s", "-r", "-C", "-f"}
 				}
 				values := []string{"Release Assistant", "Release notes", strings.Repeat("é", 175), "readonly", "both", "#abc", "chat:write", "users:read", "https://example.invalid/oauth", "invalid", "json"}
 				args := []string{"--output=" + mode}

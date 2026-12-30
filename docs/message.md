@@ -636,7 +636,7 @@ with exit 4. Keep the same channel and time filters when passing the next cursor
 | `-C`, `--cursor` | `<CURSOR>` | Pagination cursor |
 | `-L`, `--limit` | `<N>` | Messages per page; 0 uses Slack’s default; negative values are rejected |
 | `-s`, `--since` | `<TIME>` | Earliest scheduled time, RFC3339 with zone or Unix seconds |
-| `-u`, `--until` | `<TIME>` | Latest scheduled time, RFC3339 with zone or Unix seconds |
+| `-U`, `--until` | `<TIME>` | Latest scheduled time, RFC3339 with zone or Unix seconds |
 
 ### Output
 

@@ -124,7 +124,7 @@ func TestBinaryHistoryFlagsKeepWindowsFiltersAndNestedPages(t *testing.T) {
 								}
 								switch i {
 								case 0:
-									for _, f := range [][]string{flag("--since", "-s", " "+since+" "), flag("--until", "-u", "\t"+until+"\t"), flag("--user", "-U", " U_PARENT "), flag("--max-items", "-M", "3"), flag("--cursor", "-C", cursor)} {
+									for _, f := range [][]string{flag("--since", "-s", " "+since+" "), flag("--until", "-U", "\t"+until+"\t"), flag("--user", "-u", " U_PARENT "), flag("--max-items", "-M", "3"), flag("--cursor", "-C", cursor)} {
 										args = append(args, f...)
 									}
 									if route == "nested" {
@@ -143,7 +143,7 @@ func TestBinaryHistoryFlagsKeepWindowsFiltersAndNestedPages(t *testing.T) {
 									}
 									args = append(args, inclusion)
 								case 3:
-									args = append(args, flag("--user", "-U", "U_MISSING")...)
+									args = append(args, flag("--user", "-u", "U_MISSING")...)
 									args = append(args, "--dry-run") // Reads still run; this flag previews Slack mutations.
 								}
 								ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

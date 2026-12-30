@@ -37,11 +37,16 @@ Also available via `go install` and pre-built binaries. See
 builds, and upgrade paths.
 
 Run `slick --help` for global options and `slick <command> --help` for local flags
-and aliases. Use long flag names in scripts. Short forms depend on the command.
-For example, `history list -u` sets the end time (`--until`) and `-U` selects
-a user (`--user`).
+and aliases. Use long flag names in scripts. Across commands, `-u` selects users and
+`-U` sets the end time (`--until`).
 
 ## Shortcuts
+
+!!! warning "Updating scripts that use -u or -U"
+    `history list` swapped its shortcuts. Use `-u` for `--user` and `-U` for `--until`.
+    On `react watch` and `dnd team`, change `-U` to `-u`. On `message scheduled list`,
+    change `-u` to `-U`. On `manifest template`, use `-s` for `--user-scope`.
+    All long flag names stay the same.
 
 | Task | Full form | Shortcut |
 | --- | --- | --- |

@@ -24,9 +24,13 @@ func TestBinaryHistoryOptions(t *testing.T) {
 		{"human", "human", "0", "1", []string{"--include-metadata"}, 1, 0},
 		{"short flags", "human", "1", "1", []string{"-s", "10.000001", "-i", "-m"}, 1, 0},
 		{"false flags", "compact", "0", "0", []string{"-i=false", "-m=false"}, 1, 0},
-		{"inclusive only", "json", "1", "0", []string{"-u", "30.000001", "--inclusive"}, 1, 0},
+		{"inclusive only", "json", "1", "0", []string{"-U", "30.000001", "--inclusive"}, 1, 0},
 		{"metadata only", "compact", "0", "1", []string{"-m"}, 1, 0},
 		{"cursor", "json", "1", "1", []string{"-s", "10.000001", "-i", "-m", "-C", "opaque+/="}, 1, 0},
+		{"timestamp as user", "human", "", "", []string{"-u", "1746284582.123456"}, 0, 4},
+		{"whole seconds as user", "json", "", "", []string{"-u=1746284582"}, 0, 4},
+		{"user as timestamp", "compact", "", "", []string{"-U", "U123"}, 0, 4},
+		{"enterprise user as timestamp", "json", "", "", []string{"--thread=10.000001", "-U=W123"}, 0, 4},
 		{"no bound", "json", "", "", []string{"--inclusive"}, 0, 4},
 		{"blank bound", "compact", "", "", []string{"-s", " ", "-i"}, 0, 4},
 		{"invalid inclusive", "human", "", "", []string{"--inclusive=maybe"}, 0, 4},
@@ -93,6 +97,12 @@ func TestBinaryHistoryOptions(t *testing.T) {
 				t.Fatalf("exit=%d requests=%d stdout=%s stderr=%s", exitCode(err), calls.Load(), out, stderr)
 			}
 			if tc.exit != 0 {
+				switch tc.name {
+				case "timestamp as user", "whole seconds as user", "user as timestamp", "enterprise user as timestamp":
+					if !strings.Contains(out+stderr, "--user (-u)") || !strings.Contains(out+stderr, "--until (-U)") {
+						t.Fatalf("missing migration guidance: %s%s", out, stderr)
+					}
+				}
 				if tc.mode == "human" && out != "" || tc.mode != "human" && !strings.Contains(out, `"data":null`) {
 					t.Fatal(out)
 				}

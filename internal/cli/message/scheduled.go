@@ -166,7 +166,7 @@ func newScheduledCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	listCmd.Flags().StringVarP(&listOpts.Channel, "channel", "c", "", "Channel ID, name, or alias")
 	listCmd.Flags().StringVarP(&listOpts.Cursor, "cursor", "C", "", "Pagination cursor")
 	listCmd.Flags().StringVarP(&listOpts.Since, "since", "s", "", "Earliest scheduled time (RFC3339 with zone or Unix seconds)")
-	listCmd.Flags().StringVarP(&listOpts.Until, "until", "u", "", "Latest scheduled time (RFC3339 with zone or Unix seconds)")
+	listCmd.Flags().StringVarP(&listOpts.Until, "until", "U", "", "Latest scheduled time (RFC3339 with zone or Unix seconds)")
 	listCmd.Flags().IntVarP(&listOpts.Limit, "limit", "L", 0, "Scheduled messages per page (0 uses Slack’s default)")
 	scheduledCmd.AddCommand(listCmd)
 

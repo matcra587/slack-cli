@@ -120,7 +120,7 @@ func TestBinaryReactionFlagsKeepExactTargetsAndOrderedEmoji(t *testing.T) {
 								}
 								channelFlag, timeFlag, emojiFlag, userFlag, intervalFlag := "--channel", "--timestamp", "--emoji", "--user", "--interval"
 								if short {
-									channelFlag, timeFlag, emojiFlag, userFlag, intervalFlag = "-c", "-t", "-e", "-U", "-i"
+									channelFlag, timeFlag, emojiFlag, userFlag, intervalFlag = "-c", "-t", "-e", "-u", "-i"
 								}
 								args := []string{"react", action, channelFlag, target.channel, timeFlag, target.timestamp, "--output=" + mode, "--color=never", "--no-throttle", "--timeout=2s"}
 								if mutation {

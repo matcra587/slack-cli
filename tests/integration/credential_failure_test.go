@@ -28,14 +28,30 @@ func TestBinaryCredentialProviderFailuresAreBoundedAndRecoverable(t *testing.T) 
 	for _, tc := range []struct {
 		name string
 		exit int
-	}{{"fail", 1}, {"wait", 7}, {"empty", 1}} {
+	}{
+		{"fail", 1},
+		{"wait", 7},
+		{"empty", 1},
+		{"oversized", 1},
+		{"oversized-wait", 1},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
 			isolated := t.TempDir()
 			bin := filepath.Join(isolated, "bin")
 			if err := os.Mkdir(bin, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$SLICK_OP_FIXTURE_CALLS\"\ncase \"$SLICK_OP_FIXTURE_MODE\" in\nfail) printf '%s\\n' 'synthetic-private-provider-error' >&2; exit 1;;\nwait) exec /bin/sleep 30;;\nempty) exit 0;;\nsuccess) exec /bin/cat \"$SLICK_OP_FIXTURE_RESULT\";;\nesac\n"
+			script := `#!/bin/sh
+printf '%s\n' "$*" >> "$SLICK_OP_FIXTURE_CALLS"
+case "$SLICK_OP_FIXTURE_MODE" in
+fail) printf '%s\n' 'synthetic-private-provider-error' >&2; exit 1;;
+wait) exec /bin/sleep 30;;
+empty) exit 0;;
+oversized-wait) printf '%65537s' ''; exec /bin/sleep 30;;
+oversized) printf ' '; exec /bin/cat "$SLICK_OP_FIXTURE_RESULT";;
+success) exec /bin/cat "$SLICK_OP_FIXTURE_RESULT";;
+esac
+`
 			if err := os.WriteFile(filepath.Join(bin, "op"), []byte(script), 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -45,6 +61,9 @@ func TestBinaryCredentialProviderFailuresAreBoundedAndRecoverable(t *testing.T) 
 			encoded, err := config.EncodeCredential(config.CredentialPayload{AccessToken: token})
 			if err != nil {
 				t.Fatal(err)
+			}
+			if tc.name == "oversized" {
+				encoded += strings.Repeat(" ", (64<<10)-len(encoded))
 			}
 			if err := os.WriteFile(resultFile, []byte(encoded), 0o600); err != nil {
 				t.Fatal(err)

@@ -53,12 +53,36 @@ func (f SecretReaderFunc) Read(ctx context.Context, ref string) (string, error) 
 
 type opSecretReader struct{}
 
+type secretOutput struct {
+	text   strings.Builder
+	cancel context.CancelCauseFunc
+}
+
+func (out *secretOutput) Write(p []byte) (int, error) {
+	const maxBytes = 64 << 10
+	if len(p) > maxBytes-out.text.Len() {
+		err := errors.New("1Password output exceeds 64 KiB")
+		out.cancel(err)
+		return 0, err
+	}
+	return out.text.Write(p)
+}
+
 func (opSecretReader) Read(ctx context.Context, ref string) (string, error) {
-	out, err := exec.CommandContext(ctx, "op", "read", ref).Output() //nolint:gosec // The 1Password reference is explicit user configuration, not shell-expanded input.
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	out := secretOutput{cancel: cancel}
+	cmd := exec.CommandContext(ctx, "op", "read", ref) //nolint:gosec // The 1Password reference is explicit user configuration, not shell-expanded input.
+	cmd.Stdout = &out
+	cmd.WaitDelay = time.Second
+	err := cmd.Run()
+	if cause := context.Cause(ctx); cause != nil {
+		return "", cause
+	}
 	if err != nil {
 		return "", fmt.Errorf("reading 1Password secret: %w", err)
 	}
-	return strings.TrimSpace(string(out)), nil
+	return strings.TrimSpace(out.text.String()), nil
 }
 
 func (r CredentialTokenResolver) secretReader() SecretReader {

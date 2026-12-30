@@ -1,6 +1,8 @@
 package testutil_test
 
 import (
+	"os"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -14,6 +16,16 @@ echo "stdout:${SLACK_TEST_ENV}:${line}"
 echo "stderr:${SLACK_TEST_ENV}" >&2
 exit 7
 `)
+
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mode := info.Mode().Perm(); mode != 0o700 {
+			t.Fatalf("test executable permissions %o, want 700", mode)
+		}
+	}
 
 	result := testutil.RunBinary(t, script, nil, testutil.CommandOptions{
 		Stdin: "from-stdin\n",

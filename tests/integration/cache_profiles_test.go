@@ -248,8 +248,14 @@ func TestBinaryAmbiguousOverrideBlocksCachedAndNetworkResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls.Store(0)
-	for _, args := range [][]string{{"cache", "users"}, {"lookup", "user", "--workspace=qa_east"}, {"api", "call", "auth.test"}} {
-		out, diag, err := run(append(args, "--output=json")...)
+	send := []string{"message", "send", "--channel=C123", "--message=Release review"}
+	for _, args := range [][]string{
+		{"cache", "users", "--output=json"},
+		{"lookup", "user", "--workspace=qa_east", "--output=json"},
+		{"api", "call", "auth.test", "--output=json"},
+		append(send, "--output=compact"),
+	} {
+		out, diag, err := run(args...)
 		var result struct {
 			OK     bool
 			Errors []struct{ Type, Message string }
@@ -260,6 +266,13 @@ func TestBinaryAmbiguousOverrideBlocksCachedAndNetworkResults(t *testing.T) {
 	}
 	if out, diag, err := run("lookup", "user", "--output=human", "--color=never"); exitCode(err) != 1 || out != "" || !strings.Contains(diag, "Unset") {
 		t.Errorf("missing recovery advice: %v %s %s", err, out, diag)
+	}
+	out, diag, err := run(append(send, "--dry-run", "--output=compact")...)
+	var preview struct {
+		DryRun bool `json:"dry_run"`
+	}
+	if err != nil || diag != "" || json.Unmarshal([]byte(out), &preview) != nil || !preview.DryRun {
+		t.Errorf("offline preview blocked: %v %s %s", err, out, diag)
 	}
 	for _, kind := range []string{"user", "channel"} {
 		if out, diag, err := run("--@complete=" + kind); err != nil || out+diag != "" {

@@ -57,10 +57,13 @@ func TestHashEntityStylePreservesPaletteSelection(t *testing.T) {
 		t.Fatal("unexpected style for an empty palette")
 	}
 	th.EntityColors = []color.Color{color.Black, color.White, color.Transparent}
-	for _, key := range []string{"user", " USER "} {
-		style := clioutput.HashEntityStyle(th, key)
-		if style == nil || style.GetForeground() != th.EntityColors[0] {
-			t.Errorf("unexpected palette index for %q", key)
+	for _, tc := range []struct {
+		key   string
+		index int
+	}{{"user", 0}, {" USER ", 0}, {"release", 1}, {"channel", 2}} {
+		style := clioutput.HashEntityStyle(th, tc.key)
+		if style == nil || style.GetForeground() != th.EntityColors[tc.index] {
+			t.Errorf("unexpected palette index for %q", tc.key)
 		}
 	}
 }

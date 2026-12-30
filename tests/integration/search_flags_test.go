@@ -63,7 +63,8 @@ func TestBinarySearchFlagsPreserveQueryPagingAndFullText(t *testing.T) {
 					{name: "malformed full", args: append(query("release"), full+"=maybe"), code: 4},
 					{name: "bot profile", args: append(query("release"), "--workspace=bot"), code: 1},
 				}
-				var current, calls, searches atomic.Int32
+				var current atomic.Int64
+				var calls, searches atomic.Int32
 				var activeTest atomic.Pointer[testing.T]
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					t := activeTest.Load()
@@ -127,7 +128,7 @@ func TestBinarySearchFlagsPreserveQueryPagingAndFullText(t *testing.T) {
 				for i, sc := range scenarios {
 					t.Run(sc.name, func(t *testing.T) {
 						activeTest.Store(t)
-						current.Store(int32(i))
+						current.Store(int64(i))
 						beforeCalls, beforeSearches := calls.Load(), searches.Load()
 						ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 						defer cancel()

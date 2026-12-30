@@ -76,14 +76,20 @@ func (s *SlackServer) Requests(method string) []SlackRequest {
 }
 
 func (s *SlackServer) serveHTTP(w http.ResponseWriter, r *http.Request) {
+	const maxRequestBytes = 8 << 20
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
 	body, err := io.ReadAll(r.Body)
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		http.Error(w, "mock Slack request too large", http.StatusRequestEntityTooLarge)
+		return
+	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	_ = r.Body.Close()
 	r.Body = io.NopCloser(bytes.NewReader(body))
-	if err := r.ParseMultipartForm(32 << 20); err != nil {
+	if err := r.ParseMultipartForm(maxRequestBytes); err != nil {
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		_ = r.ParseForm()
 	}

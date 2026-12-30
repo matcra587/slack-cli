@@ -93,8 +93,8 @@ func TestLiveFileUpload(t *testing.T) {
 	if !slices.Contains(s.scopes, "files:read") || !slices.Contains(s.scopes, "files:write") {
 		t.Skip("upload unverified: files:read and files:write are both required before creation")
 	}
-	path := filepath.Join(r.plan.RunRoot, "artifact-"+r.plan.RunID+".txt")
-	if os.WriteFile(path, []byte("Synthetic release review "+r.plan.RunID), 0o600) != nil {
+	path, err := r.plan.writeUploadFixture()
+	if err != nil {
 		t.Fatal("cannot prepare isolated upload")
 	}
 	liveCall(t, r, "upload", r.plan.PublicChannel, path, "Review "+r.plan.RunID)

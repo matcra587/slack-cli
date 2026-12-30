@@ -157,7 +157,7 @@ func TestAuthOAuthLifecycleHonorsCancellationAndProtectsState(t *testing.T) {
 			} else if runErr != nil {
 				t.Fatalf("unstructured OAuth error: %v", runErr)
 			}
-			if gotExit != tc.exit || calls.Load() != int32(tc.calls) {
+			if gotExit != tc.exit || int(calls.Load()) != tc.calls {
 				t.Errorf("OAuth exit/calls = %d/%d, want %d/%d", gotExit, calls.Load(), tc.exit, tc.calls)
 			}
 			if tc.exit == 1 && (wireAuthError == "" || runErr == nil || runErr.Error() != wireAuthError) {

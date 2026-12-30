@@ -1,9 +1,13 @@
 package testutil_test
 
 import (
+	"bytes"
 	"errors"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/matcra587/slack-cli/internal/testutil"
@@ -54,5 +58,41 @@ func TestFakeKeychainStoresRetrievesAndDeletesSecrets(t *testing.T) {
 	}
 	if _, err := keychain.Get("slack-cli", "default"); !errors.Is(err, testutil.ErrSecretNotFound) {
 		t.Fatalf("Get after Delete error = %v, want ErrSecretNotFound", err)
+	}
+}
+
+func TestSlackServerBoundsMultipartBeforeRecording(t *testing.T) {
+	const limit = 8 << 20
+	server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
+		"upload": func(req testutil.SlackRequest) testutil.SlackResponse {
+			return testutil.JSONResponse(`{"ok":true}`)
+		},
+	})
+	var form bytes.Buffer
+	writer := multipart.NewWriter(&form)
+	if err := writer.WriteField("channel", "C1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ size, want int }{
+		{limit + 1, http.StatusRequestEntityTooLarge}, {limit, http.StatusOK},
+	} {
+		body := io.MultiReader(bytes.NewReader(form.Bytes()), strings.NewReader(strings.Repeat(" ", tc.size-form.Len())))
+		resp, err := http.Post(server.BaseURL()+"/api/upload", writer.FormDataContentType(), body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := resp.Body.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != tc.want {
+			t.Errorf("request size %d returned %d, want %d", tc.size, resp.StatusCode, tc.want)
+		}
+	}
+	got := server.Requests("upload")
+	if len(got) != 1 || len(got[0].Body) != limit || got[0].Form.Get("channel") != "C1" {
+		t.Fatal("expected only the valid multipart request with its parsed form")
 	}
 }

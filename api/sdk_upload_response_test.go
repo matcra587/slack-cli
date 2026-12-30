@@ -112,18 +112,19 @@ func TestSDKUploadGuardPreservesStructuredPermissionErrors(t *testing.T) {
 
 func TestSDKUploadGuardLeavesFileDownloadsUntouched(t *testing.T) {
 	t.Parallel()
+	payload := strings.Repeat("original file bytes", 8192)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer xoxp-synthetic-download" {
 			t.Error("wrong download request")
 		}
-		if _, err := io.WriteString(w, "original file bytes"); err != nil {
+		if _, err := io.WriteString(w, payload); err != nil {
 			t.Error(err)
 		}
 	}))
 	defer server.Close()
 	client := api.NewSDKClient("xoxp-synthetic-download", api.SDKOptions{APIURL: server.URL, NoThrottle: true})
 	var out bytes.Buffer
-	if err := client.GetFileContext(t.Context(), server.URL+"/files-pri/F1/files.info", &out); err != nil || out.String() != "original file bytes" {
+	if err := client.GetFileContext(t.Context(), server.URL+"/files-pri/F1/files.info", &out); err != nil || out.String() != payload {
 		t.Fatalf("Web API guard changed a file download: %v", err)
 	}
 }

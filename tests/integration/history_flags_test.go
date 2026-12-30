@@ -31,7 +31,8 @@ func TestBinaryHistoryFlagsKeepWindowsFiltersAndNestedPages(t *testing.T) {
 						if tokenType == "bot" {
 							channel, scope, token = "D_TARGET", "im:history", "xoxb-synthetic-history-flags"
 						}
-						var phase, rootCalls, nestedCalls atomic.Int32
+						var phase atomic.Int64
+						var rootCalls, nestedCalls atomic.Int32
 						var activeTest atomic.Pointer[testing.T]
 						server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 							t := activeTest.Load()
@@ -116,7 +117,7 @@ func TestBinaryHistoryFlagsKeepWindowsFiltersAndNestedPages(t *testing.T) {
 						for i, name := range []string{"explicit padded options", "remove filters", "remove thread", "empty filtered page"} {
 							t.Run(name, func(t *testing.T) {
 								activeTest.Store(t)
-								phase.Store(int32(i))
+								phase.Store(int64(i))
 								beforeRoot, beforeNested := rootCalls.Load(), nestedCalls.Load()
 								args := append([]string{"history", "list", "--output=" + mode, "--color=never", "--no-throttle"}, flag("--channel", "-c", " target ")...)
 								if route == "thread" && i != 2 {

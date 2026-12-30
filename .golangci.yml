@@ -60,39 +60,8 @@ linters:
         - style
 
     gosec:
-      # gosec.includes is an explicit allow-list. Dropping it would surface
-      # G104/G112/G115/G117/G120/G122/G602; those need real fixes (integer overflow
-      # conversions, ReadHeaderTimeout, unhandled close errors, multipart bounds)
-      # before the allow-list can be removed.
-      includes:
-        - G101
-        - G102
-        - G103
-        - G106
-        - G107
-        - G108
-        - G109
-        - G110
-        - G111
-        - G201
-        - G202
-        - G203
-        - G204
-        - G301
-        - G302
-        - G303
-        - G304
-        - G305
-        - G306
-        - G307
-        - G401
-        - G402
-        - G403
-        - G404
-        - G501
-        - G502
-        - G503
-        - G504
+      # Use the full rule set. Standard G104 checks unhandled calls. Audit
+      # mode also flags explicit blank assignments, including cleanup paths.
       config:
         G101:
           pattern: "(?i)passwd|pass|password|pwd|secret|private_key|token|api_key"
@@ -100,9 +69,7 @@ linters:
           entropy_threshold: "80.0"
           per_char_threshold: "3.0"
           truncate: "32"
-        G306: "0750"
         global:
-          audit: enabled
           nosec: enabled
 
     misspell:
@@ -114,10 +81,136 @@ linters:
 
   exclusions:
     rules:
-      - path: '(.+_test\.go|^internal/testutil/)'
-        linters:
-          - gosec
-        text: "G101|G204|G304|G306"
+      # Config stores a reference. Only the keyring payload contains the token.
+      - path: '^internal/config/credentials\.go$'
+        linters: [gosec]
+        text: '^G117:'
+        source: 'json\.Marshal\(payload\)'
+      # The CLI validates its endpoint. Explicit SDK endpoint overrides are trusted.
+      - path: '^api/sdk_http\.go$'
+        linters: [gosec]
+        text: '^G704:'
+        source: 'c\.client\.Do\(req\)'
+      # Health uses fixed paths on validated endpoints and refuses redirects.
+      - path: '^internal/cli/health/health\.go$'
+        linters: [gosec]
+        text: '^G704:'
+        source: 'client\.Do\(req\)'
+      # The TOML writer embeds strings.Builder, whose WriteString always succeeds.
+      - path: '^internal/config/loader\.go$'
+        linters: [gosec]
+        text: '^G104:'
+        source: '^\s*b\.WriteString\('
+      # Fixture tokens are synthetic or literal names of credential references.
+      - path: '_test\.go$'
+        linters: [gosec]
+        text: '^G101:'
+        source: 'xox[bp]-(synthetic|fixture|unselected|configured|file-secret|env-secret|oauth|keep-me|revoke-|global-env|profile-env)|xoxe-synthetic|"env:(SLICK_|SYNTHETIC_)|"keychain:slack-cli/New"'
+      # G101 also reports the opening line of multiline fake profile literals.
+      - path: '^(cmd/slick/testhelpers|internal/(cli/[^/]+/[^/]+|config/loader_codec|credentials/credentials))_test\.go$'
+        linters: [gosec]
+        text: '^G101:'
+        source: '^\s*"default": \{$|runtimetest\.NewRuntime\(t, runtimetest\.Options\{$|CredentialTokenResolver\{.*config\.WorkspaceProfile\{$'
+      # Synthetic response fields test redaction, and the dotted-profile test uses an env reference.
+      - path: '^tests/integration/(cache_lifecycle|search_flags|config_profile_keys)_test\.go$'
+        linters: [gosec]
+        text: '^G101:'
+        source: '"unreviewed_secret": "synthetic-|cfg\.Workspaces\[name\] = config\.WorkspaceProfile\{$'
+      # Tests read back fixture files to assert persistence and cleanup.
+      - path: '_test\.go$'
+        linters: [gosec]
+        text: '^G304:'
+        source: 'os\.ReadFile\('
+      # These helpers check for an empty path before walking the command tree.
+      - path: '^cmd/slick/(agent_root|completion_root)_test\.go$'
+        linters: [gosec]
+        text: '^G602:'
+        source: 'path\[(0|1:)\]'
+      # Both flag parsers check i+1 against len(args) before advancing i.
+      - path: '^cmd/slick/main\.go$'
+        linters: [gosec]
+        text: '^G602:'
+        source: '^\s*value = args\[i\]$'
+      # The form parser replays only the buffer accepted by MaxBytesReader.
+      - path: '^internal/testutil/slack_server_testutil\.go$'
+        linters: [gosec]
+        text: '^G120:'
+        source: 'r\.ParseMultipartForm\(maxRequestBytes\)'
+      # The two HTTP cookie-jar fixtures intentionally run on loopback HTTP.
+      - path: '^(api/sdk|internal/credentials/oauth_http)_test\.go$'
+        linters: [gosec]
+        text: '^G124:'
+        source: 'jar\.SetCookies\('
+      # Local upload fixtures return their own httptest address as JSON.
+      - path: '^(cmd/slick/upload_cancel_contract|internal/cli/file/file)_test\.go$'
+        linters: [gosec]
+        text: '^G705:'
+        source: 'upload_url.*r\.Host'
+      # The loopback Slack stub sets application/json before writing the test response.
+      - path: '^tests/integration/pipe_contract_test\.go$'
+        linters: [gosec]
+        text: '^G705:'
+        source: 'w\.Write\(\[\]byte\(body\)\)'
+      # The test relays validate allowed methods and pin the upstream host.
+      - path: '^tests/live/(faults|observer)_test\.go$'
+        linters: [gosec]
+        text: '^G704:'
+        source: 'http\.NewRequestWithContext\(in\.Context\(\), http\.MethodPost|upstream\.Do\(request\)'
+      # These tests only inspect a local checkout or a private cache fixture.
+      - path: '^(cmd/slick/(cache_preview_contract|slack_go)|tests/integration/cache_profiles)_test\.go$'
+        linters: [gosec]
+        text: '^G122:'
+        source: 'os\.ReadFile\(path\)'
+      # These paths are allocated inside the test directory before each check.
+      - path: '^(auth/auth|tests/live/safety|internal/config/loader_atomic_linux|tests/integration/status_(flags|response))_test\.go$'
+        linters: [gosec]
+        text: '^G703:'
+        source: 'os\.(ReadFile\(path\)|WriteFile\((p\.ConfigPath|path), (raw|body|prior), 0o600\))'
+      # The prior config is intentionally too permissive to verify mode repair.
+      - path: '^internal/config/loader_atomic_test\.go$'
+        linters: [gosec]
+        text: '^G306:'
+        source: 'os\.WriteFile\(path, \[\]byte\("prior"\), 0o644\)'
+      # Synthetic executables need owner execute permission in private directories.
+      - path: '^(internal/testutil/command_testutil|tests/live/safety_test)\.go$'
+        linters: [gosec]
+        text: '^G306:'
+        source: 'os\.WriteFile\((path, \[\]byte\(content\)|p\.Binary, \[\]byte\("synthetic executable placeholder"\)), 0o700\)'
+      # These fake credential providers are private executable scripts.
+      - path: '^tests/integration/.*_test\.go$'
+        linters: [gosec]
+        text: '^G306:'
+        source: 'os\.WriteFile\((filepath\.Join\(bin, "op"\)|op), .*, 0o700\)'
+      # The child is this test binary running a fixed named test.
+      - path: '^(cmd/slick/unit_environment|internal/config/loader_atomic_linux)_test\.go$'
+        linters: [gosec]
+        text: '^G204:'
+        source: 'exec\.CommandContext\(ctx, (executable|binary), "-test.run='
+      # Helpers run a test fixture or the CLI validated inside the private run directory.
+      - path: '^(internal/testutil/command_testutil|tests/live/(runner|faults)_test)\.go$'
+        linters: [gosec]
+        text: '^G(204|702):'
+        source: 'exec\.CommandContext\(ctx, binary, args\.\.\.\)'
+      # Integration tests invoke the freshly built Slick binary without a shell.
+      - path: '^tests/integration/.*_test\.go$'
+        linters: [gosec]
+        text: '^G204:'
+        source: 'exec\.CommandContext\((ctx|t\.Context\(\)), (binary|buildSlackBinary\(t\)),'
+      # Fixed build command, re-executed file-limit test, and Fish with a constant script.
+      - path: '^tests/integration/(pipe_contract|completion_install_linux|completion_script)_test\.go$'
+        linters: [gosec]
+        text: '^G204:'
+        source: 'exec\.CommandContext\((ctx, "go", args|ctx, executable, helperArgs|t\.Context\(\), fish, "--no-config", "-c", .source -;)'
+      # Live plans are checked for location, type, mode and size before opening.
+      - path: '^tests/live/runner_test\.go$'
+        linters: [gosec]
+        text: '^G304:'
+        source: 'os\.Open\(path\)'
+      # Run ledgers, uploads and fault markers are exclusively created with owner-only access.
+      - path: '^tests/live/(runner|faults)_test\.go$'
+        linters: [gosec]
+        text: '^G304:'
+        source: 'os\.OpenFile\((ledger|path), os\.O_CREATE\|os\.O_EXCL\|os\.O_WRONLY, 0o600\)'
       # Omitempty semantics are intentional for the JSON/YAML contract here:
       # tests assert empty-struct omission (output_test.go) and the manifest
       # contract requires stable diffs; converting to omitzero would change

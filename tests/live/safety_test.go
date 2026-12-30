@@ -84,6 +84,27 @@ func syntheticPlan(t *testing.T) livePlan {
 	return p
 }
 
+func TestUploadFixtureDoesNotReplaceExistingFiles(t *testing.T) {
+	p := syntheticPlan(t)
+	path, err := p.writeUploadFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil || string(content) != "Synthetic release review "+p.RunID {
+		t.Fatal("missing upload fixture or run marker")
+	}
+	if err := os.WriteFile(path, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.writeUploadFixture(); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("second upload fixture creation returned %v, want file exists", err)
+	}
+	if content, err := os.ReadFile(path); err != nil || string(content) != "keep" {
+		t.Fatal("existing file changed")
+	}
+}
+
 func syntheticRunner(t *testing.T, p livePlan, observer *syntheticObserver, execute liveExec) *liveRunner {
 	t.Helper()
 	r, err := newLiveRunner(p, "xoxp-explicit-synthetic", observer, execute)

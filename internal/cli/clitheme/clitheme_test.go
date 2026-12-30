@@ -27,7 +27,7 @@ func TestLoginHuhThemeUsesClibSemanticColors(t *testing.T) {
 func assertSameColor(t *testing.T, want string, got color.Color) {
 	t.Helper()
 	r, g, b, _ := got.RGBA()
-	gotHex := fmt.Sprintf("#%02x%02x%02x", uint8(r>>8), uint8(g>>8), uint8(b>>8))
+	gotHex := fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
 	if gotHex != want {
 		t.Fatalf("color = %s, want %s", gotHex, want)
 	}

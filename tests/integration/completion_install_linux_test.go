@@ -83,7 +83,7 @@ func TestBinaryCompletionFailedUpdatePreservesPriorScript(t *testing.T) {
 				}
 			}
 			prior := []byte("# synthetic prior completion\n" + strings.Repeat("prior-state\n", 400))
-			if err := os.WriteFile(priorPath, prior, 0o640); err != nil {
+			if err := os.WriteFile(priorPath, prior, 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.Chmod(priorPath, 0o640); err != nil { //nolint:gosec // Synthetic script tests preservation of an existing group-read mode regardless of umask.
@@ -119,7 +119,11 @@ func TestBinaryCompletionFailedUpdatePreservesPriorScript(t *testing.T) {
 				var cmd *exec.Cmd
 				if limited {
 					helperArgs := append([]string{"-test.run=^TestCompletionFileSizeLimitHelper$", "--", binary}, args...)
-					cmd = exec.CommandContext(ctx, os.Args[0], helperArgs...)
+					executable, err := os.Executable()
+					if err != nil {
+						t.Fatal(err)
+					}
+					cmd = exec.CommandContext(ctx, executable, helperArgs...)
 				} else {
 					cmd = exec.CommandContext(ctx, binary, args...)
 				}

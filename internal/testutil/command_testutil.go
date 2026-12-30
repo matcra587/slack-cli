@@ -77,7 +77,7 @@ func WriteExecutable(t testing.TB, name, content string) string {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o700); err != nil {
 		t.Fatalf("write executable: %v", err)
 	}
 	return path

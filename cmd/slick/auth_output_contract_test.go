@@ -85,7 +85,7 @@ func TestAuthResultWriteFailuresKeepAppliedStateWithoutReplay(t *testing.T) {
 				runtime.CancelTimeout()
 			}
 			failure, ok := errors.AsType[clioutput.CommandError](runErr)
-			if !ok || failure.CLIError.ExitCode != 8 || writer.calls != 1 || store.sets != tc.sets || calls.Load() != int32(tc.apiCalls) || resolutions.Load() != 0 {
+			if !ok || failure.CLIError.ExitCode != 8 || writer.calls != 1 || store.sets != tc.sets || int(calls.Load()) != tc.apiCalls || resolutions.Load() != 0 {
 				t.Fatal("auth output failure lost exit 8, repeated output or repeated the operation")
 			}
 			if strings.Count(diagnostic.String(), "output_write_failed") != 1 || !strings.Contains(diagnostic.String(), "exit_code=8") {

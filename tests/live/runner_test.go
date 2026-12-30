@@ -40,6 +40,16 @@ type livePlan struct {
 	Binary         string   `json:"-"`
 }
 
+func (p livePlan) writeUploadFixture() (string, error) {
+	path := filepath.Join(p.RunRoot, "artifact-"+p.RunID+".txt")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return "", err
+	}
+	_, err = f.WriteString("Synthetic release review " + p.RunID)
+	return path, errors.Join(err, f.Close())
+}
+
 // The explicit confirmation and plan path are checked before credentials or
 // ordinary configuration can be consulted. Diagnostics deliberately omit input.
 func loadLivePlan(getenv func(string) string) (livePlan, error) {

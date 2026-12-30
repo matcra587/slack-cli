@@ -63,7 +63,9 @@ mise exec go -- go run ./internal/cmd/slackcatalog \
 
 Downloads use six workers, a 20-second request timeout, a five-minute overall timeout, an HTTPS origin restriction, and a source-size limit. A failed download or parse stops generation before replacing output files.
 
-Both output files are staged before publication. If a later file replacement fails, the generator restores earlier files and their permissions. If restoration also fails, it keeps the prior bytes in a temporary backup and reports its path. Two filesystem paths cannot change atomically: process termination or power loss between replacements can still leave a mixed generation. Run one generator at a time for a given output pair.
+The generator stages both JSON files before publication. Each new file and each rollback backup must fit within 8 MiB. If an existing file changes identity or size before backup, the generator stops before replacing either file.
+
+If a later file replacement fails, the generator restores earlier files and their permissions. If restoration also fails, it keeps the prior bytes in a temporary backup and reports its path. Two filesystem paths cannot change atomically: process termination or power loss between replacements can still leave a mixed generation. Run one generator at a time for a given output pair.
 
 For repeatable offline generation, pass `-index` with a saved sitemap, `-docs-dir` with the corresponding method Markdown files, and `-date` with their retrieval date. `-sdk-dir` and `-sdk-version` must refer to the same SDK version. Review the resulting metadata diff and execution policy before committing it.
 

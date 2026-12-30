@@ -128,3 +128,82 @@ func TestPairPublicationUpdatesBothOutputs(t *testing.T) {
 		}
 	}
 }
+
+func TestBackupRejectsReplacedOutput(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "methods.json")
+	writePriorGeneration(t, path, "first")
+	prior, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path, filepath.Join(dir, "original")); err != nil {
+		t.Fatal(err)
+	}
+	writePriorGeneration(t, path, "other")
+	if backup, err := backupFile(path, prior); err == nil || backup != "" {
+		t.Fatal("catalog backed up a different file than the one checked")
+	}
+}
+
+func TestCatalogBackupSizeLimit(t *testing.T) {
+	t.Parallel()
+	const limit = 8 << 20
+	for _, tc := range []struct {
+		name string
+		size int64
+	}{
+		{"at limit", limit},
+		{"over limit", limit + 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			first, second := filepath.Join(dir, "methods.json"), filepath.Join(dir, "sdk.json")
+			writePriorGeneration(t, first, "prior")
+			if err := os.WriteFile(second, []byte("original"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Truncate(second, tc.size); err != nil {
+				t.Fatal(err)
+			}
+			calls := 0
+			err := publishJSON([]jsonOutput{{first, "one"}, {second, "two"}}, func(from, to string) error {
+				calls++
+				return os.Rename(from, to)
+			})
+			if tc.size == limit {
+				if err != nil || calls != 2 {
+					t.Fatalf("valid backup rejected: calls=%d err=%v", calls, err)
+				}
+			} else {
+				if err == nil || calls != 0 {
+					t.Fatal("oversized backup allowed publication")
+				}
+				if info, err := os.Stat(second); err != nil || info.Size() != tc.size {
+					t.Fatal("prior catalog was truncated")
+				}
+			}
+			if entries, err := os.ReadDir(dir); err != nil || len(entries) != 2 {
+				t.Fatal("catalog staging files leaked")
+			}
+		})
+	}
+}
+
+func TestCatalogOutputFitsNextBackup(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "methods.json")
+	const limit = 8 << 20
+	// JSON string quotes and the final newline occupy three bytes.
+	value := strings.Repeat("x", limit-3)
+	if err := writeJSON(path, value); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeJSON(path, value+"x"); err == nil {
+		t.Fatal("published a catalog too large to back up on the next run")
+	}
+	if info, err := os.Stat(path); err != nil || info.Size() != limit {
+		t.Fatal("previous generation was replaced")
+	}
+}

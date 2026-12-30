@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
+
+const maxCatalogBytes = 8 << 20
 
 type jsonOutput struct {
 	path  string
@@ -50,6 +53,10 @@ func publishJSON(outputs []jsonOutput, rename func(string, string) error) error 
 		if err != nil {
 			return err
 		}
+		// A published generation must fit in the next run's rollback backup.
+		if len(raw)+1 > maxCatalogBytes {
+			return errors.New("catalog output exceeds 8 MiB")
+		}
 		prior, err := os.Lstat(path)
 		if err != nil && !os.IsNotExist(err) {
 			return err
@@ -71,11 +78,7 @@ func publishJSON(outputs []jsonOutput, rename func(string, string) error) error 
 			return err
 		}
 		if prior != nil {
-			old, err := os.ReadFile(path) //nolint:gosec // Explicit generator output is backed up before publication.
-			if err != nil {
-				return err
-			}
-			current.backup, err = stageFile(path, old, prior.Mode().Perm())
+			current.backup, err = backupFile(path, prior)
 			if err != nil {
 				return err
 			}
@@ -105,6 +108,32 @@ func publishJSON(outputs []jsonOutput, rename func(string, string) error) error 
 		}
 	}
 	return nil
+}
+
+func backupFile(path string, prior os.FileInfo) (string, error) {
+	file, err := os.Open(path) //nolint:gosec // Verify the opened generator output against the preflight identity before reading.
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() || !os.SameFile(prior, info) || info.Size() != prior.Size() {
+		return "", errors.New("catalog output changed before backup")
+	}
+	if info.Size() > maxCatalogBytes {
+		return "", errors.New("catalog backup exceeds 8 MiB")
+	}
+	old, err := io.ReadAll(io.LimitReader(file, info.Size()+1))
+	if err != nil {
+		return "", err
+	}
+	if int64(len(old)) != info.Size() {
+		return "", errors.New("catalog output changed during backup")
+	}
+	return stageFile(path, old, prior.Mode().Perm())
 }
 
 func stageFile(path string, raw []byte, mode os.FileMode) (string, error) {

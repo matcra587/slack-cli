@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
-	xfilepath "github.com/gechr/x/filepath"
+	"github.com/matcra587/slack-cli/internal/localfile"
 )
 
 func LoadFile(path string) (*Config, error) {
@@ -74,7 +74,7 @@ func SaveFile(path string, cfg *Config) error {
 		return fmt.Errorf("creating config directory: %w", err)
 	}
 
-	writePath, err := configWritePath(path)
+	writePath, _, err := localfile.WriteTarget(path, true)
 	if err != nil {
 		return fmt.Errorf("resolving config destination: %w", err)
 	}
@@ -82,48 +82,6 @@ func SaveFile(path string, cfg *Config) error {
 		return fmt.Errorf("writing config file: %w", err)
 	}
 	return nil
-}
-
-// configWritePath follows leaf symlinks without replacing them. Unlike strict
-// path resolution, it accepts a missing final target, as os.WriteFile did.
-func configWritePath(path string) (string, error) {
-	for range 255 {
-		info, err := os.Lstat(path)
-		if os.IsNotExist(err) {
-			return path, nil
-		}
-		if err != nil {
-			return "", err
-		}
-		if info.Mode()&os.ModeSymlink == 0 {
-			if !info.Mode().IsRegular() {
-				return "", fmt.Errorf("config destination is not a regular file")
-			}
-			// Keep the existing file's write-access requirement even though
-			// replacing its directory entry would bypass its read-only mode.
-			file, err := os.OpenFile(path, os.O_WRONLY, 0) //nolint:gosec // Probe write access to the caller-selected config without truncating it.
-			if err != nil {
-				return "", err
-			}
-			if err := file.Close(); err != nil {
-				return "", err
-			}
-			return path, nil
-		}
-		target, err := os.Readlink(path)
-		if err != nil {
-			return "", err
-		}
-		if !filepath.IsAbs(target) {
-			parent, err := xfilepath.Resolve(filepath.Dir(path))
-			if err != nil {
-				return "", err
-			}
-			target = filepath.Join(parent, target)
-		}
-		path = target
-	}
-	return "", fmt.Errorf("too many configuration symlinks")
 }
 
 // configTOMLWriter keeps the explicit persisted-field allowlist and layout,

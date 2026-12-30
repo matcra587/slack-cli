@@ -27,7 +27,7 @@ cache-name suggestions, shell script generation, and completion installation
 need no token.
 
 If a completion update fails before the new script is published, the previous
-script stays intact. Existing symlinks and file permission bits are preserved.
+script and its permissions stay intact. Updates preserve existing symlinks.
 Filesystem failures use exit 5. Error details include `may_have_changed` when
 publication may already have happened. A failure to write the result uses
 exit 8; the requested change may already be complete. Do not treat a lost
@@ -300,7 +300,8 @@ Removal unlinks a symlink without deleting its target. A directory or another
 non-file object at the completion path is left alone and returns exit 5.
 Other scripts and shell settings remain untouched.
 
-On Unix, new completion scripts use mode `0600`. Updates remove group and
+On Unix, Slick creates completion directories with mode `0700` and scripts
+with mode `0600`. Existing directories keep their permissions. Updates remove group and
 other write permissions while preserving read and execute permissions.
 For a symlink, the update applies to its target.
 

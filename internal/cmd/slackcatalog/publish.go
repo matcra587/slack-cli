@@ -1,12 +1,16 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+
+	xfilepath "github.com/gechr/x/filepath"
+	"github.com/matcra587/slack-cli/internal/localfile"
 )
 
 const maxCatalogBytes = 8 << 20
@@ -41,14 +45,6 @@ func publishJSON(outputs []jsonOutput, rename func(string, string) error) error 
 	}()
 	seen := map[string]bool{}
 	for _, output := range outputs {
-		path, err := filepath.Abs(output.path)
-		if err != nil {
-			return err
-		}
-		if seen[path] {
-			return errors.New("catalog outputs must use distinct paths")
-		}
-		seen[path] = true
 		raw, err := json.MarshalIndent(output.value, "", "  ")
 		if err != nil {
 			return err
@@ -57,15 +53,20 @@ func publishJSON(outputs []jsonOutput, rename func(string, string) error) error 
 		if len(raw)+1 > maxCatalogBytes {
 			return errors.New("catalog output exceeds 8 MiB")
 		}
+		path, err := outputPath(output.path)
+		if err != nil {
+			return err
+		}
+		if seen[path] {
+			return errors.New("catalog outputs must use distinct paths")
+		}
+		seen[path] = true
 		prior, err := os.Lstat(path)
 		if err != nil && !os.IsNotExist(err) {
 			return err
 		}
 		if err == nil && !prior.Mode().IsRegular() {
 			return errors.New("catalog output must be a regular file or a new path")
-		}
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			return err
 		}
 		replacement, err := stageFile(path, append(raw, '\n'), 0o644)
 		if err != nil {
@@ -110,27 +111,38 @@ func publishJSON(outputs []jsonOutput, rename func(string, string) error) error 
 	return nil
 }
 
+// Resolve only the parent so aliases compare equal and a symlink at the
+// output itself remains visible to Lstat.
+func outputPath(path string) (string, error) {
+	dir, name := filepath.Split(path)
+	if name == "" || name == "." || name == ".." {
+		return "", errors.New("catalog output must name a file")
+	}
+	dir = cmp.Or(dir, ".")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return "", err
+	}
+	parent, err := xfilepath.Resolve(dir)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(parent, name), nil
+}
+
 func backupFile(path string, prior os.FileInfo) (string, error) {
-	file, err := os.Open(path) //nolint:gosec // Verify the opened generator output against the preflight identity before reading.
+	file, err := localfile.OpenChecked(path, prior)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = file.Close() }()
-	info, err := file.Stat()
-	if err != nil {
-		return "", err
-	}
-	if !info.Mode().IsRegular() || !os.SameFile(prior, info) || info.Size() != prior.Size() {
-		return "", errors.New("catalog output changed before backup")
-	}
-	if info.Size() > maxCatalogBytes {
+	if prior.Size() > maxCatalogBytes {
 		return "", errors.New("catalog backup exceeds 8 MiB")
 	}
-	old, err := io.ReadAll(io.LimitReader(file, info.Size()+1))
+	old, err := io.ReadAll(io.LimitReader(file, prior.Size()+1))
 	if err != nil {
 		return "", err
 	}
-	if int64(len(old)) != info.Size() {
+	if int64(len(old)) != prior.Size() {
 		return "", errors.New("catalog output changed during backup")
 	}
 	return stageFile(path, old, prior.Mode().Perm())

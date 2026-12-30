@@ -48,6 +48,7 @@ func TestBinaryCompletionFailedUpdatePreservesPriorScript(t *testing.T) {
 		{"absolute link", 0o664, 0o644},
 		{"relative link", 0o757, 0o755},
 		{"relative link with parent alias", 0o640, 0o640},
+		{"link through directory alias", 0o640, 0o640},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			kind := tc.kind
@@ -86,6 +87,16 @@ func TestBinaryCompletionFailedUpdatePreservesPriorScript(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
+				}
+				if kind == "link through directory alias" {
+					nested := filepath.Join(filepath.Dir(priorPath), "nested")
+					if err := os.Mkdir(nested, 0o700); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Symlink(nested, filepath.Join(parent, "alias")); err != nil {
+						t.Fatal(err)
+					}
+					target = "alias/../prior.fish"
 				}
 				if err := os.Symlink(target, entry); err != nil {
 					t.Fatal(err)

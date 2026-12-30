@@ -183,3 +183,32 @@ func TestSaveFileFailuresPreservePriorState(t *testing.T) {
 		})
 	}
 }
+
+func TestSaveFileFollowsPhysicalParentInLinkTarget(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	realDir := filepath.Join(dir, "actual", "nested")
+	if err := os.MkdirAll(realDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realDir, filepath.Join(dir, "alias")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	link := filepath.Join(dir, "config.toml")
+	if err := os.Symlink("alias/../target.toml", link); err != nil {
+		t.Fatal(err)
+	}
+	unrelated := filepath.Join(dir, "target.toml")
+	if err := os.WriteFile(unrelated, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.SaveFile(link, atomicConfig()); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(unrelated); err != nil || string(raw) != "keep" {
+		t.Fatal("config save replaced the wrong file")
+	}
+	if _, err := config.LoadFile(link); err != nil {
+		t.Fatalf("config not saved at symlink target: %v", err)
+	}
+}

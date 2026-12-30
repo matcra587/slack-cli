@@ -81,7 +81,7 @@ func TestSecondOutputFailurePreservesPriorGeneration(t *testing.T) {
 }
 
 func TestPairPublicationPreflightsAllOutputs(t *testing.T) {
-	for _, failure := range []string{"encoding", "directory", "same-path", "symlink"} {
+	for _, failure := range []string{"encoding", "directory", "same-path", "alias", "symlink"} {
 		t.Run(failure, func(t *testing.T) {
 			directory := t.TempDir()
 			first := filepath.Join(directory, "methods.json")
@@ -99,6 +99,12 @@ func TestPairPublicationPreflightsAllOutputs(t *testing.T) {
 				}
 			case "same-path":
 				outputs[1].path = first
+			case "alias":
+				alias := filepath.Join(directory, "alias")
+				if err := os.Symlink(directory, alias); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+				outputs[1].path = filepath.Join(alias, filepath.Base(first))
 			case "symlink":
 				if err := os.Symlink(first, second); err != nil {
 					t.Fatal(err)
@@ -205,5 +211,30 @@ func TestCatalogOutputFitsNextBackup(t *testing.T) {
 	}
 	if info, err := os.Stat(path); err != nil || info.Size() != limit {
 		t.Fatal("previous generation was replaced")
+	}
+}
+
+func TestCatalogResolvesParentBeforeDotDot(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	physical := filepath.Join(dir, "physical", "nested")
+	if err := os.MkdirAll(physical, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(dir, "alias")
+	if err := os.Symlink(physical, alias); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	unrelated := filepath.Join(dir, "methods.json")
+	writePriorGeneration(t, unrelated, "keep")
+	path := alias + "/../methods.json"
+	if err := writeJSON(path, "new"); err != nil {
+		t.Fatal(err)
+	}
+	if body, err := os.ReadFile(unrelated); err != nil || string(body) != "keep" {
+		t.Fatal("replaced unrelated catalog")
+	}
+	if body, err := os.ReadFile(path); err != nil || string(body) != "\"new\"\n" {
+		t.Fatal("catalog missing at selected destination")
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -107,6 +108,12 @@ func TestBinaryCompletionActionLifecyclesAndProtocols(t *testing.T) {
 						}
 					}
 					if step.action == "install" && !step.dry || step.action == "uninstall" && step.dry {
+						if runtime.GOOS != "windows" {
+							info, err := os.Stat(filepath.Dir(path))
+							if err != nil || info.Mode().Perm() != 0o700 {
+								t.Fatal("new completion directory is not private")
+							}
+						}
 						saved, err := os.ReadFile(path)
 						if err != nil || !bytes.Equal(saved, expected) {
 							i := 0

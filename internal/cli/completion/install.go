@@ -2,15 +2,14 @@ package completion
 
 import (
 	"bytes"
-	"fmt"
 	"os"
 	"path/filepath"
 
-	xfilepath "github.com/gechr/x/filepath"
 	xos "github.com/gechr/x/os"
 	"github.com/gechr/x/shell"
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
+	"github.com/matcra587/slack-cli/internal/localfile"
 	"github.com/spf13/cobra"
 )
 
@@ -33,22 +32,22 @@ func installScript(cmd *cobra.Command, runtime *cliruntime.RootRuntime, sh strin
 		return installFailure(runtime, path, false)
 	}
 	if cliruntime.DryRun(cmd) {
-		if _, _, err := completionWritePath(path, false); err != nil {
+		if _, _, err := localfile.WriteTarget(path, false); err != nil {
 			return installFailure(runtime, path, false)
 		}
 		return writeCompletionAction(cmd, runtime, completionAction{Action: "install", Shell: sh, Path: path, DryRun: true, WouldChange: true})
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { //nolint:gosec // Retain clib's public completion-directory mode; scripts contain no credentials.
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return installFailure(runtime, path, false)
 	}
-	destination, mode, err := completionWritePath(path, true)
+	destination, mode, err := localfile.WriteTarget(path, true)
 	if err != nil {
 		return installFailure(runtime, path, false)
 	}
 	if err := cmd.Context().Err(); err != nil {
 		return cliruntime.WriteRuntimeError(runtime, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
-	if err := xos.AtomicWrite(destination, script.Bytes(), mode, xos.WithNoFollow()); err != nil {
+	if err := xos.AtomicWrite(destination, script.Bytes(), mode&^0o022, xos.WithNoFollow()); err != nil {
 		// A directory-sync failure can happen after publication. Never retry it.
 		return installFailure(runtime, path, true)
 	}
@@ -75,47 +74,4 @@ func completionFile(sh string) (string, error) {
 	default:
 		return shell.CompletionFile("slick", sh)
 	}
-}
-
-// Follow existing leaf links as the previous installer did. Resolve relative
-// links from their real parent. Preserve write access checks, but never
-// publish a shell script writable by the group or other users.
-func completionWritePath(path string, probeWrite bool) (string, os.FileMode, error) {
-	for range 255 {
-		info, err := os.Lstat(path)
-		if os.IsNotExist(err) {
-			return path, 0o600, nil
-		}
-		if err != nil {
-			return "", 0, err
-		}
-		if info.Mode()&os.ModeSymlink == 0 {
-			if !info.Mode().IsRegular() {
-				return "", 0, fmt.Errorf("completion destination is not a regular file")
-			}
-			if probeWrite {
-				file, err := os.OpenFile(path, os.O_WRONLY, 0) //nolint:gosec // Probe the selected completion file without truncating it.
-				if err != nil {
-					return "", 0, err
-				}
-				if err := file.Close(); err != nil {
-					return "", 0, err
-				}
-			}
-			return path, info.Mode().Perm() &^ 0o022, nil
-		}
-		target, err := os.Readlink(path)
-		if err != nil {
-			return "", 0, err
-		}
-		if !filepath.IsAbs(target) {
-			parent, err := xfilepath.Resolve(filepath.Dir(path))
-			if err != nil {
-				return "", 0, err
-			}
-			target = filepath.Join(parent, target)
-		}
-		path = target
-	}
-	return "", 0, fmt.Errorf("too many completion symlinks")
 }

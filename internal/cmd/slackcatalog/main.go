@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/matcra587/slack-cli/internal/cli/cliutil"
 	"github.com/matcra587/slack-cli/internal/slackcatalog"
 )
 
@@ -159,11 +160,13 @@ func loadMethods(ctx context.Context, client *http.Client, urls []string, direct
 	}
 }
 
+const maxSourceBytes = 2 << 20
+
 func readIndex(ctx context.Context, client *http.Client, source string) ([]byte, error) {
 	if strings.HasPrefix(source, "https://") {
 		return fetch(ctx, client, source)
 	}
-	return readDocumentFile(os.Open(source)) //nolint:gosec // The generator explicitly accepts a user-selected local documentation snapshot.
+	return cliutil.ReadInputFile(source, maxSourceBytes, "documentation source")
 }
 
 func readDocumentFile(file *os.File, err error) ([]byte, error) {
@@ -195,7 +198,6 @@ func fetch(ctx context.Context, client *http.Client, source string) ([]byte, err
 }
 
 func readDocument(source io.Reader) ([]byte, error) {
-	const maxSourceBytes = 2 << 20
 	raw, err := io.ReadAll(io.LimitReader(source, maxSourceBytes+1))
 	if err != nil {
 		return nil, err

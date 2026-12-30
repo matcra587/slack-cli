@@ -19,11 +19,20 @@ func ReadInput(r io.Reader, limit int64, source string) ([]byte, error) {
 	return data, nil
 }
 
+// ReadInputFile rejects known oversize files before buffering. ReadInput
+// still enforces the limit for streams and files that grow during a read.
 func ReadInputFile(path string, limit int64, source string) ([]byte, error) {
 	f, err := os.Open(path) //nolint:gosec // The caller selects a local input file.
 	if err != nil {
 		return nil, errors.New("could not read " + source)
 	}
 	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, errors.New("could not read " + source)
+	}
+	if info.Mode().IsRegular() && info.Size() > limit {
+		return nil, fmt.Errorf("%s exceeds %d bytes", source, limit)
+	}
 	return ReadInput(f, limit, source)
 }

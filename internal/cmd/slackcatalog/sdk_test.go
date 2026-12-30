@@ -12,7 +12,6 @@ func TestSDKInventoryTracesAliasesAndDeferredEndpoints(t *testing.T) {
 	dir := t.TempDir()
 	source := `package slack
 type Client struct{}
-const endpoint = "chat.postMessage"
 func (api *Client) Send() { api.sendWithContext() }
 func (api *Client) sendWithContext() { request(endpoint) }
 func request(path string) {}
@@ -24,6 +23,12 @@ func (api *Client) SetPhoto() { api.helper("icon.png") }
 	if err := os.WriteFile(filepath.Join(dir, "sdk.go"), []byte(source), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	const endpoints = `package slack
+const endpoint = "chat.postMessage"
+`
+	if err := os.WriteFile(filepath.Join(dir, "values.go"), []byte(endpoints), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(dir, "sdk_test.go"), []byte("invalid Go that must be ignored"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +36,7 @@ func (api *Client) SetPhoto() { api.helper("icon.png") }
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Methods) != 4 || len(got.SourceHash) != 64 {
+	if len(got.Methods) != 4 || got.SourceHash != hash([]byte(source+endpoints)) {
 		t.Fatalf("inventory = %#v", got)
 	}
 	for name, endpoint := range map[string]string{"Send": "chat.postMessage", "Search": "search.messages", "GetUsersPaginated": "users.list"} {

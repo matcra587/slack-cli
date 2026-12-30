@@ -112,3 +112,67 @@ func TestWriteJSONPreservesPriorStateOnEncodingFailure(t *testing.T) {
 		t.Fatalf("updated snapshot missing: %s, %v", raw, err)
 	}
 }
+
+func TestLocalDocumentationLimits(t *testing.T) {
+	t.Parallel()
+	const limit = 2 << 20
+	const source = "https://docs.slack.dev/reference/methods/conversations.history.md"
+	for _, tc := range []struct {
+		name string
+		size int
+	}{
+		{"at limit", limit},
+		{"over limit", limit + 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, filepath.Base(source))
+			data := historySource + strings.Repeat(" ", tc.size-len(historySource))
+			if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			index, indexErr := readIndex(t.Context(), nil, path)
+			methods, methodErr := loadMethods(t.Context(), nil, []string{source}, dir)
+			if tc.size > limit {
+				if indexErr == nil || index != nil {
+					t.Error("oversized local index was accepted")
+				}
+				if methodErr == nil || methods != nil {
+					t.Error("oversized local method was accepted")
+				}
+				return
+			}
+			if indexErr != nil || string(index) != data || methodErr != nil || len(methods) != 1 || methods[0].Name != "conversations.history" {
+				t.Fatalf("source at limit failed: index=%v method=%v", indexErr, methodErr)
+			}
+		})
+	}
+}
+
+func TestGeneratorRejectsLinksOutsideSourceDirectories(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, file, content string }{
+		{"documentation", "conversations.history.md", historySource},
+		{"SDK", "client.go", "package slack\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			outside := filepath.Join(t.TempDir(), tc.file)
+			if err := os.WriteFile(outside, []byte(tc.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(outside, filepath.Join(dir, tc.file)); err != nil {
+				t.Skipf("symlink unavailable: %v", err)
+			}
+			var err error
+			if tc.name == "SDK" {
+				_, err = scanSDK(dir, "v0.test")
+			} else {
+				_, err = loadMethods(t.Context(), nil, []string{"https://docs.slack.dev/reference/methods/" + tc.file}, dir)
+			}
+			if err == nil {
+				t.Fatal("generator followed a link outside the selected directory")
+			}
+		})
+	}
+}

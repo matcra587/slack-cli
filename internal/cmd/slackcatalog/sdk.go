@@ -1,12 +1,14 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -41,27 +43,36 @@ func scanSDK(directory, version string) (sdkInventory, error) {
 		Version: version, Source: "https://github.com/slack-go/slack/tree/" + version,
 		Note: "Static call-graph inventory of exported *Client methods. Endpoints are resolved from request-builder literals and reachable helpers; an empty list is not proof that a method makes no network calls.",
 	}
-	paths, err := filepath.Glob(filepath.Join(directory, "*.go"))
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		return result, err
+	}
+	defer func() { _ = root.Close() }()
+	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return result, err
 	}
 	functions := make(map[string]sdkFunction)
 	var exports []string
 	constants := make(map[string]string)
-	var sourceBytes []byte
-	for _, path := range paths {
-		if strings.HasSuffix(path, "_test.go") {
+	digest := sha256.New()
+	fileSet := token.NewFileSet()
+	var files []*ast.File
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		raw, err := os.ReadFile(path) //nolint:gosec // Source files come from the explicitly selected SDK source directory.
+		raw, err := root.ReadFile(name)
 		if err != nil {
 			return result, err
 		}
-		sourceBytes = append(sourceBytes, raw...)
-		f, err := parser.ParseFile(token.NewFileSet(), path, raw, 0)
+		_, _ = digest.Write(raw)
+		f, err := parser.ParseFile(fileSet, name, raw, parser.SkipObjectResolution)
 		if err != nil {
-			return result, err
+			return result, fmt.Errorf("parsing SDK source: %w", err)
 		}
+		files = append(files, f)
 		for _, decl := range f.Decls {
 			if g, ok := decl.(*ast.GenDecl); ok && g.Tok == token.CONST {
 				for _, spec := range g.Specs {
@@ -78,16 +89,9 @@ func scanSDK(directory, version string) (sdkInventory, error) {
 			}
 		}
 	}
-	result.SourceHash = hash(sourceBytes)
-	for _, path := range paths {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-		fileSet := token.NewFileSet()
-		file, err := parser.ParseFile(fileSet, path, nil, 0)
-		if err != nil {
-			return result, fmt.Errorf("parsing SDK source: %w", err)
-		}
+	result.SourceHash = hex.EncodeToString(digest.Sum(nil))
+	for _, file := range files {
+		path := fileSet.PositionFor(file.Pos(), false).Filename
 		for _, declaration := range file.Decls {
 			function, ok := declaration.(*ast.FuncDecl)
 			if !ok || function.Body == nil {
@@ -107,7 +111,7 @@ func scanSDK(directory, version string) (sdkInventory, error) {
 					exports = append(exports, name)
 				}
 			}
-			entry := sdkFunction{method: sdkMethod{Name: name, File: filepath.Base(path), Line: fileSet.Position(function.Pos()).Line}}
+			entry := sdkFunction{method: sdkMethod{Name: name, File: path, Line: fileSet.Position(function.Pos()).Line}}
 			ast.Inspect(function.Body, func(node ast.Node) bool {
 				if value, ok := node.(*ast.BasicLit); ok {
 					if endpoint := endpointLiteral(value); endpoint != "" {

@@ -95,6 +95,15 @@ func documentationClient() *http.Client {
 }
 
 func loadMethods(ctx context.Context, client *http.Client, urls []string, directory string) ([]slackcatalog.Method, error) {
+	var root *os.Root
+	if directory != "" {
+		var err error
+		root, err = os.OpenRoot(directory)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = root.Close() }()
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	methods := make([]slackcatalog.Method, len(urls))
@@ -107,8 +116,8 @@ func loadMethods(ctx context.Context, client *http.Client, urls []string, direct
 				source := urls[index]
 				var raw []byte
 				var err error
-				if directory != "" {
-					raw, err = os.ReadFile(filepath.Join(directory, filepath.Base(source))) //nolint:gosec // A user-selected local snapshot is an explicit generator input.
+				if root != nil {
+					raw, err = readDocumentFile(root.Open(filepath.Base(source)))
 				} else {
 					raw, err = fetch(ctx, client, source)
 				}
@@ -154,7 +163,15 @@ func readIndex(ctx context.Context, client *http.Client, source string) ([]byte,
 	if strings.HasPrefix(source, "https://") {
 		return fetch(ctx, client, source)
 	}
-	return os.ReadFile(source) //nolint:gosec // The generator explicitly accepts a user-selected local documentation snapshot.
+	return readDocumentFile(os.Open(source)) //nolint:gosec // The generator explicitly accepts a user-selected local documentation snapshot.
+}
+
+func readDocumentFile(file *os.File, err error) ([]byte, error) {
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+	return readDocument(file)
 }
 
 func fetch(ctx context.Context, client *http.Client, source string) ([]byte, error) {
@@ -174,8 +191,12 @@ func fetch(ctx context.Context, client *http.Client, source string) ([]byte, err
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("source returned HTTP %d", resp.StatusCode)
 	}
+	return readDocument(resp.Body)
+}
+
+func readDocument(source io.Reader) ([]byte, error) {
 	const maxSourceBytes = 2 << 20
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxSourceBytes+1))
+	raw, err := io.ReadAll(io.LimitReader(source, maxSourceBytes+1))
 	if err != nil {
 		return nil, err
 	}

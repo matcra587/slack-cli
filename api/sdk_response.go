@@ -96,7 +96,7 @@ func validSDKResult(req *http.Request, method string, body []byte) bool {
 	case "files.getUploadURLExternal", "files.completeUploadExternal", "files.info":
 		return validSDKUploadResponse(method, body)
 	case "chat.postMessage", "chat.scheduleMessage", "chat.scheduledMessages.list", "chat.getPermalink":
-		return validSDKMessageResponse(method, body)
+		return validSDKMessageResponse(req.Context(), method, body)
 	case "conversations.history", "conversations.replies":
 		return validSDKHistoryResponse(req.Context(), body)
 	case "dnd.info", "dnd.teamInfo", "dnd.setSnooze", "dnd.endSnooze", "pins.list", "bookmarks.add", "bookmarks.edit", "bookmarks.list":

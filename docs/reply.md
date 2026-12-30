@@ -31,6 +31,10 @@ parent otherwise stays an exact string. Replies require an explicit channel;
     | `-m`, `--message` | `<TEXT>` | Message body |
     | `-f`, `--file` | `<FILE>` | Read message body from file or `-` for stdin |
     | `-b`, `--blocks` | | Treat message source as raw [Block Kit](https://docs.slack.dev/block-kit/) JSON |
+    | `-M`, `--metadata-file` | `<FILE>` | Event metadata JSON file or `-` for stdin |
+    | `-l`, `--unfurl-links` | `<BOOL>` | Enable or disable link previews |
+    | `-A`, `--unfurl-media` | `<BOOL>` | Enable or disable media previews |
+    | `-B`, `--broadcast` | | Also show the reply in the channel |
     | `-n`, `--dry-run` | | Preview without sending |
 
 --8<-- "includes/attribution-flags.md"
@@ -40,6 +44,11 @@ Raw Block Kit omits notification text instead of posting the JSON source there.
 Its dry-run preview contains validated `data.message.blocks` and omits `text`.
 Removing `--blocks`, or passing `--blocks=false`, restores Markdown and its
 readable fallback text. See [message source behavior](message.md#message-sources-and-raw-block-kit).
+
+Use `--broadcast` to share the reply in the channel as well as the thread.
+See [delivery options](message.md#delivery-options) for the metadata format,
+stdin rules, link and media previews, and warnings. Dry runs show requested
+settings in `data.delivery` without exposing metadata contents.
 
 ## Output
 

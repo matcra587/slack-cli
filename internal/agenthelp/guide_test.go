@@ -86,6 +86,13 @@ func TestGuideAuthSetupRefusesRawTokenArgv(t *testing.T) {
 	}
 }
 
+func TestGuidePreviewControls(t *testing.T) {
+	for _, name := range []string{"send-msg", "reply"} {
+		requireFragments(t, name, agenthelp.GetGuideSection(name),
+			"--unfurl-links=false", "--unfurl-media=true", "metadata_ignored")
+	}
+}
+
 func TestGuideCoreContractInvariants(t *testing.T) {
 	guide := agenthelp.GetGuideSection("core_contract")
 	requireFragments(t, "core_contract", guide,

@@ -25,6 +25,8 @@ import (
 
 // SendData is the result type for message send and edit operations.
 type SendData struct {
+	Delivery    *Delivery                      `json:"delivery,omitempty"`
+	Warnings    []string                       `json:"warnings,omitempty"`
 	Message     clioutput.Message              `json:"message"`
 	Permalink   *string                        `json:"permalink,omitempty"`
 	DryRun      bool                           `json:"dry_run,omitempty"`
@@ -71,6 +73,10 @@ func (d SendData) WritePlain(c *clioutput.CommandContext, command string, _ *cli
 		event = c.LinkField(event, "permalink", *d.Permalink, PermalinkText(*d.Permalink))
 	}
 	event.Msg(clioutput.MutationLabel(command, d.DryRun))
+	d.Delivery.writePlain(c)
+	for _, warning := range d.Warnings {
+		c.StderrLogger().Warn().Msg(warning + ": Slack posted the message but ignored its metadata")
+	}
 	return nil
 }
 
@@ -180,6 +186,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	_ = sendCmd.Flags().MarkHidden("filename")
 	sendCmd.Flags().BoolVarP(&src.Blocks, "blocks", "b", false, "Treat message source as raw Block Kit JSON")
 	sendCmd.Flags().StringVarP(&scheduleWhen, "schedule", "s", "", "Schedule for future send: RFC3339, Go duration, or Unix seconds")
+	RegisterPostFlags(sendCmd)
 	cliruntime.RegisterAttributionFlags(sendCmd)
 	sendCmd.MarkFlagsMutuallyExclusive("channel", "user")
 	sendCmd.MarkFlagsMutuallyExclusive("message", "file")
@@ -230,8 +237,12 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 }
 
 func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Source, dryRun bool, scheduleWhen string) error {
+	options, delivery, err := ReadPostOptions(cmd, runtime.Stdin, src, runtime.SlackBaseURL)
+	if err != nil {
+		return writeRuntimeError(runtime, clioutput.ValidationCLIError(err.Error()))
+	}
 	if cmd.Flags().Changed("schedule") {
-		return runScheduledMessageSend(cmd, runtime, src, dryRun, scheduleWhen)
+		return runScheduledMessageSend(cmd, runtime, src, dryRun, scheduleWhen, options, delivery)
 	}
 
 	ctx, profile, attribution, err := cliruntime.CommandContext(cmd, runtime)
@@ -261,6 +272,7 @@ func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 
 	result := SendData{Attribution: attribution.Enabled}
 	if dryRun {
+		result.Delivery = delivery
 		result.Message = clioutput.Message{Type: "message", TS: "dry-run", Channel: cliutil.StringPtr(target.previewChannel()), Text: cliutil.StringPtr(strings.TrimSpace(content))}
 		if src.Blocks {
 			result.Message.Text = nil
@@ -281,7 +293,7 @@ func runMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Sou
 		} else if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}
-		channel, ts, sent, err := client.PostMessageWithResponseContext(cmd.Context(), target.Channel, MessageOptions(content, blocks, src.Blocks)...)
+		channel, ts, sent, err := Post(cmd, client, target.Channel, append(MessageOptions(content, blocks, src.Blocks), options...), &result)
 		if err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}

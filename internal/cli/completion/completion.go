@@ -451,6 +451,7 @@ func extendMessageFlags(root *cobra.Command) {
 	extendSlackMessageInputFlags(send)
 	extendSlackTargetFlags(send)
 	extendFileHint(send, "file")
+	extendFileHint(send, "metadata-file")
 	extendFileNameHint(send)
 	extendDryRunFlag(send)
 	extendAttributionFlags(send)
@@ -499,6 +500,7 @@ func extendReplyFlags(root *cobra.Command) {
 	extendTimestampFlag(cmd, "parent")
 	extendSlackMessageInputFlags(cmd)
 	extendFileHint(cmd, "file")
+	extendFileHint(cmd, "metadata-file")
 	extendDryRunFlag(cmd)
 	extendAttributionFlags(cmd)
 }

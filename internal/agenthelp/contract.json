@@ -137,6 +137,8 @@
       "source-preserving Markdown fallback for unsupported block-level constructs",
       "--blocks Block Kit JSON array",
       "--blocks validates Slack Block Kit JSON rules",
+      "--metadata-file <path|-> for immediate sends only. Object with event_type containing only letters, digits, hyphens and underscores and object event_payload. Only one input may use stdin",
+      "--unfurl-links and --unfurl-media enable previews. Use =false to disable or omit to use Slack defaults",
       "--schedule <RFC3339|duration|unix-seconds> for channel or user scheduled sends",
       "scheduled --user sends resolve/open the DM before chat.scheduleMessage; real output data.channel is the raw DM/MPIM channel ID"
     ],
@@ -159,6 +161,9 @@
     "reply": [
       "--channel <id|alias>",
       "--parent <slack-ts>",
+      "--broadcast also shows the reply in the channel",
+      "--metadata-file <path|-> with event_type containing only letters, digits, hyphens and underscores and object event_payload. Only one input may use stdin",
+      "--unfurl-links and --unfurl-media enable previews. Use =false to disable or omit to use Slack defaults",
       "--message <markdown>",
       "--file <path|->",
       "--blocks Block Kit JSON array",
@@ -267,6 +272,14 @@
       "data.scheduled_messages[].channel raw ID for delete targets",
       "data.scheduled_messages[].channel_name/channel_hr/channel_url/channel_type/channel_user/is_dm best-effort metadata",
       "human table columns ID/CHANNEL/DM/POST_AT/TEXT; human CHANNEL may be a friendly #channel or @user label"
+    ],
+    "message.send": [
+      "data.delivery contains requested dry-run options without metadata contents",
+      "data.warnings[] may contain metadata_ignored or invalid_metadata_schema when Slack posted the message without metadata"
+    ],
+    "reply": [
+      "data.delivery contains requested dry-run options without metadata contents",
+      "data.warnings[] may contain metadata_ignored or invalid_metadata_schema when Slack posted the reply without metadata"
     ],
     "output_flag": [
       "--output (or -o) selects one of auto, human, json, compact",

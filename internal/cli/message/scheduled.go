@@ -24,6 +24,7 @@ type AttributionData struct {
 }
 
 type ScheduledSendData struct {
+	Delivery                          *Delivery                      `json:"delivery,omitempty"`
 	Channel                           string                         `json:"channel"`
 	clioutput.SlackConversationFields                                // channel_name, channel_hr, channel_url
 	ScheduledMessageID                string                         `json:"scheduled_message_id"`
@@ -69,6 +70,7 @@ func (d ScheduledSendData) WritePlain(c *clioutput.CommandContext, command strin
 		label = clioutput.DryRunLabel("Schedule a message")
 	}
 	event.Msg(label)
+	d.Delivery.writePlain(c)
 	return nil
 }
 
@@ -186,7 +188,7 @@ func newScheduledCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	return scheduledCmd
 }
 
-func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Source, dryRun bool, scheduleWhen string) error {
+func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src Source, dryRun bool, scheduleWhen string, options []slackgo.MsgOption, delivery *Delivery) error {
 	ctx, profile, attribution, err := cliruntime.CommandContext(cmd, runtime)
 	if err != nil {
 		return writeRuntimeError(runtime, clioutput.ValidationCLIError(err.Error()))
@@ -231,6 +233,7 @@ func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 	}
 	data.ChannelRef = slackmeta.ResolveConversation(cmd.Context(), nil, runtime.CacheScope(profile), data.Channel)
 	if dryRun {
+		data.Delivery = delivery
 		return ctx.WriteResult("message.send", data)
 	}
 
@@ -246,7 +249,7 @@ func runScheduledMessageSend(cmd *cobra.Command, runtime *cliruntime.RootRuntime
 	} else if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), fmt.Errorf("check scheduled message scopes: %w", err), ""))
 	}
-	respChannel, scheduledID, err := client.ScheduleMessageContext(cmd.Context(), target.Channel, strconv.FormatInt(postAt.Unix(), 10), MessageOptions(content, blocks, src.Blocks)...)
+	respChannel, scheduledID, err := client.ScheduleMessageContext(cmd.Context(), target.Channel, strconv.FormatInt(postAt.Unix(), 10), append(MessageOptions(content, blocks, src.Blocks), options...)...)
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), fmt.Errorf("schedule message: %w", err), ""))
 	}

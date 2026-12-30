@@ -13,7 +13,7 @@ Goal: Create, list, or cancel scheduled messages.
 
 ### action
 
-*   Create: scheduling is a modifier on `message send` — append `--schedule <when>` to any `send_msg` invocation.
+*   Create: scheduling is a modifier on `message send` — append `--schedule <when>` to a `send_msg` invocation without `--metadata-file`. Slack may fail to post scheduled messages with metadata.
 *   List: `slick message scheduled list` (optional `--channel`, `--since`, `--until`, `--limit`, `--cursor`).
 *   Cancel: `slick message scheduled delete` — requires exact `--channel` (raw ID) and `--scheduled-id` from a prior list or send.
 

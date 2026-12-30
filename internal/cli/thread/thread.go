@@ -37,6 +37,8 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	replyCmd.Flags().StringVarP(&src.File, "file", "f", "", "Read message body from file or - for stdin")
 	replyCmd.Flags().BoolVarP(&src.Blocks, "blocks", "b", false, "Treat message source as raw Block Kit JSON")
 	replyCmd.MarkFlagsMutuallyExclusive("message", "file")
+	climessage.RegisterPostFlags(replyCmd)
+	replyCmd.Flags().BoolP("broadcast", "B", false, "Also show this reply in the channel")
 	cliruntime.RegisterAttributionFlags(replyCmd)
 	return replyCmd
 }
@@ -58,6 +60,10 @@ func runThreadReply(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src cli
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("parent is required"))
 	}
 
+	options, delivery, err := climessage.ReadPostOptions(cmd, runtime.Stdin, src, runtime.SlackBaseURL)
+	if err != nil {
+		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
+	}
 	content, err := climessage.ReadMessageSource(runtime.Stdin, src)
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
@@ -72,6 +78,7 @@ func runThreadReply(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src cli
 
 	result := climessage.SendData{Attribution: attribution.Enabled}
 	if dryRun {
+		result.Delivery = delivery
 		result.Message = clioutput.Message{
 			Type:     "message",
 			TS:       "dry-run",
@@ -93,8 +100,9 @@ func runThreadReply(cmd *cobra.Command, runtime *cliruntime.RootRuntime, src cli
 		if err := cliscope.Require(cmd.Context(), client, profile.TeamID, cliscope.AllOf("chat:write")); err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}
-		options := append(climessage.MessageOptions(content, blocks, src.Blocks), slackgo.MsgOptionTS(parent))
-		respChannel, ts, sent, err := client.PostMessageWithResponseContext(cmd.Context(), channel, options...)
+		options = append(options, climessage.MessageOptions(content, blocks, src.Blocks)...)
+		options = append(options, slackgo.MsgOptionTS(parent))
+		respChannel, ts, sent, err := climessage.Post(cmd, client, channel, options, &result)
 		if err != nil {
 			return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 		}

@@ -91,7 +91,7 @@ func TestCommandTreeBlankFlags(t *testing.T) {
 		"message edit":             {target + " --message=review", "channel file message timestamp", attribution},
 		"message scheduled delete": {channel + " --scheduled-id=Q1", "channel scheduled-id", ""},
 		"message scheduled list":   {"", "channel since until", "cursor"},
-		"message send":             {"--message=review", "channel file message schedule user", attribution + " filename"},
+		"message send":             {"--message=review", "channel file message metadata-file schedule user", attribution + " filename"},
 		"pin add":                  {target, "channel timestamp", ""},
 		"pin list":                 {channel, "channel", ""},
 		"pin remove":               {target, "channel timestamp", ""},
@@ -99,7 +99,7 @@ func TestCommandTreeBlankFlags(t *testing.T) {
 		"react list":               {target, "channel timestamp", ""},
 		"react remove":             {target + " --emoji=eyes", "channel emoji timestamp", ""},
 		"react watch":              {target + " --emoji=eyes", "channel emoji timestamp user", ""},
-		"reply":                    {channel + " --parent=1746284582.123456 --message=review", "channel file message parent", attribution},
+		"reply":                    {channel + " --parent=1746284582.123456 --message=review", "channel file message metadata-file parent", attribution},
 		"status set":               {"--text=away", "until", "emoji text"},
 	}
 

@@ -1,12 +1,20 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
+
+	"github.com/matcra587/slack-cli/internal/slackresponse"
 )
 
-func validSDKMessageResponse(method string, body []byte) bool {
+func validSDKMessageResponse(ctx context.Context, method string, body []byte) bool {
 	var data struct {
+		Warning          string `json:"warning"`
+		ResponseMetadata struct {
+			Warnings []string `json:"warnings"`
+			Messages []string `json:"messages"`
+		} `json:"response_metadata"`
 		Permalink        string `json:"permalink"`
 		Channel          string `json:"channel"`
 		Timestamp        string `json:"ts"`
@@ -25,6 +33,9 @@ func validSDKMessageResponse(method string, body []byte) bool {
 	case "chat.getPermalink":
 		return strings.TrimSpace(data.Permalink) != ""
 	case "chat.postMessage":
+		slackresponse.RecordMetadataWarning(ctx, data.Warning)
+		slackresponse.RecordMetadataWarning(ctx, data.ResponseMetadata.Warnings...)
+		slackresponse.RecordMetadataWarning(ctx, data.ResponseMetadata.Messages...)
 		return strings.TrimSpace(data.Channel) != "" && (strings.TrimSpace(data.Timestamp) != "" || strings.TrimSpace(data.MessageTimestamp) != "")
 	case "chat.scheduleMessage":
 		return strings.TrimSpace(data.Channel) != "" && strings.TrimSpace(data.ScheduledID) != ""

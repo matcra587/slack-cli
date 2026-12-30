@@ -70,6 +70,9 @@ effect. Message text has no filename. Use `file upload --filename` for attachmen
     | `-m`, `--message` | `<TEXT>` | Message body |
     | `-f`, `--file` | `<FILE>` | Read message body from file or `-` for stdin |
     | `-b`, `--blocks` | | Treat message source as raw Block Kit JSON |
+    | `-M`, `--metadata-file` | `<FILE>` | Event metadata JSON file or `-` for stdin. Immediate sends only. |
+    | `-l`, `--unfurl-links` | `<BOOL>` | Enable or disable link previews |
+    | `-A`, `--unfurl-media` | `<BOOL>` | Enable or disable media previews |
     | `-s`, `--schedule` | `<WHEN>` | Schedule for future send: RFC3339, Go duration, or Unix seconds |
     | `-n`, `--dry-run` | | Preview without sending |
 
@@ -113,6 +116,37 @@ resolve/open the DM before calling the Slack scheduled-message API. Real
 scheduled `--user` sends return the raw DM or MPIM conversation ID in
 `data.channel`. Scheduled sends return `scheduled_message_id`, not `ts`,
 because the Slack API does not assign a message timestamp until the message fires.
+
+### Delivery options
+
+Use `--metadata-file` with an immediate message or [reply](reply.md). Supply
+one JSON object with a nonempty string `event_type` and an object
+`event_payload`. Use only letters, digits, hyphens and underscores in
+`event_type`. Slick rejects periods and whitespace before contacting Slack.
+The file may contain up to 4 MiB. For example, save this object to `review.json`.
+
+```json
+{"event_type":"review_completed","event_payload":{"review_id":42}}
+```
+
+```sh
+slick message send --channel C1234567890 --message "Review complete" --metadata-file review.json
+```
+
+Only one input can use stdin. If the body uses `--file -`, pass a file path
+for metadata. Slack makes metadata available to workspace apps and users.
+Keep secrets out of the payload. Slack warns that scheduled messages with
+metadata may fail to post, so slick rejects `--metadata-file` with `--schedule`.
+
+Omit `--unfurl-links` and `--unfurl-media` to use Slack defaults. Pass either
+flag to enable that kind of preview or append `=false` to disable it. These
+options also apply to scheduled sends.
+
+Dry runs validate the metadata and show requested settings in `data.delivery`
+without printing the event type or payload. If Slack posts the message and
+ignores its metadata, the receipt includes `metadata_ignored` or `invalid_metadata_schema` in
+`data.warnings` or on stderr in human mode. Use the returned timestamp to
+verify the post before taking further action.
 
 ### Message sources and raw Block Kit
 

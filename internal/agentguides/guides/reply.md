@@ -1,7 +1,7 @@
 ---
 slug: reply
 title: "Reply to a message thread by parent timestamp"
-description: "Reply to a message thread by parent timestamp"
+description: "Reply in a Slack thread by parent timestamp with Slick. Choose whether to broadcast to the channel or include previews and metadata."
 when_to_use: "Before following the reply workflow in slick."
 commands: ["slick reply"]
 ---
@@ -19,6 +19,14 @@ Goal: Post a threaded reply to a parent message, returning the new `ts` and the 
 *   One line: `--message <markdown>`
 *   Multiline or generated: pipe to `--file -`
 *   Raw Block Kit: `--blocks` (required for real mentions / explicit `<url|label>` links)
+
+### Delivery
+
+*   Use `--broadcast` to show the reply in the channel too.
+*   Use `--metadata-file <path>` or `--metadata-file -` for an object with `event_type` containing only letters, digits, hyphens and underscores and object `event_payload`. Keep secrets out of metadata. Only one input can use stdin.
+*   Omit `--unfurl-links` and `--unfurl-media` for Slack defaults. To suppress both previews, set both flags to `false`.
+*   For media previews, leave link previews enabled or at their default. Slack can suppress images with `--unfurl-links=false` even with `--unfurl-media=true`. Check `data.messages[].attachments` in history before assuming a preview appeared.
+*   Dry runs show requested options in `data.delivery` without metadata contents. If `data.warnings` contains `metadata_ignored` or `invalid_metadata_schema`, Slack posted the reply without its metadata. Verify the receipt before retrying.
 
 ### guards
 

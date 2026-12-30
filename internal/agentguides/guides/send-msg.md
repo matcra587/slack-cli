@@ -1,7 +1,7 @@
 ---
 slug: send-msg
 title: "Send a markdown message and read ts/permalink from JSON"
-description: "Send a markdown message and read ts/permalink from JSON"
+description: "Send a Slack channel message or DM with Slick, control link previews and metadata, and save the timestamp and permalink."
 when_to_use: "Before following the send msg workflow in slick."
 commands: ["slick message send"]
 aliases: ["send_msg"]
@@ -24,7 +24,11 @@ Goal: Post a message to a channel, user, or group DM and capture the Slack times
 
 ### modifiers
 
+*   Immediate send: `--metadata-file <path>` or `--metadata-file -` for stdin. Supply an object with `event_type` containing only letters, digits, hyphens and underscores and object `event_payload`. Keep secrets out of metadata. Only one input can use stdin.
+*   Omit `--unfurl-links` and `--unfurl-media` for Slack defaults. To suppress both previews, set both flags to `false`.
+*   For media previews, leave link previews enabled or at their default. Slack can suppress images with `--unfurl-links=false` even with `--unfurl-media=true`. Check `data.messages[].attachments` in history before assuming a preview appeared.
 *   Future send: `--schedule <RFC3339|Go-duration|Unix-seconds>` (no natural language).
+*   Do not combine `--metadata-file` with `--schedule`.
 *   `--dry-run` validates locally and returns `ts="dry-run"`.
 
 ### Workflow checkpoints
@@ -54,6 +58,8 @@ Real sends return Slack's message text, author, and blocks when present. The
 receipt can differ from the submitted text. Dry runs return the planned input.
 
 > Requires `--output=json`.
+
+Dry runs show requested options in `data.delivery` without metadata contents. If `data.warnings` contains `metadata_ignored` or `invalid_metadata_schema`, Slack posted the message without its metadata. Verify the receipt before retrying.
 
 Immediate: `data.message.ts`, `data.message.thread_ts` (when threaded), `data.permalink`, `data.message.channel` / `data.message.channel_url`.
 

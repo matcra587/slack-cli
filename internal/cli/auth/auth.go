@@ -27,6 +27,7 @@ import (
 	"github.com/gechr/clog/fx"
 	xfilepath "github.com/gechr/x/filepath"
 	"github.com/gechr/x/shell"
+	xstrings "github.com/gechr/x/strings"
 	"github.com/matcra587/slack-cli/internal/cache"
 	clitheme "github.com/matcra587/slack-cli/internal/cli/clitheme"
 	"github.com/matcra587/slack-cli/internal/cli/cliutil"
@@ -44,7 +45,13 @@ import (
 	"github.com/spf13/pflag"
 )
 
+type scopeMismatch struct {
+	Extra   int `json:"extra"`
+	Missing int `json:"missing"`
+}
+
 type WorkspaceData struct {
+	ScopeMismatch     *scopeMismatch   `json:"scope_mismatch,omitempty"`
 	Workspace         string           `json:"workspace"`
 	DryRun            bool             `json:"dry_run,omitempty"`
 	Authenticated     bool             `json:"authenticated"`
@@ -64,6 +71,9 @@ type StatusData struct {
 var _ clioutput.PlainRenderer = WorkspaceData{}
 
 func (d WorkspaceData) WritePlain(c *clioutput.CommandContext, command string, _ *clioutput.Pagination) error {
+	if mismatch := d.ScopeMismatch; mismatch != nil {
+		c.StderrLogger().Warn().Msg(fmt.Sprintf("Slack granted different user scopes than requested (%d extra, %d missing)", mismatch.Extra, mismatch.Missing))
+	}
 	logger := c.StdoutLogger()
 	if d.TeamID != "" {
 		clioutput.ApplyTeamIDStyle(logger, c.Theme, d.TeamID)
@@ -433,7 +443,10 @@ func runAuthLogin(cmd *cobra.Command, runtime *cliruntime.RootRuntime, input log
 		*runtime.Config = *cfg
 	}
 	clearAuthCache(ctx, profileName)
-	return ctx.WriteResult("auth.login", WorkspaceData{Workspace: profileName, Authenticated: true, TokenType: input.resolvedTokenType(), TeamID: input.TeamID, TeamName: input.TeamName})
+	return ctx.WriteResult("auth.login", WorkspaceData{
+		Workspace: profileName, Authenticated: true, TokenType: input.resolvedTokenType(),
+		TeamID: input.TeamID, TeamName: input.TeamName, ScopeMismatch: input.ScopeMismatch,
+	})
 }
 
 // A credential write can succeed even when the provider reports an error.
@@ -483,6 +496,7 @@ type loginInput struct {
 	ExpiresIn     int
 	Force         bool
 	UserScopes    []string
+	ScopeMismatch *scopeMismatch
 }
 
 func (input loginInput) HasTokenSource() bool {
@@ -889,7 +903,9 @@ func completeOAuthLogin(reqCtx context.Context, ctx *clioutput.CommandContext, r
 }
 
 func applyOAuthResponse(input *loginInput, response *slackgo.OAuthV2Response) error {
+	granted := response.Scope
 	if response.AuthedUser.AccessToken != "" {
+		granted = response.AuthedUser.Scope
 		input.Token = response.AuthedUser.AccessToken
 		input.RefreshToken = response.AuthedUser.RefreshToken
 		input.ExpiresIn = response.AuthedUser.ExpiresIn
@@ -918,7 +934,36 @@ func applyOAuthResponse(input *loginInput, response *slackgo.OAuthV2Response) er
 		input.TeamName = response.Team.Name
 	}
 	input.ClientID = strings.TrimSpace(input.ClientID)
+	if input.resolvedTokenType() == config.TokenTypeUser {
+		input.ScopeMismatch = compareUserScopes(input.UserScopes, granted)
+	}
 	return nil
+}
+
+// Slack can return permissions from earlier authorizations. Report only counts
+// because the grant list comes from the OAuth response.
+func compareUserScopes(requested []string, scope string) *scopeMismatch {
+	granted := xstrings.SplitCSV(scope)
+	if len(granted) == 0 {
+		return nil
+	}
+	slices.Sort(granted)
+	granted = slices.Compact(granted)
+	var mismatch scopeMismatch
+	for _, name := range granted {
+		if !slices.Contains(requested, name) {
+			mismatch.Extra++
+		}
+	}
+	for _, name := range requested {
+		if !slices.Contains(granted, name) {
+			mismatch.Missing++
+		}
+	}
+	if mismatch.Extra == 0 && mismatch.Missing == 0 {
+		return nil
+	}
+	return &mismatch
 }
 
 type oauthTimeoutError struct {

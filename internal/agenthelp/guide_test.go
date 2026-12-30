@@ -63,6 +63,14 @@ func TestGuideSendMsgInvariants(t *testing.T) {
 	}
 }
 
+func TestGuideAuthSetupOAuth(t *testing.T) {
+	guide := agenthelp.GetGuideSection("auth-setup")
+	requireFragments(t, "auth-setup", guide, "--workspace <profile>", "data.scope_mismatch", "needed_match")
+	if strings.Contains(guide, "--workspace-name") {
+		t.Error("OAuth guide recommends the hidden profile flag")
+	}
+}
+
 func TestGuideAuthSetupRefusesRawTokenArgv(t *testing.T) {
 	guide := agenthelp.GetGuideSection("auth_setup")
 	requireFragments(t, "auth_setup", guide,

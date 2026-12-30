@@ -1,48 +1,30 @@
 ---
 slug: auth-setup
-title: "Generate a manifest and authenticate a profile"
-description: "Generate a manifest and authenticate a profile"
-when_to_use: "Before following the auth setup workflow in slick."
+title: "Check the current profile, authenticate or generate a manifest"
+description: "Verify a signed-in profile with slick auth status, set up a profile, choose OAuth scopes or recover from missing permissions and unexpected grants."
+when_to_use: "Check whether the current profile is valid, authenticate a profile or diagnose a scope mismatch."
 commands: ["slick manifest template", "slick auth login", "slick auth status"]
 aliases: ["auth_setup"]
 ---
 
 ## Decide
 
-Goal: Wire a Slack workspace profile with a valid token before any other workflow can call Slack.
+Check `slick auth status --output=json` first. Match the requested profile
+in `data.workspaces[]` and check `validation_state`. A successful command can
+still report an invalid profile.
 
-### command shape
+*   On a terminal, `slick auth login` opens a form. For automation, specify `--workspace <profile>` and an OAuth configuration or one token source.
+*   Choose `--type user` to act as the user or `--type bot` for the app identity when generating the manifest.
+*   Match manifest `--preset` to OAuth `--scope-preset`. The default `messaging` includes DMs and email lookup. Use `channels` to omit both. Combine presets with `messaging,search` or exclude permissions with `messaging,-dms`. Exclusions apply last.
+*   For individual permissions, request `--scope chat:write,search:read` and configure both user scopes in the app.
 
-*   Bare `slick auth login` opens an interactive form on a TTY — the only place that prompts.
-*   Headless: add `--workspace-name <profile>` plus either `--method oauth ...` or a token source flag. Default method is `token`, so passing only `--token-stdin|file|env` is enough.
-
-### app shape
-
-*   `--type user` (default; "act as me") vs `--type bot` (app identity) when generating the manifest.
-
-### scope footprint
-
-*   Match manifest `--preset` to OAuth `--scope-preset`. Default `messaging` includes DMs and email lookup. Use `channels` to omit both.
-*   Combine `messaging,search` or subtract with `messaging,-dms`. Exclusions apply last. See `slick manifest template --help` for every preset.
-*   For exact user scopes, use `--scope chat:write,search:read` instead of `--scope-preset` and configure both user scopes in the app.
-
-### guard
-
-*   Already authenticated? Run preflight first.
-
-### Workflow checkpoints
-
-*   Generate/import a manifest template when needed
-*   Use local OAuth PKCE or safe token auth
-*   Store credentials in keychain or 1Password, never TOML plaintext or argv
-*   Use profile names case-insensitively
-*   Verify with auth status before posting
+Slack can retain earlier grants for the same user and app. A smaller request
+or a new local profile does not guarantee fewer permissions.
 
 ## Run
 
-*   Preflight: `slick auth status --output=json`
 *   Manifest: `slick manifest template --preset messaging --type user --name <app-name>` (swap `--preset` for a different scope footprint)
-*   OAuth login (browser, PKCE): `slick auth login --workspace-name <profile> --method oauth --oauth-client-id <id> --oauth-callback-port <port>`
+*   OAuth login (browser, PKCE): `slick auth login --workspace <profile> --method oauth --oauth-client-id <id> --oauth-callback-port <port> --output=json`
 *   Token login (no token in argv): pipe via `--token-stdin`, point at `--token-file <path>`, or pass an env var name (NOT its value) with `--token-env <VAR>`
 
 ### Behavior
@@ -62,9 +44,13 @@ Goal: Wire a Slack workspace profile with a valid token before any other workflo
 
 ## Save
 
-> Requires `--output=json`.
-*   `data.workspaces[].workspace`, `data.workspaces[].team_id`, `data.workspaces[].token_type` [string, required] — confirmation without credential material.
-*   `data.workspaces[].validation_state` [string, required] — `valid`, `missing`, or `invalid`.
+For OAuth login with `--output=json`, keep `data.workspace` and check
+`data.scope_mismatch`. Its `extra` and `missing` counts describe the grant,
+even when login succeeds. Slick omits this field for an exact match or
+when Slack omits scope information. Compact output uses `scope_mismatch`.
+
+If the task requires restricted access, verify the actual grant before
+proceeding. An absent warning alone cannot establish least privilege.
 
 ## Preconditions
 
@@ -77,9 +63,15 @@ Goal: Wire a Slack workspace profile with a valid token before any other workflo
 |---|---|---|
 | `bad_client_secret` from OAuth | App configured for confidential client | Import a slick-generated manifest, or enable PKCE in Slack |
 | Slack rejects the OAuth redirect URL | Random callback port mismatch | Copy the exact local callback URL printed during login; pass it back as `--oauth-redirect-url` |
-| `auth_failure: missing_scope` after login | Manifest lacks the scope the workflow needs | Edit manifest preset → reauth |
+| `auth_failure: missing_scope` | The token lacks a required permission | Read `errors[0].details.action` and check the app's user scopes before requesting access. |
+
+For `errors[0].details.needed_match`, `all` requires every listed scope,
+`any` requires the one for the conversation type, and `reported` lists
+Slack's suggestions. Keep the existing permissions the task needs. For
+example, to add profile details to `users:read`, repeat the approved OAuth
+login with `--scope users:read,users.profile:read`.
 
 ## Next
 
-*   Then: → `config_prefs` (set `default_channel`, attribution defaults)
-*   Then: → `send_msg` (verify auth with a real send)
+Confirm the intended profile is `valid` in `slick auth status --output=json`
+before resuming the original command.

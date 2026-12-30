@@ -74,14 +74,28 @@ func CliErrorFromSlack(ctx context.Context, err error, kind string) CLIError {
 	return RuntimeCLIError("Slack API request failed")
 }
 
+func scopeAction(needed []string, match string) string {
+	switch {
+	case len(needed) == 0:
+		return "Ask the Slack app owner which permission you need. Run slick auth login --help for sign-in options."
+	case match == "any":
+		return "For OAuth, repeat slick auth login with the scope for this conversation. Keep your other scopes in --scope or --scope-preset."
+	case match == "reported" && len(needed) > 1:
+		return "Check which scopes apply. For OAuth, repeat slick auth login with those and your other scopes in --scope or --scope-preset."
+	default:
+		return "For OAuth, repeat slick auth login with the required and existing scopes in --scope or --scope-preset."
+	}
+}
+
 func mapSlackError(err error, kind string) (CLIError, bool) {
 	if scopeErr, ok := errors.AsType[MissingScopeError](err); ok {
-		cliErr := CLIError{Type: ErrorTypeAuth, Message: scopeErr.Error(), ExitCode: ExitCodeAuthFailure}
-		if needed := missingScopeDetails(scopeErr); len(needed) > 0 {
-			match := "all"
-			if len(scopeErr.All) == 0 {
-				match = "any"
-			}
+		needed := missingScopeDetails(scopeErr)
+		match := "all"
+		if len(scopeErr.All) == 0 {
+			match = "any"
+		}
+		cliErr := AuthCLIError(scopeErr.Error()).WithDetails(map[string]any{"action": scopeAction(needed, match)})
+		if len(needed) > 0 {
 			cliErr = cliErr.WithDetails(map[string]any{"needed": needed, "needed_match": match})
 		}
 		return cliErr, true
@@ -140,9 +154,14 @@ func mapSlackError(err error, kind string) (CLIError, bool) {
 		"token_expired", "access_denied", "accesslimited", "no_access", "ekm_access_denied", "restricted_action",
 		"team_access_not_granted", "two_factor_setup_required", "bad_token", "invalid_token", "permission_denied",
 		"file_uploads_disabled", "enterprise_is_restricted", "user_is_external_guest", "posting_to_channel_denied":
-		cliErr := CLIError{Type: ErrorTypeAuth, Message: slackScopeMessage(slackErr), ExitCode: ExitCodeAuthFailure}
+		cliErr := AuthCLIError(slackScopeMessage(slackErr))
+		var names []string
 		if needed := neededScopeFromSlackError(slackErr); needed != "" {
-			cliErr = cliErr.WithDetails(map[string]any{"needed": strings.Split(needed, ","), "needed_match": "reported"})
+			names = strings.Split(needed, ",")
+			cliErr = cliErr.WithDetails(map[string]any{"needed": names, "needed_match": "reported"})
+		}
+		if slackErr.Err == "missing_scope" {
+			cliErr = cliErr.WithDetails(map[string]any{"action": scopeAction(names, "reported")})
 		}
 		return cliErr, true
 	case "ratelimited", "rate_limited":

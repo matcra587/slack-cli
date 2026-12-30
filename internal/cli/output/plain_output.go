@@ -2,6 +2,7 @@ package output
 
 import (
 	"io"
+	"maps"
 	"strconv"
 
 	"github.com/gechr/clog"
@@ -54,8 +55,19 @@ func (c *CommandContext) writePlainError(cliErr CLIError) int {
 	if cliErr.RetryAfterSeconds != nil {
 		event = event.Str("retry_after_seconds", strconv.Itoa(*cliErr.RetryAfterSeconds))
 	}
-	event = AddCLIErrorDetails(event, cliErr.Details)
+	details := cliErr.Details
+	action, _ := details["action"].(string)
+	if action != "" {
+		details = maps.Clone(details)
+		delete(details, "action")
+		delete(details, "needed")
+		delete(details, "needed_match")
+	}
+	event = AddCLIErrorDetails(event, details)
 	event.Msg(TerminalField(cliErr.Message))
+	if action != "" {
+		_, _ = io.WriteString(destination, "  "+TerminalField(action)+"\n")
+	}
 	if destination.err != nil {
 		// The diagnostic destination itself failed. Do not retry it or place a
 		// human error on stdout; the process exit remains available to the caller.

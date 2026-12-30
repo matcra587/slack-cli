@@ -225,6 +225,22 @@ It works offline, including after a comma. Slack determines which scopes your
 app can request for a user token. [Slack adds grants across installations](https://docs.slack.dev/authentication/installing-with-oauth/).
 To remove previously granted permissions, revoke the old token before authorizing again.
 
+When Slack reports the selected user token’s scopes, slick compares them with
+the request. If they differ, login still succeeds. Human output warns on stderr
+with counts of additional and missing permissions. JSON includes
+`data.scope_mismatch` and compact output includes `scope_mismatch`, for example
+`{"extra": 7, "missing": 0}`. Exact matches and responses without user scope
+information omit this field. The comparison uses the OAuth exchange response
+and ignores scopes for a separate bot token.
+
+For a missing scope, check the app configuration and repeat your OAuth request
+with the full set of user scopes you need. For example, if you requested
+`users:read` and need profile details, use
+`--scope users:read,users.profile:read` with your original login options.
+For a conversation, choose the permission for its type. To keep a separate
+login, use a new `--workspace` name and select it explicitly on later commands.
+Slack may grant overlapping permissions to both profiles.
+
 ### OAuth flow
 
 Slick requests user scopes through a localhost callback. Use the

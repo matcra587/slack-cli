@@ -93,33 +93,49 @@ func AddCommand(root *cobra.Command, runtime *cliruntime.RootRuntime) {
 
 // Generator returns a clib completion generator for the supplied root command.
 func Generator(root *cobra.Command) *complete.Generator {
-	gen := complete.NewGenerator("slick", complete.WithOrder(complete.OrderKeep)).
+	gen := complete.NewGenerator("slick", complete.WithOrder(complete.OrderKeep),
+		complete.WithShellGenerator(shell.Fish, generateFish)).
 		FromFlags(cobracli.FlagMeta(root))
-	gen.Subs = cobracli.Subcommands(root)
-	addOAuthScopeValues(gen.Subs)
+	gen.Subs = addCompletions(root, cobracli.Subcommands(root))
 	return gen
 }
 
-func addOAuthScopeValues(subs []complete.SubSpec) {
-	var login *complete.SubSpec
-	for _, name := range []string{"auth", "login"} {
-		i := slices.IndexFunc(subs, func(sub complete.SubSpec) bool { return sub.Name == name })
-		if i < 0 {
-			return
+// Give each spelling its own completion candidate. clib normally recognizes
+// command aliases only after entry, and Nushell needs a signature for each.
+func addCompletions(parent *cobra.Command, subs []complete.SubSpec) []complete.SubSpec {
+	out := make([]complete.SubSpec, 0, len(subs))
+	for _, sub := range subs {
+		cmd := directChild(parent, sub.Name)
+		for _, meta := range cobracli.FlagMeta(cmd) {
+			if len(meta.Aliases) == 0 {
+				continue
+			}
+			idx := slices.IndexFunc(sub.Specs, func(s complete.Spec) bool { return s.LongFlag == meta.Name })
+			if idx < 0 {
+				continue
+			}
+			spec := &sub.Specs[idx]
+			if sub.Name == "login" && meta.Name == "scope" {
+				spec.Values = slackcatalog.ScopeNames()
+				spec.Repeatable = true
+			}
+			for _, alias := range meta.Aliases {
+				alt := *spec
+				alt.LongFlag, alt.ShortFlag = alias, ""
+				sub.Specs = append(sub.Specs, alt)
+			}
 		}
-		login = &subs[i]
-		subs = login.Subs
-	}
-	for i, spec := range login.Specs {
-		if spec.LongFlag == "scope" {
-			spec.Values = slackcatalog.ScopeNames()
-			spec.Repeatable = true
-			login.Specs[i] = spec
-			spec.LongFlag, spec.ShortFlag = "scopes", ""
-			login.Specs = append(login.Specs, spec)
-			return
+		sub.Subs = addCompletions(cmd, sub.Subs)
+		aliases := sub.Aliases
+		sub.Aliases = nil
+		out = append(out, sub)
+		for _, alias := range aliases {
+			alt := sub
+			alt.Name, alt.Terse = alias, "Alias for "+sub.Name
+			out = append(out, alt)
 		}
 	}
+	return out
 }
 
 // HandlerForRuntime returns a dynamic-completion handler bound to the runtime.
@@ -389,6 +405,9 @@ func cachedChannelDescription(channel clioutput.Channel) string {
 // flags after all subcommands have been added to the root.
 func ExtendSlackMetadata(root *cobra.Command) {
 	extendRootFlags(root)
+	for _, action := range []string{"add", "remove"} {
+		extendTimestampFlag(commandPath(root, "pin", action), "timestamp")
+	}
 	extendMessageFlags(root)
 	extendHistoryFlags(root)
 	extendReplyFlags(root)
@@ -486,6 +505,7 @@ func extendReplyFlags(root *cobra.Command) {
 }
 
 func extendReactFlags(root *cobra.Command) {
+	extendTimestampFlag(commandPath(root, "react", "watch"), "timestamp")
 	for _, action := range []string{"add", "remove"} {
 		cmd := commandPath(root, "react", action)
 		extendChannelFlag(cmd, "channel")
@@ -714,7 +734,7 @@ func extendSlackMessageInputFlags(cmd *cobra.Command) {
 	cobracli.Extend(flag(cmd, "channel"), cobracli.FlagExtra{Group: "Message", Complete: "predictor=channel", Placeholder: "CHANNEL", Terse: "channel"})
 	cobracli.Extend(flag(cmd, "user"), cobracli.FlagExtra{Group: "Message", Complete: "predictor=user", Placeholder: "USER", Terse: "user"})
 	for _, name := range []string{"timestamp", "parent"} {
-		cobracli.Extend(flag(cmd, name), cobracli.FlagExtra{Group: "Message", Placeholder: "TS", Terse: name})
+		extendTimestampFlag(cmd, name)
 	}
 	cobracli.Extend(flag(cmd, "message"), cobracli.FlagExtra{Group: "Message", Placeholder: "TEXT", Terse: "message"})
 	cobracli.Extend(flag(cmd, "file"), cobracli.FlagExtra{Group: "Message", Hint: complete.HintFile, Placeholder: "FILE", Terse: "file"})
@@ -747,7 +767,33 @@ func extendUserFlag(cmd *cobra.Command, name string) {
 }
 
 func extendTimestampFlag(cmd *cobra.Command, name string) {
-	cobracli.Extend(flag(cmd, name), cobracli.FlagExtra{Placeholder: "TS", Terse: name})
+	f := flag(cmd, name)
+	if f == nil {
+		return
+	}
+	extra := cobracli.FlagExtra{Placeholder: "TS", Terse: name}
+	if cmd.Name() == "reply" || cmd.Name() == "edit" {
+		extra.Group = "Message"
+	}
+	switch name {
+	case "timestamp":
+		extra.Aliases = []string{"ts"}
+	case "thread":
+		extra.Aliases = []string{"thread-ts"}
+	case "parent":
+		extra.Aliases = []string{"thread", "thread-ts"}
+	}
+	if len(extra.Aliases) > 0 {
+		f.Usage += " (also --" + strings.Join(extra.Aliases, ", --") + ")"
+		normalize := cmd.Flags().GetNormalizeFunc()
+		cmd.Flags().SetNormalizeFunc(func(fs *pflag.FlagSet, arg string) pflag.NormalizedName {
+			if slices.Contains(extra.Aliases, arg) {
+				return pflag.NormalizedName(name)
+			}
+			return normalize(fs, arg)
+		})
+	}
+	cobracli.Extend(f, extra)
 }
 
 func extendFileHint(cmd *cobra.Command, name string) {

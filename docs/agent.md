@@ -56,6 +56,11 @@ at `data.schema`, or `schema` in compact mode. Local `$ref` values resolve
 against that extracted artifact. Human mode prints the JSON artifact directly.
 
 The docent tree uses `name`, `path`, `children`, `flags`, and `flag_groups`.
+Command aliases appear under `aliases`. Flag aliases appear under
+`flags[].extensions.clib.aliases` in the full schema. For example,
+`slick agent schema --path 'message rm'` returns the `slick message delete`
+subtree. Results always use the canonical command name.
+
 Persistent flags are declared on their owning ancestor. Host contract metadata
 remains under `extensions`: auth, environment names, exit codes, output modes,
 examples, input/output descriptions, guide summaries, and operational guidance.
@@ -70,7 +75,7 @@ compact and selected-subtree schemas.
 
 | Flag | Meaning |
 | --- | --- |
-| `--path`, `-p` | Select one canonical command subtree, including schemas |
+| `--path`, `-p` | Select a command by name or alias and include its schemas |
 | `--shapes`, `-s` | Embed schemas throughout the tree; repeated bodies pool under `$defs` |
 | `--compact`, `-c` | Retain routing facts while omitting verbose descriptions and metadata |
 

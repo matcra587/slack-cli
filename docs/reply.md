@@ -27,7 +27,7 @@ parent otherwise stays an exact string. Replies require an explicit channel;
     | Flag | Value | Description |
     |------|-------|-------------|
     | `-c`, `--channel` | `<CHANNEL>` | Channel ID or configured alias |
-    | `-p`, `--parent` | `<TS>` | Parent message timestamp |
+    | `-p`, `--parent`, `--thread`, `--thread-ts` | `<TS>` | Parent message timestamp |
     | `-m`, `--message` | `<TEXT>` | Message body |
     | `-f`, `--file` | `<FILE>` | Read message body from file or `-` for stdin |
     | `-b`, `--blocks` | | Treat message source as raw [Block Kit](https://docs.slack.dev/block-kit/) JSON |

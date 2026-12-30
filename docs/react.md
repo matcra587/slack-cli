@@ -54,7 +54,7 @@ Progress counts completed changes. A failed item stops the batch and leaves late
     | Flag | Value | Description |
     |------|-------|-------------|
     | `-c`, `--channel` | `<CHANNEL>` | Channel ID or configured alias |
-    | `-t`, `--timestamp` | `<TS>` | Message timestamp |
+    | `-t`, `--timestamp`, `--ts` | `<TS>` | Message timestamp |
     | `-e`, `--emoji` | `<NAME>…` | Emoji name; repeat or comma-separate to apply multiple in order |
     | `-n`, `--dry-run` | | Preview without mutating |
 
@@ -141,7 +141,7 @@ before retrying it.
     | Flag | Value | Description |
     |------|-------|-------------|
     | `-c`, `--channel` | `<CHANNEL>` | Channel ID or configured alias |
-    | `-t`, `--timestamp` | `<TS>` | Message timestamp |
+    | `-t`, `--timestamp`, `--ts` | `<TS>` | Message timestamp |
 
 ### Output
 
@@ -192,7 +192,7 @@ user ID fails with exit 4 before polling starts.
 | Flag | Meaning |
 | --- | --- |
 | `--channel`, `-c` | Channel containing the message |
-| `--timestamp`, `-t` | Message timestamp, kept as a string |
+| `--timestamp`, `--ts`, `-t` | Message timestamp, kept as a string |
 | `--emoji`, `-e` | One emoji name, with or without colons |
 | `--user`, `-U` | Optional reacting user ID |
 | `--interval`, `-i` | Polling interval; default 5 seconds, minimum 1 second |

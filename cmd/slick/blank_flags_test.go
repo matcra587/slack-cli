@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	cobracli "github.com/gechr/clib/cli/cobra"
 	"github.com/matcra587/slack-cli/internal/config"
 	"github.com/matcra587/slack-cli/internal/testutil"
 	"github.com/spf13/cobra"
@@ -22,10 +23,17 @@ func visitCommands(cmd *cobra.Command, visit func(*cobra.Command)) {
 	}
 }
 
-func flagSpellings(flag *pflag.Flag) []string {
+func flagSpellings(cmd *cobra.Command, flag *pflag.Flag) []string {
 	keys := []string{"--" + flag.Name}
 	if flag.Shorthand != "" {
 		keys = append(keys, "-"+flag.Shorthand)
+	}
+	for _, meta := range cobracli.FlagMeta(cmd) {
+		if meta.Name == flag.Name {
+			for _, alias := range meta.Aliases {
+				keys = append(keys, "--"+alias)
+			}
+		}
 	}
 	return keys
 }
@@ -43,7 +51,7 @@ func TestCommandTreeInvalidScalarFlags(t *testing.T) {
 			if !ok {
 				return
 			}
-			for _, key := range flagSpellings(flag) {
+			for _, key := range flagSpellings(cmd, flag) {
 				t.Run(strings.ReplaceAll(cmd.CommandPath(), " ", "-")+"/"+key, func(t *testing.T) {
 					err := cmd.ParseFlags([]string{key + "=" + value})
 					failure, ok := errors.AsType[*pflag.InvalidValueError](err)
@@ -134,7 +142,7 @@ func TestCommandTreeBlankFlags(t *testing.T) {
 				}
 				args := blankFlagArgs(path, policy.args, flag.Name)
 				reset := slices.Contains(emptyOnly, strings.TrimSpace(path+" "+flag.Name))
-				for _, key := range flagSpellings(flag) {
+				for _, key := range flagSpellings(cmd, flag) {
 					for _, v := range []string{"", " \t "} {
 						wantError := reject || reset && v != ""
 						checkBlankFlag(t, server.BaseURL(), append(args, key+"="+v), wantError)

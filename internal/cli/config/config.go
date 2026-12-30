@@ -411,7 +411,6 @@ func newPathCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 func newListCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	return &cobra.Command{
 		Use:          "list",
-		Aliases:      []string{"ls"},
 		Short:        "Show current settings",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -105,5 +106,34 @@ func TestBinaryCompletionScriptsReachAllShells(t *testing.T) {
 				t.Fatal("script output changed configuration")
 			}
 		})
+	}
+}
+
+func TestFishCommandAliases(t *testing.T) {
+	fish, err := exec.LookPath("fish")
+	if err != nil {
+		t.Skip("fish is not installed")
+	}
+	script, diag, err := runSlackBinary(t, buildSlackBinary(t), writePipeConfig(t), "http://127.0.0.1:1", "", "completion", "fish")
+	if err != nil || diag != "" {
+		t.Fatalf("generate completion: %v %s", err, diag)
+	}
+	for _, tc := range []struct{ line, want, reject string }{
+		{"message scheduled delete -", "--scheduled-id", "--timestamp"},
+		{"message scheduled rm -", "--scheduled-id", "--force"},
+		{"message scheduled --workspace example ls -", "--since", "--scheduled-id"},
+		{"message rm -", "--ts", "--scheduled-id"},
+		{"message send --message delete -", "--schedule", "--timestamp"},
+		{"message send --message rm -", "--message", "--force"},
+		{"history l", "ls", "rm"},
+	} {
+		cmd := exec.CommandContext(t.Context(), fish, "--no-config", "-c", `source -; or exit 1; complete -C "slick $argv[1]" | string split -f1 \t`, tc.line)
+		cmd.Env = isolatedRuntimeEnv(t)
+		cmd.Stdin = strings.NewReader(script)
+		out, err := cmd.CombinedOutput()
+		words := strings.Fields(string(out))
+		if err != nil || !slices.Contains(words, tc.want) || slices.Contains(words, tc.reject) {
+			t.Errorf("fish %q: want %q without %q, got %q (%v)", tc.line, tc.want, tc.reject, words, err)
+		}
 	}
 }

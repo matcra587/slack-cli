@@ -75,7 +75,7 @@ Aliases resolve locally before the Slack request. History is read-only;
     | `-i`, `--inclusive` | | Include messages exactly at `--since` or `--until`. Requires at least one bound. |
     | `-m`, `--include-metadata` | | Request event metadata for messages and replies in JSON and compact output |
     | `-U`, `--user` | `<USER>` | Filter by user ID |
-    | `-t`, `--thread` | `<TS>` | Read replies for parent timestamp |
+    | `-t`, `--thread`, `--thread-ts` | `<TS>` | Read replies for parent timestamp |
     | `-C`, `--cursor` | `<CURSOR>` | Pagination cursor |
     | `-R`, `--include-replies` | | Include bounded thread replies |
     | `-L`, `--reply-limit` | `<N>` | With `--include-replies`: 1–999 replies per parent; 0 uses Slack's page default |

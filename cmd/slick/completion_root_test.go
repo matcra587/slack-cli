@@ -224,8 +224,8 @@ func TestCompletionGeneratorLimitsScheduledSubcommands(t *testing.T) {
 		got = append(got, sub.Name)
 	}
 	slices.Sort(got)
-	if !slices.Equal(got, []string{"delete", "list"}) {
-		t.Fatalf("message scheduled completion subcommands = %#v, want delete/list only", got)
+	if !slices.Equal(got, []string{"delete", "list", "ls", "rm"}) {
+		t.Fatalf("message scheduled completion subcommands = %#v, want delete/list and their aliases", got)
 	}
 }
 

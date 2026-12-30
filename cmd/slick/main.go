@@ -14,7 +14,6 @@ import (
 	"syscall"
 	"time"
 
-	cobracli "github.com/gechr/clib/cli/cobra"
 	"github.com/gechr/clib/help"
 	"github.com/gechr/clib/theme"
 	"github.com/gechr/clog"
@@ -250,7 +249,7 @@ func NewRootCommand(options ...RootOption) *cobra.Command {
 	renderer := help.NewRenderer(th)
 	runtime.Theme = th
 	runtime.HelpRenderer = renderer
-	root.SetHelpFunc(runtime.HelpFunc(cobracli.Sections))
+	root.SetHelpFunc(runtime.HelpFunc(helpSections))
 	flags := root.PersistentFlags()
 	flags.StringP("workspace", "w", "", "Workspace profile")
 	flags.StringP("output", "o", clioutput.OutputAuto, "Output format: auto, human, json, compact")
@@ -365,6 +364,7 @@ func NewRootCommand(options ...RootOption) *cobra.Command {
 	agentCmd := cliagent.NewCommand(runtime)
 	agentCmd.GroupID = "meta"
 	root.AddCommand(agentCmd)
+	addCommandAliases(root)
 	clicompletion.ExtendSlackMetadata(root)
 	clicompletion.AddCommand(root, runtime)
 	configureGroupDiscovery(root, runtime)
@@ -627,6 +627,18 @@ func misplacedFlag(parent *cobra.Command, name string, short bool) *pflag.Flag {
 		}
 	}
 	return nil
+}
+
+func addCommandAliases(parent *cobra.Command) {
+	for _, cmd := range parent.Commands() {
+		switch cmd.Name() {
+		case "list":
+			cmd.Aliases = append(cmd.Aliases, "ls")
+		case "delete", "remove":
+			cmd.Aliases = append(cmd.Aliases, "rm")
+		}
+		addCommandAliases(cmd)
+	}
 }
 
 // configureGroupDiscovery keeps explicit machine selection meaningful on groups.

@@ -36,7 +36,25 @@ Also available via `go install` and pre-built binaries. See
 [Installation](installation.md) for go install, GitHub Releases, source
 builds, and upgrade paths.
 
-The examples below assume `slick` is on `PATH`. Run `slick <command> --help` for the current flags and short forms.
+Run `slick --help` for global options and `slick <command> --help` for local flags
+and aliases. Use long flag names in scripts. Short forms depend on the command.
+For example, `history list -u` sets the end time (`--until`) and `-U` selects
+a user (`--user`).
+
+## Shortcuts
+
+| Task | Full form | Shortcut |
+| --- | --- | --- |
+| List items | `list` | `ls` |
+| Remove an item | `remove`, `delete` or `config unset` | `rm` |
+| Target a message | `--timestamp` | `--ts` |
+| Read a thread or upload to it | `--thread` | `--thread-ts` |
+| Reply to a thread | `--parent` | `--thread` or `--thread-ts` |
+
+For example, `slick pin ls --channel C123` lists pins. Use `slick pin rm` to
+remove a pin and `slick message rm` to delete a message. Deleting a message
+still requires `--force` unless you pass `--dry-run`. Scheduled messages use
+`--scheduled-id` instead of a message timestamp.
 
 ## First-time setup
 

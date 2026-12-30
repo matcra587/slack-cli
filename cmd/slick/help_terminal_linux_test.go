@@ -95,7 +95,7 @@ func captureHelpTerminal(t *testing.T, path []string, width uint16, protected bo
 		if err != nil {
 			t.Fatal(err)
 		}
-		target.SetHelpFunc(cobracli.HelpFunc(runtime.HelpRenderer, cobracli.Sections))
+		target.SetHelpFunc(cobracli.HelpFunc(runtime.HelpRenderer, helpSections))
 	}
 	root.SetArgs(append(append(append([]string(nil), path...), "--help"), flags...))
 	_, runErr := executeRoot(t.Context(), root, runtime)

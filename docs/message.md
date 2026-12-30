@@ -501,7 +501,7 @@ slick message edit --channel C1234567890 --timestamp 1746284582.123456 --message
     | Flag | Value | Description |
     |------|-------|-------------|
     | `-c`, `--channel` | `<CHANNEL>` | Channel ID, name, or alias |
-    | `-t`, `--timestamp` | `<TS>` | Message timestamp |
+    | `-t`, `--timestamp`, `--ts` | `<TS>` | Message timestamp |
     | `-m`, `--message` | `<TEXT>` | Message body |
     | `-f`, `--file` | `<FILE>` | Read message body from file or `-` for stdin |
     | `-b`, `--blocks` | | Treat message source as raw Block Kit JSON |
@@ -583,7 +583,7 @@ slick message delete --channel C1234567890 --timestamp 1746284582.123456 --force
 | Flag | Value | Description |
 |------|-------|-------------|
 | `-c`, `--channel` | `<CHANNEL>` | Channel ID, name, or alias |
-| `-t`, `--timestamp` | `<TS>` | Message timestamp |
+| `-t`, `--timestamp`, `--ts` | `<TS>` | Message timestamp |
 | `-n`, `--dry-run` | | Preview without mutating |
 | `-F`, `--force` | | Confirm deletion |
 

@@ -4,6 +4,7 @@ package agent
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/matcra587/docent"
@@ -49,10 +50,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 				shapes, _ := c.Flags().GetBool("shapes")
 				switch {
 				case path != "":
-					selected, ok := docent.FindByPath(tree, path)
-					if !ok {
-						selected, ok = docent.FindByPath(tree, tree.Name+" "+path)
-					}
+					selected, ok := schemaAtPath(tree, path)
 					if !ok {
 						return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("unknown command path: "+path))
 					}
@@ -166,4 +164,26 @@ func configureDocentFlags(cmd *cobra.Command) {
 	cmd.ResetFlags()
 	cmd.Flags().AddFlagSet(flags)
 	cmd.ValidArgsFunction = nil
+}
+
+// Match only command names and aliases. Cobra's Find also accepts flags and
+// positional arguments, which are not valid schema paths.
+func schemaAtPath(cmd docent.Command, path string) (docent.Command, bool) {
+	parts := strings.Fields(path)
+	if len(parts) == 0 {
+		return docent.Command{}, false
+	}
+	if parts[0] == cmd.Name {
+		parts = parts[1:]
+	}
+	for _, part := range parts {
+		i := slices.IndexFunc(cmd.Children, func(child docent.Command) bool {
+			return child.Name == part || slices.Contains(child.Aliases, part)
+		})
+		if i < 0 {
+			return docent.Command{}, false
+		}
+		cmd = cmd.Children[i]
+	}
+	return cmd, true
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/charmbracelet/colorprofile"
+	cobracli "github.com/gechr/clib/cli/cobra"
 	"github.com/gechr/clib/help"
 	"github.com/gechr/x/terminal"
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
@@ -74,3 +75,22 @@ type helpTerminalWriter struct {
 }
 
 func (w *helpTerminalWriter) Fd() uintptr { return w.descriptor }
+
+// clib retains the root flags as references when a command has children.
+// Render them once at the root so subcommand help can stay focused.
+func helpSections(cmd *cobra.Command) []help.Section {
+	sections := cobracli.Sections(cmd)
+	if cmd.HasParent() || len(sections) == 0 {
+		return sections
+	}
+	for i, content := range sections[0].Content {
+		if usage, ok := content.(help.Usage); ok {
+			usage.ShowOptions = true
+			sections[0].Content[i] = usage
+		}
+		if refs, ok := content.(help.FlagRefs); ok {
+			return append(sections, help.Section{Title: "Global options", Content: []help.Content{help.FlagGroup(refs)}})
+		}
+	}
+	return sections
+}

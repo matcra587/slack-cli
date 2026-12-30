@@ -10,7 +10,7 @@ slick pin remove --channel C1234567890 --timestamp 1746284582.123456 --output=js
 ```
 
 `--channel` accepts a channel ID or configured alias. Add and remove require an
-exact message timestamp. Removing a pin leaves the message in the channel.
+exact message timestamp with `--timestamp` or `--ts`. Removing a pin leaves the message in the channel.
 File and file-comment pinning are not supported; pin the file's channel message.
 
 Listing requires `pins:read`. Add and remove require `pins:write`. Slack also

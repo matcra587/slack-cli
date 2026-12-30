@@ -87,11 +87,16 @@ func (s *SlackServer) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	_ = r.Body.Close()
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	if err := r.ParseMultipartForm(maxRequestBytes); err != nil {
-		r.Body = io.NopCloser(bytes.NewReader(body))
-		_ = r.ParseForm()
+	// Parse only the bounded copy. Tests can still inspect malformed payloads.
+	replay := &http.Request{
+		Method: r.Method,
+		URL:    r.URL,
+		Header: r.Header,
+		Body:   io.NopCloser(bytes.NewReader(body)),
+	}
+	_ = replay.ParseMultipartForm(maxRequestBytes)
+	if replay.MultipartForm != nil {
+		defer func() { _ = replay.MultipartForm.RemoveAll() }()
 	}
 
 	method := strings.TrimPrefix(r.URL.Path, "/api/")
@@ -99,7 +104,7 @@ func (s *SlackServer) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		Method: r.Method,
 		Path:   r.URL.Path,
 		Header: r.Header.Clone(),
-		Form:   cloneValues(r.Form),
+		Form:   replay.Form,
 		Body:   append([]byte(nil), body...),
 	}
 
@@ -131,14 +136,6 @@ func (s *SlackServer) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(response.Status)
 	_, _ = w.Write([]byte(response.Body))
-}
-
-func cloneValues(values url.Values) url.Values {
-	out := make(url.Values, len(values))
-	for key, value := range values {
-		out[key] = append([]string(nil), value...)
-	}
-	return out
 }
 
 var ErrSecretNotFound = errors.New("secret not found")

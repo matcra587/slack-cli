@@ -91,16 +91,6 @@ linters:
         linters: [gosec]
         text: '^G704:'
         source: 'c\.client\.Do\(req\)'
-      # Health uses fixed paths on validated endpoints and refuses redirects.
-      - path: '^internal/cli/health/health\.go$'
-        linters: [gosec]
-        text: '^G704:'
-        source: 'client\.Do\(req\)'
-      # The TOML writer embeds strings.Builder, whose WriteString always succeeds.
-      - path: '^internal/config/loader\.go$'
-        linters: [gosec]
-        text: '^G104:'
-        source: '^\s*b\.WriteString\('
       # Fixture tokens are synthetic or literal names of credential references.
       - path: '_test\.go$'
         linters: [gosec]
@@ -131,11 +121,6 @@ linters:
         linters: [gosec]
         text: '^G602:'
         source: '^\s*value = args\[i\]$'
-      # The form parser replays only the buffer accepted by MaxBytesReader.
-      - path: '^internal/testutil/slack_server_testutil\.go$'
-        linters: [gosec]
-        text: '^G120:'
-        source: 'r\.ParseMultipartForm\(maxRequestBytes\)'
       # The two HTTP cookie-jar fixtures intentionally run on loopback HTTP.
       - path: '^(api/sdk|internal/credentials/oauth_http)_test\.go$'
         linters: [gosec]
@@ -171,11 +156,11 @@ linters:
         linters: [gosec]
         text: '^G306:'
         source: 'os\.WriteFile\(path, \[\]byte\("prior"\), 0o644\)'
-      # Synthetic executables need owner execute permission in private directories.
-      - path: '^(internal/testutil/command_testutil|tests/live/safety_test)\.go$'
+      # The live runner fixture models an owner-only CLI executable.
+      - path: '^tests/live/safety_test\.go$'
         linters: [gosec]
         text: '^G306:'
-        source: 'os\.WriteFile\((path, \[\]byte\(content\)|p\.Binary, \[\]byte\("synthetic executable placeholder"\)), 0o700\)'
+        source: 'os\.WriteFile\(p\.Binary, \[\]byte\("synthetic executable placeholder"\), 0o700\)'
       # These fake credential providers are private executable scripts.
       - path: '^tests/integration/.*_test\.go$'
         linters: [gosec]

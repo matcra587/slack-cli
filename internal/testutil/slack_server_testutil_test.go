@@ -73,6 +73,13 @@ func TestSlackServerBoundsMultipartBeforeRecording(t *testing.T) {
 	if err := writer.WriteField("channel", "C1"); err != nil {
 		t.Fatal(err)
 	}
+	part, err := writer.CreateFormFile("file", "summary.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(part, "Release review"); err != nil {
+		t.Fatal(err)
+	}
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +87,7 @@ func TestSlackServerBoundsMultipartBeforeRecording(t *testing.T) {
 		{limit + 1, http.StatusRequestEntityTooLarge}, {limit, http.StatusOK},
 	} {
 		body := io.MultiReader(bytes.NewReader(form.Bytes()), strings.NewReader(strings.Repeat(" ", tc.size-form.Len())))
-		resp, err := http.Post(server.BaseURL()+"/api/upload", writer.FormDataContentType(), body)
+		resp, err := http.Post(server.BaseURL()+"/api/upload?source=cli", writer.FormDataContentType(), body)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,5 +101,8 @@ func TestSlackServerBoundsMultipartBeforeRecording(t *testing.T) {
 	got := server.Requests("upload")
 	if len(got) != 1 || len(got[0].Body) != limit || got[0].Form.Get("channel") != "C1" {
 		t.Fatal("expected only the valid multipart request with its parsed form")
+	}
+	if got[0].Form.Get("source") != "cli" || got[0].Form.Has("file") || !bytes.HasPrefix(got[0].Body, form.Bytes()) {
+		t.Fatal("multipart parsing changed the query, file fields or raw bytes")
 	}
 }

@@ -129,7 +129,7 @@ func configWritePath(path string) (string, error) {
 // configTOMLWriter keeps the explicit persisted-field allowlist and layout,
 // while delegating quoted literals to the same codec used to read the file.
 type configTOMLWriter struct {
-	strings.Builder
+	buf strings.Builder
 	err error
 }
 
@@ -168,7 +168,7 @@ func encodeConfigTOML(cfg *Config) (string, error) {
 
 	for _, name := range names {
 		workspace := cfg.Workspaces[name]
-		b.WriteString("\n")
+		b.buf.WriteString("\n")
 		writeTOMLTable(&b, "workspaces", name)
 		writeTOMLString(&b, "name", workspace.Name)
 		writeOptionalTOMLString(&b, "team_id", workspace.TeamID)
@@ -180,7 +180,7 @@ func encodeConfigTOML(cfg *Config) (string, error) {
 
 		attribution := canonicalAttributionConfig(workspace)
 		if attribution.Enabled != nil || attribution.Message != "" || attribution.Label != "" || attribution.Emoji != "" {
-			b.WriteString("\n")
+			b.buf.WriteString("\n")
 			writeTOMLTable(&b, "workspaces", name, "attribution")
 			if attribution.Enabled != nil {
 				writeTOMLBool(&b, "enabled", *attribution.Enabled)
@@ -191,7 +191,7 @@ func encodeConfigTOML(cfg *Config) (string, error) {
 		}
 
 		if len(workspace.Aliases) > 0 {
-			b.WriteString("\n")
+			b.buf.WriteString("\n")
 			writeTOMLTable(&b, "workspaces", name, "aliases")
 			aliases := make([]string, 0, len(workspace.Aliases))
 			for alias := range workspace.Aliases {
@@ -203,7 +203,7 @@ func encodeConfigTOML(cfg *Config) (string, error) {
 			}
 		}
 	}
-	return b.String(), b.err
+	return b.buf.String(), b.err
 }
 
 func canonicalAttributionConfig(workspace WorkspaceProfile) AttributionConfig {
@@ -225,21 +225,21 @@ func canonicalAttributionConfig(workspace WorkspaceProfile) AttributionConfig {
 }
 
 func writeTOMLTable(b *configTOMLWriter, path ...string) {
-	b.WriteString("[")
+	b.buf.WriteString("[")
 	for i, part := range path {
 		if i > 0 {
-			b.WriteString(".")
+			b.buf.WriteString(".")
 		}
-		b.WriteString(tomlKey(b, part))
+		b.buf.WriteString(tomlKey(b, part))
 	}
-	b.WriteString("]\n")
+	b.buf.WriteString("]\n")
 }
 
 func writeTOMLString(b *configTOMLWriter, key, value string) {
-	b.WriteString(key)
-	b.WriteString(" = ")
-	b.WriteString(b.quoted(value))
-	b.WriteString("\n")
+	b.buf.WriteString(key)
+	b.buf.WriteString(" = ")
+	b.buf.WriteString(b.quoted(value))
+	b.buf.WriteString("\n")
 }
 
 func writeOptionalTOMLString(b *configTOMLWriter, key, value string) {
@@ -250,10 +250,10 @@ func writeOptionalTOMLString(b *configTOMLWriter, key, value string) {
 }
 
 func writeTOMLBool(b *configTOMLWriter, key string, value bool) {
-	b.WriteString(key)
-	b.WriteString(" = ")
-	b.WriteString(strconv.FormatBool(value))
-	b.WriteString("\n")
+	b.buf.WriteString(key)
+	b.buf.WriteString(" = ")
+	b.buf.WriteString(strconv.FormatBool(value))
+	b.buf.WriteString("\n")
 }
 
 func tomlKey(b *configTOMLWriter, value string) string {

@@ -10,20 +10,19 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
+	"github.com/matcra587/slack-cli/internal/credentials"
 	"github.com/matcra587/slack-cli/internal/slackresponse"
 	slackgo "github.com/slack-go/slack"
 	"github.com/spf13/cobra"
 )
 
 const (
-	defaultSlackAPIBaseURL    = "https://slack.com/api/"
 	defaultSlackStatusBaseURL = "https://slack-status.com/api/v2.0.0/"
 	maxResponseBytes          = 5 << 20
 )
@@ -294,14 +293,7 @@ func clientForRuntime(runtime *cliruntime.RootRuntime) Client {
 }
 
 func (c Client) APITest(ctx context.Context) (apiTestData, error) {
-	values := url.Values{}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiMethodURL(c.SlackAPIBaseURL, "api.test"), strings.NewReader(values.Encode()))
-	if err != nil {
-		return apiTestData{}, fmt.Errorf("build api.test request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	body, err := c.readBody(req)
+	body, err := c.readBody(ctx, "api.test")
 	if err != nil {
 		return apiTestData{}, fmt.Errorf("call api.test: %w", err)
 	}
@@ -316,12 +308,8 @@ func (c Client) APITest(ctx context.Context) (apiTestData, error) {
 }
 
 func (c Client) Current(ctx context.Context) (currentResponse, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, statusEndpointURL(c.SlackStatusBaseURL, "current"), nil)
-	if err != nil {
-		return currentResponse{}, fmt.Errorf("build slack status current request: %w", err)
-	}
 	var response currentResponse
-	if err := c.doJSON(req, &response); err != nil {
+	if err := c.doJSON(ctx, "current", &response); err != nil {
 		return currentResponse{}, fmt.Errorf("call slack status current: %w", err)
 	}
 	if strings.TrimSpace(response.Status) == "" || !validIncidentList(response.ActiveIncidents) {
@@ -331,12 +319,8 @@ func (c Client) Current(ctx context.Context) (currentResponse, error) {
 }
 
 func (c Client) History(ctx context.Context) ([]clioutput.HealthIncident, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, statusEndpointURL(c.SlackStatusBaseURL, "history"), nil)
-	if err != nil {
-		return nil, fmt.Errorf("build slack status history request: %w", err)
-	}
 	var response []rawIncident
-	if err := c.doJSON(req, &response); err != nil {
+	if err := c.doJSON(ctx, "history", &response); err != nil {
 		return nil, fmt.Errorf("call slack status history: %w", err)
 	}
 	if !validIncidentList(response) {
@@ -357,7 +341,34 @@ func validIncidentList(incidents []rawIncident) bool {
 	return true
 }
 
-func (c Client) readBody(req *http.Request) ([]byte, error) {
+func (c Client) readBody(ctx context.Context, endpoint string) ([]byte, error) {
+	var method, base string
+	var err error
+	switch endpoint {
+	case "api.test":
+		method = http.MethodPost
+		base, err = credentials.APIURL(c.SlackAPIBaseURL)
+	case "current", "history":
+		method = http.MethodGet
+		base = c.SlackStatusBaseURL
+		if base == "" {
+			base = defaultSlackStatusBaseURL
+		}
+		base, err = credentials.BaseURL(base)
+	default:
+		return nil, errors.New("unknown health endpoint")
+	}
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(base, "/")+"/"+endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	if method == http.MethodPost {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+
 	var client http.Client
 	if c.HTTPClient != nil {
 		client = *c.HTTPClient
@@ -376,7 +387,7 @@ func (c Client) readBody(req *http.Request) ([]byte, error) {
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
-		if contextErr := req.Context().Err(); contextErr != nil {
+		if contextErr := ctx.Err(); contextErr != nil {
 			return nil, contextErr
 		}
 		return nil, errors.New("incomplete health response")
@@ -387,8 +398,8 @@ func (c Client) readBody(req *http.Request) ([]byte, error) {
 	return body, nil
 }
 
-func (c Client) doJSON(req *http.Request, out any) error {
-	body, err := c.readBody(req)
+func (c Client) doJSON(ctx context.Context, endpoint string, out any) error {
+	body, err := c.readBody(ctx, endpoint)
 	if err != nil {
 		return err
 	}
@@ -481,26 +492,6 @@ func compactStrings(values []string) []string {
 
 func cleanService(service string) string {
 	return strings.TrimSpace(service)
-}
-
-func apiMethodURL(baseURL, method string) string {
-	baseURL = strings.TrimSpace(baseURL)
-	if baseURL == "" {
-		baseURL = defaultSlackAPIBaseURL
-	}
-	baseURL = strings.TrimRight(baseURL, "/")
-	if strings.HasSuffix(baseURL, "/api") {
-		return baseURL + "/" + method
-	}
-	return baseURL + "/api/" + method
-}
-
-func statusEndpointURL(baseURL, endpoint string) string {
-	baseURL = strings.TrimSpace(baseURL)
-	if baseURL == "" {
-		baseURL = defaultSlackStatusBaseURL
-	}
-	return strings.TrimRight(baseURL, "/") + "/" + endpoint
 }
 
 type rateLimitError struct {

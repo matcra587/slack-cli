@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gechr/x/shell"
 	climanifest "github.com/matcra587/slack-cli/internal/cli/manifest"
-
 	"github.com/matcra587/slack-cli/internal/testutil"
 )
 
@@ -141,10 +140,9 @@ func TestOAuthCallbackHandlerWritesStyledHTML(t *testing.T) {
 
 func TestDefaultOpenURLSplitsBrowserCommand(t *testing.T) {
 	argsPath := filepath.Join(t.TempDir(), "browser-args.txt")
-	opener := testutil.WriteExecutable(t, "browser.sh", fmt.Sprintf(`#!/bin/sh
-printf '%%s\n' "$@" > %q
-`, argsPath))
-	t.Setenv("BROWSER", opener+" --profile test")
+	opener := testutil.WriteShellScript(t, `printf '%s\n' "$@" > "$SLICK_TEST_BROWSER_ARGS"`)
+	t.Setenv("SLICK_TEST_BROWSER_ARGS", argsPath)
+	t.Setenv("BROWSER", "/bin/sh "+shell.Quote(opener)+" --profile test")
 
 	if err := defaultOpenURL("https://example.com/oauth"); err != nil {
 		t.Fatalf("defaultOpenURL returned error: %v", err)

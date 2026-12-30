@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -161,6 +162,52 @@ func TestHealthHTTPErrorBodiesAreClosedWithoutReading(t *testing.T) {
 			_, err := client.APITest(t.Context())
 			if err == nil || strings.Contains(err.Error(), "canary") || !body.closed || body.reads != 0 || calls != 1 {
 				t.Fatal("HTTP failure read untrusted body, exposed its status, leaked the body or retried")
+			}
+		})
+	}
+}
+
+func TestHealthRoutesProbesToTheirConfiguredService(t *testing.T) {
+	for _, tc := range []struct{ name, api, status, wantAPI, wantStatus string }{
+		{"defaults", "", "", "https://slack.com/api/", "https://slack-status.com/api/v2.0.0/"},
+		{"custom paths", "https://api.invalid/proxy/api/", "https://status.invalid/v2", "https://api.invalid/proxy/api/", "https://status.invalid/v2/"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []string
+			client := &http.Client{Transport: healthResponseTransport(func(req *http.Request) (*http.Response, error) {
+				calls = append(calls, req.Method+" "+req.URL.String())
+				return nil, errors.New("stop after routing")
+			})}
+			c := Client{HTTPClient: client, SlackAPIBaseURL: tc.api, SlackStatusBaseURL: tc.status}
+			_, _ = c.APITest(t.Context())
+			_, _ = c.Current(t.Context())
+			_, _ = c.History(t.Context())
+			want := []string{"POST " + tc.wantAPI + "api.test", "GET " + tc.wantStatus + "current", "GET " + tc.wantStatus + "history"}
+			if !slices.Equal(calls, want) {
+				t.Fatalf("probes = %v, want %v", calls, want)
+			}
+		})
+	}
+}
+
+func TestHealthRejectsInvalidBaseURLsBeforeDispatch(t *testing.T) {
+	for _, base := range []string{
+		"http://fixture.invalid", "https://user@fixture.invalid",
+		"https://fixture.invalid/?query", "https://fixture.invalid/#fragment",
+		"https://fixture.invalid/a/../b",
+	} {
+		t.Run(base, func(t *testing.T) {
+			calls := 0
+			client := &http.Client{Transport: healthResponseTransport(func(*http.Request) (*http.Response, error) {
+				calls++
+				return nil, errors.New("unexpected health request")
+			})}
+			c := Client{HTTPClient: client, SlackAPIBaseURL: base, SlackStatusBaseURL: base}
+			_, api := c.APITest(t.Context())
+			_, current := c.Current(t.Context())
+			_, history := c.History(t.Context())
+			if api == nil || current == nil || history == nil || calls != 0 {
+				t.Fatalf("invalid endpoint reached transport %d times: %v, %v, %v", calls, api, current, history)
 			}
 		})
 	}

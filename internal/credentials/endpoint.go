@@ -37,6 +37,15 @@ func APIURL(value string) (string, error) {
 	if value == "" {
 		return "https://slack.com/api/", nil
 	}
+	base, err := BaseURL(value)
+	if err != nil {
+		return "", err
+	}
+	return slackAPIURL(base), nil
+}
+
+// BaseURL validates an explicit Slack service URL without adding an API path.
+func BaseURL(value string) (string, error) {
 	u, err := url.Parse(value)
 	if err != nil || strings.TrimSpace(value) != value || u.Hostname() == "" || u.User != nil || u.ForceQuery || u.RawQuery != "" || strings.Contains(value, "#") || u.Opaque != "" || u.RawPath != "" {
 		return "", errors.New("invalid Slack API URL")
@@ -50,5 +59,5 @@ func APIURL(value string) (string, error) {
 	if u.Path != "" && u.Path != "/" && path.Clean(u.Path) != strings.TrimSuffix(u.Path, "/") {
 		return "", errors.New("slack API URL contains an invalid path")
 	}
-	return slackAPIURL(u.String()), nil
+	return u.String(), nil
 }

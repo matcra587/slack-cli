@@ -73,12 +73,12 @@ func RunBinary(t testing.TB, binary string, args []string, opts CommandOptions) 
 	}
 }
 
-func WriteExecutable(t testing.TB, name, content string) string {
+func WriteShellScript(t testing.TB, content string) string {
 	t.Helper()
 
-	path := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(path, []byte(content), 0o700); err != nil {
-		t.Fatalf("write executable: %v", err)
+	path := filepath.Join(t.TempDir(), "fixture.sh")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("write shell script: %v", err)
 	}
 	return path
 }

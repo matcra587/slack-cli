@@ -10,7 +10,7 @@ import (
 )
 
 func TestRunBinaryCapturesStdoutStderrStdinEnvAndExitCode(t *testing.T) {
-	script := testutil.WriteExecutable(t, "helper.sh", `#!/bin/sh
+	script := testutil.WriteShellScript(t, `
 read line
 echo "stdout:${SLACK_TEST_ENV}:${line}"
 echo "stderr:${SLACK_TEST_ENV}" >&2
@@ -22,12 +22,12 @@ exit 7
 		if err != nil {
 			t.Fatal(err)
 		}
-		if mode := info.Mode().Perm(); mode != 0o700 {
-			t.Fatalf("test executable permissions %o, want 700", mode)
+		if mode := info.Mode().Perm(); mode != 0o600 {
+			t.Fatalf("test script permissions %o, want 600", mode)
 		}
 	}
 
-	result := testutil.RunBinary(t, script, nil, testutil.CommandOptions{
+	result := testutil.RunBinary(t, "/bin/sh", []string{script}, testutil.CommandOptions{
 		Stdin: "from-stdin\n",
 		Env: map[string]string{
 			"SLACK_TEST_ENV": "from-env",

@@ -165,3 +165,27 @@ func TestHealthHTTPErrorBodiesAreClosedWithoutReading(t *testing.T) {
 		})
 	}
 }
+
+func TestHealthDoesNotFollowRedirects(t *testing.T) {
+	var followed atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		followed.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusTemporaryRedirect)
+	}))
+	defer origin.Close()
+	shared := origin.Client()
+	c := Client{HTTPClient: shared, SlackAPIBaseURL: origin.URL, SlackStatusBaseURL: origin.URL}
+	_, post := c.APITest(t.Context())
+	_, current := c.Current(t.Context())
+	_, history := c.History(t.Context())
+	if post == nil || current == nil || history == nil || followed.Load() != 0 {
+		t.Fatalf("health followed %d redirects: %v, %v, %v", followed.Load(), post, current, history)
+	}
+	if shared.CheckRedirect != nil {
+		t.Fatal("changed the caller's redirect policy")
+	}
+}

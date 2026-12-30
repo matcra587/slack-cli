@@ -423,7 +423,7 @@ func HashEntityStyle(th *theme.Theme, key string) *lipgloss.Style {
 	}
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(strings.ToLower(strings.TrimSpace(key))))
-	style := lipgloss.NewStyle().Foreground(th.EntityColors[h.Sum32()%uint32(len(th.EntityColors))])
+	style := lipgloss.NewStyle().Foreground(th.EntityColors[uint64(h.Sum32())%uint64(len(th.EntityColors))])
 	return &style
 }
 

@@ -90,7 +90,7 @@ func TestRuntimeCompletionKeepsCandidatesOnOneLine(t *testing.T) {
 		DefaultWorkspace: "Équipe 東京",
 		Workspaces:       map[string]config.WorkspaceProfile{},
 	}
-	for _, name := range []string{cfg.DefaultWorkspace, "split\nline", "tab\tfield", "return\rfield", "escape\x1b[31m"} {
+	for _, name := range []string{cfg.DefaultWorkspace, "split\nline", "tab\tfield", "return\rfield", "escape\x1b[31m", "right\u202eleft", "line\u2028break", "para\u2029graph"} {
 		cfg.Workspaces[name] = config.WorkspaceProfile{Name: name}
 	}
 	if err := cfg.Validate(); err != nil {
@@ -116,12 +116,12 @@ func TestRuntimeCompletionKeepsCandidatesOnOneLine(t *testing.T) {
 	}
 
 	scope := runtime.CacheScope(cfg.Workspaces[cfg.DefaultWorkspace])
-	if _, err := scope.Write("users", json.RawMessage(`{"users":[{"id":"U123","name":"東京\nReview\tready\rnow"},{"id":"U456","name":"Équipe"}]}`)); err != nil {
+	if _, err := scope.Write("users", json.RawMessage(`{"users":[{"id":"U123","name":"東京\nReview\tready\rnow\u202eA\u2028B\u2029C"},{"id":"U456","name":"Équipe"}]}`)); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
 	handler("fish", "user", nil)
-	if out.String() != "U123\t東京 Review ready now\nU456\tÉquipe\n" || diagnostic.Len() != 0 {
+	if out.String() != "U123\t東京 Review ready now A B C\nU456\tÉquipe\n" || diagnostic.Len() != 0 {
 		t.Errorf("fish user completion: stdout=%q stderr=%q", out.String(), diagnostic.String())
 	}
 }

@@ -48,8 +48,23 @@ func (c *sdkHTTPClient) Do(req *http.Request) (*http.Response, error) {
 		req = req.WithContext(context.WithValue(req.Context(), sdkCallKey{}, &sdkCall{method: method}))
 	}
 	response, err := c.client.Do(req)
-	if err != nil || !guarded {
+	if err != nil {
 		return response, err
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		// slack-go can dump the entire error response before log redaction.
+		const maxErrorBody = 64 << 10
+		response.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.LimitReader(response.Body, maxErrorBody), response.Body}
+		if response.ContentLength > maxErrorBody {
+			response.ContentLength = -1
+		}
+		return response, nil
+	}
+	if !guarded {
+		return response, nil
 	}
 	return guardSDKResponse(req, method, response)
 }

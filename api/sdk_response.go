@@ -14,9 +14,6 @@ import (
 )
 
 func guardSDKResponse(req *http.Request, method string, response *http.Response) (*http.Response, error) {
-	if response == nil || response.StatusCode < 200 || response.StatusCode >= 300 {
-		return response, nil
-	}
 	if response.Body == nil {
 		return nil, errors.New("slack returned an empty response")
 	}

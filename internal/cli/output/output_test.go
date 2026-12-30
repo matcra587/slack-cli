@@ -1,9 +1,11 @@
 package output_test
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 
+	"github.com/gechr/clib/theme"
 	"github.com/gechr/clog"
 
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
@@ -46,5 +48,19 @@ func TestOptionalHumanFieldsPreserveExplicitZero(t *testing.T) {
 	event.Msg("Result")
 	if got := out.String(); !strings.Contains(got, "present_false=false") || !strings.Contains(got, "present_zero=0") || strings.Contains(got, "missing_") {
 		t.Fatalf("unexpected optional field output: %q", got)
+	}
+}
+
+func TestHashEntityStylePreservesPaletteSelection(t *testing.T) {
+	th := &theme.Theme{}
+	if clioutput.HashEntityStyle(th, "user") != nil {
+		t.Fatal("unexpected style for an empty palette")
+	}
+	th.EntityColors = []color.Color{color.Black, color.White, color.Transparent}
+	for _, key := range []string{"user", " USER "} {
+		style := clioutput.HashEntityStyle(th, key)
+		if style == nil || style.GetForeground() != th.EntityColors[0] {
+			t.Errorf("unexpected palette index for %q", key)
+		}
 	}
 }

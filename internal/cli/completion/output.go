@@ -3,7 +3,6 @@ package completion
 import (
 	"os"
 	"strings"
-	"unicode"
 
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
@@ -35,13 +34,13 @@ func (o *completionOutput) reset() {
 }
 
 func (o *completionOutput) print(shell, value, description string) {
-	if o.err != nil || value == "" || strings.IndexFunc(value, unicode.IsControl) >= 0 {
+	if o.err != nil || value == "" || strings.IndexFunc(value, clioutput.UnsafeTerminalRune) >= 0 {
 		return
 	}
 	line := value
 	if shell == "fish" && description != "" {
 		line += "\t" + strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
+			if clioutput.UnsafeTerminalRune(r) {
 				return ' '
 			}
 			return r

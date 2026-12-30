@@ -516,7 +516,7 @@ func (c *CommandContext) WriteWorkspaceTable(workspaces []config.WorkspaceProfil
 
 func terminalText(text string) string {
 	return strings.Map(func(r rune) rune {
-		if unsafeTerminalRune(r) {
+		if UnsafeTerminalRune(r) {
 			return ' '
 		}
 		return r

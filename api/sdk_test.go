@@ -3,6 +3,7 @@ package api_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -245,5 +246,32 @@ func TestSDKClientConcurrentDiagnosticsStayRedacted(t *testing.T) {
 	}
 	if got := strings.Count(log.String(), "502 Bad Gateway"); got != 8 {
 		t.Fatalf("error response records = %d, want 8", got)
+	}
+}
+
+type sdkErrorBody struct {
+	*strings.Reader
+	closed bool
+}
+
+func (b *sdkErrorBody) Close() error {
+	b.closed = true
+	return nil
+}
+
+func TestSDKErrorDebugReadIsBounded(t *testing.T) {
+	const size = 128 << 10
+	for _, length := range []int64{size, -1} {
+		body := &sdkErrorBody{Reader: strings.NewReader(strings.Repeat("x", size))}
+		transport := sdkTestRoundTripper(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusBadGateway, Status: "502 Bad Gateway", Header: make(http.Header), Body: body, ContentLength: length, Request: req}, nil
+		})
+		var log bytes.Buffer
+		client := api.NewSDKClient("synthetic", api.SDKOptions{HTTPClient: &http.Client{Transport: transport}, Log: &log, Debug: true, NoThrottle: true})
+		_, err := client.GetConversationInfoContext(t.Context(), &slackgo.GetConversationInfoInput{ChannelID: "C_SYNTHETIC"})
+		status, ok := errors.AsType[slackgo.StatusCodeError](err)
+		if !ok || status.Code != http.StatusBadGateway || !strings.Contains(log.String(), "502 Bad Gateway") || !body.closed || size-body.Len() > 64<<10 {
+			t.Errorf("length %d: error %v, status logged %t, closed %t, bytes read %d", length, err, strings.Contains(log.String(), "502 Bad Gateway"), body.closed, size-body.Len())
+		}
 	}
 }

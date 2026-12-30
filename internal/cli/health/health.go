@@ -358,10 +358,11 @@ func validIncidentList(incidents []rawIncident) bool {
 }
 
 func (c Client) readBody(req *http.Request) ([]byte, error) {
-	client := c.HTTPClient
-	if client == nil {
-		client = &http.Client{}
+	var client http.Client
+	if c.HTTPClient != nil {
+		client = *c.HTTPClient
 	}
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

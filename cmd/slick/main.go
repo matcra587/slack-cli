@@ -205,6 +205,7 @@ func NewRootCommand(options ...RootOption) *cobra.Command {
 	}
 	if runtime.TokenResolver == nil {
 		runtime.TokenResolver = clitoken.CredentialTokenResolver{
+			Config:       runtime.Config,
 			Store:        runtime.CredentialStore,
 			SlackBaseURL: runtime.SlackBaseURL,
 			HTTPClient:   runtime.HTTPClient,

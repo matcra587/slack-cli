@@ -114,7 +114,8 @@ func Resolve(ctx context.Context, opts Options) (Session, error) {
 		store = config.NewKeyringCredentialStore()
 	}
 	resolver := credentials.CredentialTokenResolver{
-		Store: store, HTTPClient: opts.HTTPClient, SlackBaseURL: opts.SlackBaseURL,
+		Config: cfg,
+		Store:  store, HTTPClient: opts.HTTPClient, SlackBaseURL: opts.SlackBaseURL,
 		SecretReader: opts.SecretReader, Now: opts.Now,
 	}
 	value, err := resolver.ResolveToken(ctx, workspace)
@@ -160,7 +161,13 @@ func configPath(explicit string) (string, error) {
 // callers to inspect the underlying error with errors.Is or errors.As.
 type resolutionError struct{ cause error }
 
-func (e resolutionError) Error() string    { return ErrNotAuthenticated.Error() }
+func (e resolutionError) Error() string {
+	if conflict, ok := errors.AsType[credentials.AmbiguousOverrideError](e.cause); ok {
+		return conflict.Error()
+	}
+	return ErrNotAuthenticated.Error()
+}
+
 func (e resolutionError) String() string   { return e.Error() }
 func (e resolutionError) GoString() string { return fmt.Sprintf("auth.Error(%q)", e.Error()) }
 func (e resolutionError) Unwrap() []error  { return []error{ErrNotAuthenticated, e.cause} }

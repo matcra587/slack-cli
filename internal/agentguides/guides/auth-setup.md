@@ -40,7 +40,7 @@ or a new local profile does not guarantee fewer permissions.
 *   `auth status` checks all profiles in name order. Missing or invalid credentials are per-profile results with exit 0; cancellation and timeouts stop the command with exit 6 or 7 and no partial success result. An empty profile list is `[]`. Provider and transport details are redacted; safe Slack error codes remain visible.
 
 *   Credentials live in OS keychain or a configured secret backend (e.g. `op://...`). Never put plaintext `xox*` tokens in TOML, argv, stdout, stderr, or logs.
-*   Runtime override: `SLACK_CLI_TOKEN_<PROFILE>` beats `SLACK_CLI_TOKEN` and the configured secret reference for that profile. Profile-suffix uppercased with non-alphanumeric → `_`.
+*   Runtime override: `SLACK_CLI_TOKEN_<PROFILE>` beats `SLACK_CLI_TOKEN` and the configured secret reference for that profile. Profile-suffix uppercased with non-alphanumeric → `_`. If two profiles share an active override, unset it and use separate saved credentials. Check for a global override too.
 
 ## Save
 

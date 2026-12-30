@@ -24,6 +24,7 @@ import (
 	slackclient "github.com/matcra587/slack-cli/internal/cli/slackclient"
 	clitoken "github.com/matcra587/slack-cli/internal/cli/token"
 	"github.com/matcra587/slack-cli/internal/config"
+	"github.com/matcra587/slack-cli/internal/credentials"
 	"github.com/matcra587/slack-cli/internal/slackcatalog"
 	slackgo "github.com/slack-go/slack"
 	"github.com/spf13/cobra"
@@ -167,12 +168,13 @@ func tokenFor(ctx context.Context, runtime *cliruntime.RootRuntime, cfg *config.
 	if err != nil {
 		return ""
 	}
-	if token, ok := clitoken.RuntimeEnvToken(profile.Name); ok {
+	if token, err := credentials.RuntimeEnvToken(cfg, profile.Name); err != nil || token != "" {
 		return token
 	}
 	resolver := runtime.TokenResolver
 	if resolver == nil {
 		resolver = clitoken.CredentialTokenResolver{
+			Config:       cfg,
 			Store:        runtime.CredentialStore,
 			SlackBaseURL: runtime.SlackBaseURL,
 			HTTPClient:   runtime.HTTPClient,

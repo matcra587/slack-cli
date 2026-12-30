@@ -37,7 +37,7 @@ Goal: Change profile preferences (default channel, attribution defaults) without
 *   Credentials are owned by `slick auth login|status|switch|logout` — not by `config`.
 *   Config path: `~/.config/slick/config.toml` (XDG, including macOS). `SLICK_CONFIG` overrides; legacy `SLACK_CLI_CONFIG` still works. Path inputs expand `~` and env vars.
 *   Precedence: environment → config file → defaults.
-*   Runtime token override is profile-scoped: `SLACK_CLI_TOKEN_<PROFILE>`, name uppercased and non-alphanumeric replaced with `_`.
+*   Runtime token override is profile-scoped: `SLACK_CLI_TOKEN_<PROFILE>`, name uppercased and non-alphanumeric replaced with `_`. If two profiles share an active override, unset it and use separate saved credentials. Check for a global override too.
 
 ## Save
 

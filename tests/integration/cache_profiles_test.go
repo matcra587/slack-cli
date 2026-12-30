@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -201,5 +202,77 @@ func TestBinaryCacheProfilesDoNotShareReadWriteOrClearState(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestBinaryAmbiguousOverrideBlocksCachedAndNetworkResults(t *testing.T) {
+	binary := buildSlackBinary(t)
+	home := t.TempDir()
+	path := filepath.Join(home, "config.toml")
+	const first = "schema_version='1'\ndefault_workspace='qa-east'\n[workspaces.qa-east]\nname='qa-east'\n"
+	const second = "[workspaces.qa_east]\nname='qa_east'\n"
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		switch r.URL.Path {
+		case "/api/users.list":
+			writeJSON(w, `{"ok":true,"members":[{"id":"UCACHED","name":"fixture"}]}`)
+		case "/api/auth.test":
+			writeAuthTest(w, "T1")
+		default:
+			http.Error(w, "unexpected request", http.StatusBadRequest)
+		}
+	}))
+	defer server.Close()
+	run := func(args ...string) (string, string, error) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, binary, args...)
+		cmd.Env = append(isolatedRuntimeEnv(t), "SLICK_CONFIG="+path, "XDG_CACHE_HOME="+home, "SLACK_CLI_BASE_URL="+server.URL, "SLACK_CLI_TOKEN_QA_EAST=synthetic-shared")
+		var out, diag bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &out, &diag
+		err := cmd.Run()
+		if strings.Contains(out.String()+diag.String(), "synthetic-shared") {
+			t.Fatal("override value exposed")
+		}
+		return out.String(), diag.String(), err
+	}
+	if err := os.WriteFile(path, []byte(first), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, diag, err := run("cache", "users", "--output=json"); err != nil || diag != "" || !strings.Contains(out, "UCACHED") || calls.Load() == 0 {
+		t.Fatalf("failed to prime cache: %v %s %s", err, out, diag)
+	}
+	if err := os.WriteFile(path, []byte(first+second), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	calls.Store(0)
+	for _, args := range [][]string{{"cache", "users"}, {"lookup", "user", "--workspace=qa_east"}, {"api", "call", "auth.test"}} {
+		out, diag, err := run(append(args, "--output=json")...)
+		var result struct {
+			OK     bool
+			Errors []struct{ Type, Message string }
+		}
+		if exitCode(err) != 1 || diag != "" || json.Unmarshal([]byte(out), &result) != nil || result.OK || len(result.Errors) != 1 || result.Errors[0].Type != "auth_failure" || !strings.Contains(result.Errors[0].Message, "SLACK_CLI_TOKEN_QA_EAST") {
+			t.Errorf("%v missing auth failure: %v %s %s", args, err, out, diag)
+		}
+	}
+	if out, diag, err := run("lookup", "user", "--output=human", "--color=never"); exitCode(err) != 1 || out != "" || !strings.Contains(diag, "Unset") {
+		t.Errorf("missing recovery advice: %v %s %s", err, out, diag)
+	}
+	for _, kind := range []string{"user", "channel"} {
+		if out, diag, err := run("--@complete=" + kind); err != nil || out+diag != "" {
+			t.Errorf("%s completion must stay silent: %v %s %s", kind, err, out, diag)
+		}
+	}
+	if err := os.WriteFile(path, []byte(first), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, diag, err := run("--@complete=user"); err != nil || diag != "" || !strings.Contains(out, "UCACHED") {
+		t.Errorf("completion did not recover from the original cache: %v %s %s", err, out, diag)
+	}
+	if n := calls.Load(); n != 0 {
+		t.Fatalf("ambiguous override made %d requests", n)
 	}
 }

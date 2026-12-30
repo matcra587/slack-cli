@@ -18,6 +18,7 @@ import (
 
 const DefaultTTL = 24 * time.Hour
 
+// A zero Scope disables cache access when the credential owner is ambiguous.
 type Scope struct {
 	Name  string
 	Owner string
@@ -61,6 +62,9 @@ func Read(profile, resource string, ttl time.Duration) (Entry, bool, bool, error
 }
 
 func (scope Scope) Read(resource string, ttl time.Duration) (entry Entry, ok, stale bool, err error) {
+	if scope.Name == "" {
+		return Entry{}, false, false, nil
+	}
 	profile := scope.Name
 	path, err := Path(profile, resource)
 	if err != nil {
@@ -121,6 +125,9 @@ func Write(profile, resource string, data json.RawMessage) (Entry, error) {
 }
 
 func (scope Scope) Write(resource string, data json.RawMessage) (Entry, error) {
+	if scope.Name == "" {
+		return Entry{}, errors.New("missing cache profile")
+	}
 	profile := scope.Name
 	path, err := Path(profile, resource)
 	if err != nil {

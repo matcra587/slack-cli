@@ -11,6 +11,7 @@ import (
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
 	cliruntime "github.com/matcra587/slack-cli/internal/cli/runtime"
 	"github.com/matcra587/slack-cli/internal/config"
+	"github.com/matcra587/slack-cli/internal/credentials"
 	slackgo "github.com/slack-go/slack"
 	"github.com/spf13/cobra"
 )
@@ -70,6 +71,9 @@ func CLIError(ctx context.Context, err error) clioutput.CLIError {
 	}
 	if errors.Is(err, context.Canceled) || ctx.Err() == context.Canceled {
 		return clioutput.CLIError{Type: clioutput.ErrorTypeCanceled, Message: "canceled", ExitCode: clioutput.ExitCodeCanceled}
+	}
+	if conflict, ok := errors.AsType[credentials.AmbiguousOverrideError](err); ok {
+		return clioutput.AuthCLIError(conflict.Error())
 	}
 	if credential, ok := errors.AsType[credentialError](err); ok {
 		return clioutput.AuthCLIError(credential.Error())

@@ -21,5 +21,6 @@ type SecretReader = credentials.SecretReader
 type SecretReaderFunc = credentials.SecretReaderFunc
 
 func RuntimeEnvToken(profileName string) (string, bool) {
-	return credentials.RuntimeEnvToken(profileName)
+	value, _ := credentials.RuntimeEnvToken(nil, profileName)
+	return value, value != ""
 }

@@ -33,6 +33,7 @@ func (EnvTokenResolver) ResolveToken(_ context.Context, profile config.Workspace
 }
 
 type CredentialTokenResolver struct {
+	Config       *config.Config
 	Store        config.CredentialStore
 	SlackBaseURL string
 	HTTPClient   *http.Client
@@ -68,8 +69,8 @@ func (r CredentialTokenResolver) secretReader() SecretReader {
 }
 
 func (r CredentialTokenResolver) ResolveToken(ctx context.Context, profile config.WorkspaceProfile) (string, error) {
-	if token, ok := RuntimeEnvToken(profile.Name); ok {
-		return token, nil
+	if token, err := RuntimeEnvToken(r.Config, profile.Name); err != nil || token != "" {
+		return token, err
 	}
 	return r.ResolveConfiguredToken(ctx, profile)
 }
@@ -103,22 +104,30 @@ func (r CredentialTokenResolver) ResolveConfiguredToken(ctx context.Context, pro
 	return "", errors.New("unsupported token reference")
 }
 
-func RuntimeEnvToken(profileName string) (string, bool) {
-	for _, name := range runtimeTokenEnvNames(profileName) {
-		if token := strings.TrimSpace(os.Getenv(name)); token != "" {
-			return token, true
-		}
-	}
-	return "", false
+type AmbiguousOverrideError struct{ variable string }
+
+func (e AmbiguousOverrideError) Error() string {
+	return "Multiple workspace profiles share " + e.variable + ". Unset it and use separate credential references."
 }
 
-func runtimeTokenEnvNames(profileName string) []string {
-	names := make([]string, 0, 2)
-	if normalized := normalizeProfileEnvSuffix(profileName); normalized != "" {
-		names = append(names, "SLACK_CLI_TOKEN_"+normalized)
+func RuntimeEnvToken(cfg *config.Config, profileName string) (string, error) {
+	suffix := normalizeProfileEnvSuffix(profileName)
+	variable := "SLACK_CLI_TOKEN_" + suffix
+	var token string
+	if suffix != "" {
+		token = strings.TrimSpace(os.Getenv(variable))
 	}
-	names = append(names, "SLACK_CLI_TOKEN")
-	return names
+	if token == "" {
+		return strings.TrimSpace(os.Getenv("SLACK_CLI_TOKEN")), nil
+	}
+	if cfg != nil {
+		for name := range cfg.Workspaces {
+			if name != profileName && normalizeProfileEnvSuffix(name) == suffix {
+				return "", AmbiguousOverrideError{variable: variable}
+			}
+		}
+	}
+	return token, nil
 }
 
 func normalizeProfileEnvSuffix(profileName string) string {

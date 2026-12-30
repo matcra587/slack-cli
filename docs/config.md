@@ -46,6 +46,18 @@ will succeed. Remove the flag or use `--dry-run=false` to apply the change.
 slick config set workspaces.default.default_channel C123 --dry-run
 ```
 
+## Workspace token overrides
+
+Slick checks `SLACK_CLI_TOKEN_<PROFILE>` before `SLACK_CLI_TOKEN` and the
+profile’s saved credential. It uppercases the profile name, replaces characters
+outside A–Z and 0–9 with underscores and trims leading and trailing underscores.
+
+For example, `qa-east` and `qa_east` both map to `SLACK_CLI_TOKEN_QA_EAST`.
+You can keep both profiles. If that variable has a value, Slick refuses to
+select a credential for either profile. Unset it and use separate saved
+credentials. Unset the global `SLACK_CLI_TOKEN` too if each workspace needs
+its own identity.
+
 ## config init
 
 Bootstrap a config file. The default profile is named `default`.

@@ -30,7 +30,7 @@ func isolate(t *testing.T) string {
 	return dir
 }
 
-func writeConfig(t *testing.T, path, ref string) {
+func writeConfig(t *testing.T, path, ref string, extraProfiles ...string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
@@ -49,6 +49,7 @@ team_id = "TTWO"
 token_type = "bot"
 token_ref = "keychain:slack-cli/two"
 `
+	raw += strings.Join(extraProfiles, "\n")
 	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -325,4 +326,37 @@ func TestResolveSecretReaderHonorsContextDeadline(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("error = %v, want deadline", err)
 	}
+}
+
+func TestResolveRejectsOnlyActiveAmbiguousOverrides(t *testing.T) {
+	path := filepath.Join(isolate(t), "config.toml")
+	writeConfig(t, path, "env:SLICK_AUTH_TEST_TOKEN", `
+[workspaces.one_]
+name = "one_"
+team_id = "TOTHER"
+token_type = "user"
+token_ref = "env:SLICK_OTHER"
+`)
+	t.Setenv("SLICK_OTHER", "synthetic-other")
+	t.Setenv("SLACK_CLI_TOKEN", "synthetic-global")
+	t.Setenv("SLACK_CLI_TOKEN_ONE", "synthetic-shared")
+	for _, name := range []string{"ONE", "one_"} {
+		session, err := auth.Resolve(t.Context(), auth.Options{Workspace: name, ConfigPath: path})
+		if !errors.Is(err, auth.ErrNotAuthenticated) || session.Token() != "" || !strings.Contains(err.Error(), "SLACK_CLI_TOKEN_ONE") || strings.Contains(err.Error(), "synthetic-") {
+			t.Fatalf("expected safe override conflict for %s, got %v", name, err)
+		}
+	}
+	check := func(name, want string) {
+		t.Helper()
+		session, err := auth.Resolve(t.Context(), auth.Options{Workspace: name, ConfigPath: path})
+		if err != nil || session.Token() != want {
+			t.Fatalf("wrong credential for %s: %v", name, err)
+		}
+	}
+	check("two", "synthetic-global")
+	t.Setenv("SLACK_CLI_TOKEN_ONE", " ")
+	check("one", "synthetic-global")
+	t.Setenv("SLACK_CLI_TOKEN", "")
+	check("one", syntheticToken)
+	check("one_", "synthetic-other")
 }

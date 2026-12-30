@@ -171,8 +171,11 @@ func (r *RootRuntime) CacheScope(profile config.WorkspaceProfile) cache.Scope {
 	if abs, err := filepath.Abs(path); err == nil {
 		path = abs
 	}
-	override, ok := credentials.RuntimeEnvToken(profile.Name)
-	if !ok {
+	override, err := credentials.RuntimeEnvToken(r.Config, profile.Name)
+	if err != nil {
+		return cache.Scope{}
+	}
+	if override == "" {
 		if name, configured := strings.CutPrefix(profile.TokenRef, "env:"); configured {
 			override = os.Getenv(name)
 		}

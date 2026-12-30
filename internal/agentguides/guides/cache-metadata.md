@@ -51,6 +51,11 @@ visible to that token; it does not need all four scopes.
 
 > Requires `--output=json`.
 
+To verify a cache hit, start with an empty cache. Run the same command twice
+with the same TTL and without `--refresh`. Check that `data.from_cache`
+changes from `false` to `true` before clearing. A preview skips the fetch
+and cannot prove a cache hit.
+
 Clear one resource:
 
 *   `{profile, resource, cleared}` — `cleared=true` ⇒ removed something; `false` ⇒ cache already empty.

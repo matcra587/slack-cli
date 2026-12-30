@@ -26,6 +26,8 @@ Goal: Apply the cross-cutting output-mode, stdout/stderr, exit-code, and error-s
 
 ### Behavior
 
+*   HTTP `429` responses can include the retry delay in the `Retry-After` header.
+
 *   Machine success and failure are JSON records on stdout. stderr is diagnostics, progress, and explicit debug output; no duplicate human error is emitted for a machine failure.
 *   JSON/compact failures emit a full envelope with `ok=false` and `errors[0].type`, `errors[0].message`, `errors[0].exit_code` on stdout; `data=null` on failure.
 *   Credential lookup failures use safe diagnostics and exit `1`; provider output is hidden. Cancellation uses exit `6` and deadlines use exit `7`, including during credential lookup. Empty credentials stop before Slack requests.
@@ -61,7 +63,7 @@ Goal: Apply the cross-cutting output-mode, stdout/stderr, exit-code, and error-s
 ### HTTP rate limits
 
 *   HTTP `429` uses `rate_limit` / exit 3, including when the retry delay is unknown.
-*   A usable nonnegative integer `Retry-After` allows at most two automatic retries. `--no-throttle` only disables proactive pacing.
+*   For a usable nonnegative integer delay, Slick retries at most twice. The `--no-throttle` flag only disables proactive pacing.
 *   Missing, invalid, duplicate, or excessively long timing returns the error without an automatic retry. `retry_after_seconds` is omitted when unknown; known integer timing is preserved when a wait cannot be scheduled.
 *   Cancellation and deadlines stop waits with exit 6 or 7. After an error, inspect remote state before retrying an uncertain mutation.
 *   Unexpected HTTP statuses such as `401` and `403` use exit 5. Slack JSON authentication and permission errors use exit 1.

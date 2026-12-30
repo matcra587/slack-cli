@@ -24,6 +24,9 @@ Goal: Self-discover commands, flags, output contracts, and other workflows from 
 
 ## Run
 
+*   Inspect a write with `slick agent schema --path "message edit" --output=json`.
+*   Inspect a read with `slick agent schema --path "history list" --output=json`.
+*   Use the space-separated CLI command as a single argument. Guide names such as `edit-msg` and `edit_msg` are not command paths. Choose only one of `--path`, `--compact` and `--shapes`.
 *   Full schema: `slick agent schema --output=json`
 *   Compact: `slick agent schema --compact --output=json`
 *   Workflow list: `slick agent guide`
@@ -37,6 +40,7 @@ Goal: Self-discover commands, flags, output contracts, and other workflows from 
 
 ## Save
 
+*   Check `data.schema.read_only` on the command itself. Only `true` confirms a read. If absent or false, check what the command changes before running it.
 *   JSON wraps discovery in `data.schema`; compact output keeps it at `schema`.
 *   The docent artifact uses `name`, `path`, `children`, `flags`, and
     `flag_groups`. Persistent flags are declared on their owning ancestor.

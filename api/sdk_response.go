@@ -101,7 +101,7 @@ func validSDKResult(req *http.Request, method string, body []byte) bool {
 		return validSDKHistoryResponse(req.Context(), body)
 	case "dnd.info", "dnd.teamInfo", "dnd.setSnooze", "dnd.endSnooze", "pins.list", "bookmarks.add", "bookmarks.edit", "bookmarks.list":
 		return validSDKOrganizationResponse(method, body)
-	case "conversations.info", "conversations.open", "conversations.list", "users.info", "users.lookupByEmail", "users.list", "users.getPresence":
+	case "conversations.info", "conversations.open", "conversations.list", "users.info", "users.lookupByEmail", "users.list", "users.getPresence", "users.profile.get":
 		if method == "users.info" && sdkMultiUserLookup(req) {
 			method = "users.info.many"
 		}

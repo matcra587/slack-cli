@@ -134,6 +134,8 @@ func (d ScheduledDeleteData) WritePlain(c *clioutput.CommandContext, command str
 type scheduledListOptions struct {
 	Channel string
 	Cursor  string
+	Since   string
+	Until   string
 	Limit   int
 }
 
@@ -151,6 +153,7 @@ func newScheduledCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	var listOpts scheduledListOptions
 	listCmd := &cobra.Command{
 		Use:          "list",
+		PreRunE:      runtime.RejectBlankFlags("since", "until"),
 		Short:        "List scheduled Slack messages",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
@@ -160,6 +163,8 @@ func newScheduledCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	}
 	listCmd.Flags().StringVarP(&listOpts.Channel, "channel", "c", "", "Channel ID, name, or alias")
 	listCmd.Flags().StringVarP(&listOpts.Cursor, "cursor", "C", "", "Pagination cursor")
+	listCmd.Flags().StringVarP(&listOpts.Since, "since", "s", "", "Earliest scheduled time (RFC3339 with zone or Unix seconds)")
+	listCmd.Flags().StringVarP(&listOpts.Until, "until", "u", "", "Latest scheduled time (RFC3339 with zone or Unix seconds)")
 	listCmd.Flags().IntVarP(&listOpts.Limit, "limit", "L", 0, "Scheduled messages per page (0 uses Slack’s default)")
 	scheduledCmd.AddCommand(listCmd)
 
@@ -257,6 +262,11 @@ func runScheduledList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts 
 		return writeRuntimeError(runtime, clioutput.ValidationCLIError(err.Error()))
 	}
 
+	oldest, latest, err := scheduledListBounds(opts.Since, opts.Until)
+	if err != nil {
+		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError(err.Error()))
+	}
+
 	if opts.Limit < 0 {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("limit must be 0 (Slack’s default) or a positive number"))
 	}
@@ -272,6 +282,8 @@ func runScheduledList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts 
 	messages, nextCursor, err := client.GetScheduledMessagesContext(cmd.Context(), &slackgo.GetScheduledMessagesParameters{
 		Channel: channel,
 		Cursor:  opts.Cursor,
+		Oldest:  oldest,
+		Latest:  latest,
 		Limit:   opts.Limit,
 	})
 	if err != nil {

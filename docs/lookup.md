@@ -6,7 +6,7 @@ description: "Find Slack channels, users, and messages by ID, name, or search qu
 
 **Look up** channels and users, and **search** messages.
 
-Omit `--channel` or `--user` to list results. Blank selectors, blank `--filter`
+Omit the channel or user selectors to list results. Blank selectors, blank `--filter`
 values and empty entries in `--types` fail locally with exit 4.
 
 !!! note "lookup messages needs a user token"
@@ -136,9 +136,13 @@ credentials are read or Slack is called.
 
 ## lookup user
 
-Find user metadata. With `--user`, fetch one by ID or configured alias;
-without, list active users. Lookup trims whitespace around the argument and
-the stored alias value.
+Use `--user` for an ID or configured alias, or `--email` for one Slack email
+address. Omit both to list active users. Lookup trims whitespace around the
+argument and the stored alias value.
+
+List and ID lookups require `users:read`. Email lookup requires `users:read.email`
+and uses `users.lookupByEmail` directly. Add `--presence` with `users:read`,
+`--profile` with `users.profile:read`, or both to either single-user lookup.
 
 === "List"
 
@@ -164,6 +168,14 @@ the stored alias value.
     slick lookup user --user U1234567890
     ```
 
+=== "Email and profile"
+
+    Look up one user and fetch extended fields from `users.profile.get`:
+
+    ```sh
+    slick lookup user --email alex@example.test --profile --output=json
+    ```
+
 === "Presence"
 
     Fetch presence alongside metadata for one user. Slack no longer provides
@@ -187,7 +199,9 @@ the stored alias value.
 
     | Flag | Value | Description |
     |------|-------|-------------|
-    | `-u`, `--user` | `<USER>` | Slack user ID |
+    | `-u`, `--user` | `<USER>` | Slack user ID or configured alias |
+    | `-e`, `--email` | `<ADDRESS>` | Slack email address, exclusive with `--user` |
+    | `-P`, `--profile` | | Fetch extended profile fields for one user |
     | `-M`, `--max-items` | `<N>` | Maximum users to return |
     | `-C`, `--cursor` | `<CURSOR>` | Pagination cursor |
     | `-f`, `--filter` | `<TEXT>` | Filter by ID or name |
@@ -239,6 +253,12 @@ List mode excludes deleted and deactivated users by default. Add
 `status_text` is present when the user has a status set. `presence` is
 populated only when `--presence` is passed (otherwise the field is absent).
 
+With `--profile`, JSON includes `data.user.profile` and compact output includes
+`user.profile`. Human output shows the available fields alongside the user ID.
+Slick selects `display_name`, `real_name`, `title`, `pronouns`, `status_emoji`
+and `status_expiration` (Unix seconds). Empty fields are omitted. Email,
+phone numbers and custom fields stay out of the result.
+
 ## lookup messages
 
 Search uses Slack’s documented defaults: 20 results per page, sorted by score
@@ -275,6 +295,20 @@ and failure. Earlier builds used `search.messages` for successful results only.
     slick lookup messages --query "in:#alerts after:2026-05-01" --max-items 50
     ```
 
+=== "Sort and highlight"
+
+    Show the oldest matches first and emphasize matching terms.
+
+    ```sh
+    slick lookup messages --query "release" --sort timestamp --sort-dir asc
+    ```
+
+    Slick automatically bolds matching words and quoted phrases in messages,
+    file names and file titles in a styled terminal. Use `--color never` to
+    turn off styling. Pipes, JSON and compact output keep the original text.
+
+    Keep the same sort options when requesting the next page.
+
 === "Paginate"
 
     Page through results with a cursor from the previous response:
@@ -282,6 +316,27 @@ and failure. Earlier builds used `search.messages` for successful results only.
     ```sh
     slick lookup messages --query "deploy" --cursor <meta.pagination.next_cursor>
     ```
+
+=== "Messages and files"
+
+    Use `--include-files` to search both collections with
+    [search.all](https://docs.slack.dev/reference/methods/search.all/).
+    The same user token and `search:read` scope apply.
+
+    ```sh
+    slick lookup messages --query "release" --include-files --max-items 10 --output=json
+    ```
+
+    The limit applies to each collection. JSON and compact return messages
+    in `data.matches` and file metadata in `data.files` (top-level `matches`
+    and `files` in compact). Both arrays can be empty. File results include
+    `id`, `name`, `title`, `filetype` and `size` in bytes when available.
+    Human output shows a separate table for file matches.
+
+    Keep `--include-files` on every page. The cursor advances until both
+    collections finish or Slack reaches the page limit. Slick skips repeated
+    final pages from an exhausted collection. `pagination.items_returned`
+    counts the messages and files on the current page together.
 
 === "Full text"
 
@@ -301,6 +356,9 @@ and failure. Earlier builds used `search.messages` for successful results only.
     | `-M`, `--max-items` | `<N>` | Matches per page: 1–100; 0 uses Slack’s default 20 |
     | `-C`, `--cursor` | `<CURSOR>` | Search page number: 1–100 |
     | `-F`, `--full` | | Show full text in human mode |
+    | `-s`, `--sort` | `score`, `timestamp` | Sort by relevance (default) or time |
+    | `-d`, `--sort-dir` | `asc`, `desc` | Ascending or descending (default) |
+    | `-f`, `--include-files` | | Include file matches with a separate limit per collection |
 
 When Slack returns empty message text, slick extracts readable text from the
 message's blocks. This includes file, canvas, citation, message, list, workflow,
@@ -380,6 +438,8 @@ Query syntax follows Slack's search modifiers (`from:`, `in:`, `before:`,
   [`conversations.info`](https://docs.slack.dev/reference/methods/conversations.info/),
   [`users.list`](https://docs.slack.dev/reference/methods/users.list/),
   [`users.info`](https://docs.slack.dev/reference/methods/users.info/),
+  [`users.lookupByEmail`](https://docs.slack.dev/reference/methods/users.lookupByEmail/),
+  [`users.profile.get`](https://docs.slack.dev/reference/methods/users.profile.get/),
   [`search.messages`](https://docs.slack.dev/reference/methods/search.messages/).
 
 Channel, user, and message-search lists show pagination below human-readable
@@ -400,14 +460,14 @@ back to known IDs instead of using malformed data.
 
 ## List and single-item flags
 
-`--channel` and `--user` select a single-item lookup. List-only options are
+`--channel`, `--user` and `--email` select a single-item lookup. List-only options are
 rejected in that mode, including explicitly supplied empty or default values:
 
 *   Channels: `--max-items`, `--cursor`, `--filter`, and `--types`.
 *   Users: `--max-items`, `--cursor`, `--filter`, and `--include-deleted`.
 
-Omit the item selector to use those list options. `--presence` remains available
-with an explicit `--user`. A negative `--max-items` fails locally with exit 4;
+Omit the item selector to use those list options. `--presence` and `--profile`
+require `--user` or `--email`. A negative `--max-items` fails locally with exit 4;
 zero uses the default page size. The limit applies to one Slack page before local
 filtering, so a filtered page can contain fewer results while still having a
 next cursor.

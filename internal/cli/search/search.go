@@ -17,6 +17,7 @@ import (
 // Data is the result type for search messages operations.
 type Data struct {
 	Matches    []clioutput.SearchMessage `json:"matches"`
+	Files      *[]clioutput.SearchFile   `json:"files,omitempty"`
 	Query      string                    `json:"query,omitempty"`
 	Full       bool                      `json:"-"`
 	Truncated  bool                      `json:"truncated,omitempty"`
@@ -44,7 +45,11 @@ func (d Data) WritePlain(c *clioutput.CommandContext, command string, pagination
 	if d.Truncated {
 		c.StderrLogger().Warn().Msg("Slack search stops at page 100; narrow the query to read more matches")
 	}
-	if len(d.Matches) == 0 {
+	var files []clioutput.SearchFile
+	if d.Files != nil {
+		files = *d.Files
+	}
+	if len(d.Matches) == 0 && len(files) == 0 {
 		clioutput.ApplyNumberKeyStyle(c.StdoutLogger(), "count")
 		event := c.ResultEvent(command).
 			Str("query", clioutput.TerminalField(d.Query)).
@@ -52,7 +57,7 @@ func (d Data) WritePlain(c *clioutput.CommandContext, command string, pagination
 		c.FinishResult(event, command, pagination)
 		return nil
 	}
-	return c.WriteSearch(command, d.Matches, d.Full, pagination)
+	return c.WriteSearch(command, d.Query, d.Matches, files, d.Full, pagination)
 }
 
 // NewLookupMessagesCommand returns the "lookup messages" subcommand.
@@ -61,28 +66,38 @@ func NewLookupMessagesCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	var maxItems int
 	var cursor string
 	var full bool
+	var includeFiles bool
+	params := slackgo.NewSearchParameters()
 	messagesCmd := &cobra.Command{
 		Use:   "messages",
-		Short: "Search Slack messages",
+		Short: "Search Slack messages and files",
 		Args:  cobra.NoArgs,
 		Example: `  # Search for messages matching a query
   $ slick lookup messages --query <query> --max-items <n> --output=json
+
+  # Find recent messages and files together
+  $ slick lookup messages --query "release notes" --include-files --sort timestamp --sort-dir desc
 
   # Paginate through results
   $ slick lookup messages --query <query> --max-items <n> --cursor <meta.pagination.next_cursor> --output=json`,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runSearchMessages(cmd, runtime, query, maxItems, cursor, full)
+			return runSearchMessages(cmd, runtime, query, maxItems, cursor, full, includeFiles, params)
 		},
 	}
 	messagesCmd.Flags().StringVarP(&query, "query", "q", "", "Search query")
 	messagesCmd.Flags().IntVarP(&maxItems, "max-items", "M", 0, "Matches per page (1-100; 0 uses Slack default 20)")
 	messagesCmd.Flags().StringVarP(&cursor, "cursor", "C", "", "Search result page number (1-100)")
 	messagesCmd.Flags().BoolVarP(&full, "full", "F", false, "Show full text in plain mode")
+	messagesCmd.Flags().BoolVarP(&includeFiles, "include-files", "f", false, "Search messages and files (limit applies to each collection)")
+	messagesCmd.Flags().StringVarP(&params.Sort, "sort", "s", params.Sort, "Sort matches by score or timestamp")
+	messagesCmd.Flags().StringVarP(&params.SortDirection, "sort-dir", "d", params.SortDirection, "Sort direction (asc or desc)")
+	_ = messagesCmd.RegisterFlagCompletionFunc("sort", cobra.FixedCompletions([]string{"score", "timestamp"}, cobra.ShellCompDirectiveNoFileComp))
+	_ = messagesCmd.RegisterFlagCompletionFunc("sort-dir", cobra.FixedCompletions([]string{"asc", "desc"}, cobra.ShellCompDirectiveNoFileComp))
 	return messagesCmd
 }
 
-func runSearchMessages(cmd *cobra.Command, runtime *cliruntime.RootRuntime, query string, maxItems int, cursor string, full bool) error {
+func runSearchMessages(cmd *cobra.Command, runtime *cliruntime.RootRuntime, query string, maxItems int, cursor string, full, includeFiles bool, params slackgo.SearchParameters) error {
 	ctx, profile, _, err := cliruntime.CommandContext(cmd, runtime)
 	if err != nil {
 		return cliruntime.WriteRuntimeError(runtime, clioutput.ValidationCLIError(err.Error()))
@@ -93,7 +108,12 @@ func runSearchMessages(cmd *cobra.Command, runtime *cliruntime.RootRuntime, quer
 	if maxItems < 0 || maxItems > 100 {
 		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("--max-items must be between 0 and 100; 0 uses Slack's default"))
 	}
-	params := slackgo.NewSearchParameters()
+	if params.Sort != "score" && params.Sort != "timestamp" {
+		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("--sort must be score or timestamp"))
+	}
+	if params.SortDirection != "asc" && params.SortDirection != "desc" {
+		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("--sort-dir must be asc or desc"))
+	}
 	if maxItems > 0 {
 		params.Count = maxItems
 	}
@@ -116,50 +136,61 @@ func runSearchMessages(cmd *cobra.Command, runtime *cliruntime.RootRuntime, quer
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
 
-	result, err := client.SearchMessagesContext(cmd.Context(), query, params)
+	var result *slackgo.SearchMessages
+	var files *slackgo.SearchFiles
+	if includeFiles {
+		result, files, err = client.SearchContext(cmd.Context(), query, params)
+	} else {
+		result, err = client.SearchMessagesContext(cmd.Context(), query, params)
+	}
 	if err != nil {
 		return clioutput.WriteCommandError(ctx, clioutput.CliErrorFromSlack(cmd.Context(), err, ""))
 	}
-	page, pages, valid := searchPageBounds(result, params.Page)
+	page := params.Page
+	data, pages, valid := searchResults(result, files, page, includeFiles)
 	if !valid {
 		return clioutput.WriteCommandError(ctx, clioutput.RuntimeCLIError("Slack returned incomplete or inconsistent search results"))
 	}
-	matches := cliSearchMessagesFromSlack(result.Matches)
+	data.Query, data.Full = query, full
 	hasMore := page < pages
-	truncated := hasMore && page == 100
+	data.Truncated = hasMore && page == 100
 	var next *string
-	if hasMore && !truncated {
+	if hasMore && !data.Truncated {
 		next = cliutil.StringPtr(strconv.Itoa(page + 1))
 	}
 
-	return ctx.WriteResultWithPagination("lookup.messages", Data{Matches: matches, Query: query, Full: full, Truncated: truncated}, &clioutput.Pagination{
+	items := len(data.Matches)
+	if data.Files != nil {
+		items += len(*data.Files)
+	}
+	return ctx.WriteResultWithPagination("lookup.messages", data, &clioutput.Pagination{
 		Cursor:        cliutil.StringPtr(cursor),
 		NextCursor:    next,
 		HasMore:       hasMore,
 		MaxItems:      cliutil.IntPtr(maxItems),
-		ItemsReturned: new(len(matches)),
+		ItemsReturned: new(items),
 	})
 }
 
-func searchPageBounds(result *slackgo.SearchMessages, requestedPage int) (int, int, bool) {
-	if result == nil || result.Matches == nil {
-		return 0, 0, false
-	}
-	current, legacy := result.Pagination, result.Paging
+func searchPageBounds(current slackgo.Pagination, legacy slackgo.Paging, requestedPage, matches int, combined bool) (int, bool) {
 	if current.Page < 0 || current.PageCount < 0 || legacy.Page < 0 || legacy.Pages < 0 {
-		return 0, 0, false
+		return 0, false
 	}
 	if current.Page > 0 && legacy.Page > 0 && current.Page != legacy.Page {
-		return 0, 0, false
+		return 0, false
 	}
 	if current.PageCount > 0 && legacy.Pages > 0 && current.PageCount != legacy.Pages {
-		return 0, 0, false
+		return 0, false
 	}
 	page, pages := max(current.Page, legacy.Page), max(current.PageCount, legacy.Pages)
-	if page != requestedPage || (len(result.Matches) > 0 && page > pages) {
-		return 0, 0, false
+	if pages == 0 && matches > 0 {
+		return 0, false
 	}
-	return page, pages, true
+	if combined && requestedPage > max(1, pages) {
+		// Slack may repeat the last page of an exhausted collection.
+		return pages, page == max(1, pages) || (page == requestedPage && matches == 0)
+	}
+	return pages, page == requestedPage && (matches == 0 || page <= pages)
 }
 
 func cliSearchMessagesFromSlack(messages []slackgo.SearchMessage) []clioutput.SearchMessage {

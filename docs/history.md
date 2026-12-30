@@ -72,6 +72,8 @@ Aliases resolve locally before the Slack request. History is read-only;
     | `-M`, `--max-items` | `<N>` | Page size: 1–999 for channels, 1–1000 for threads; 0 uses Slack's default |
     | `-s`, `--since` | `<TS>` | Oldest Slack timestamp |
     | `-u`, `--until` | `<TS>` | Latest Slack timestamp |
+    | `-i`, `--inclusive` | | Include messages exactly at `--since` or `--until`. Requires at least one bound. |
+    | `-m`, `--include-metadata` | | Request event metadata for messages and replies in JSON and compact output |
     | `-U`, `--user` | `<USER>` | Filter by user ID |
     | `-t`, `--thread` | `<TS>` | Read replies for parent timestamp |
     | `-C`, `--cursor` | `<CURSOR>` | Pagination cursor |
@@ -80,7 +82,8 @@ Aliases resolve locally before the Slack request. History is read-only;
 
 History returns parent messages by default; `--thread` switches to replies
 under a specific parent. `--since`, `--until`, and `--user` also apply with
-`--thread`. Time bounds exclude messages exactly at either boundary. The user
+`--thread`. Time bounds exclude messages exactly at either boundary unless you pass
+`--inclusive`. The user
 filter runs locally on each fetched page, so a page can be empty while another
 cursor remains. `--include-replies` bounds replies per parent via `--reply-limit`;
 its nested reply fetches do not inherit the parent selection filters.
@@ -154,6 +157,11 @@ are preserved.
     }
     ```
 
+Use `--include-metadata` to request `metadata.event_type` and
+`metadata.event_payload` when Slack supplies them. This applies to channel
+messages, threads and nested replies. Payloads can contain private application
+data. Human output shows message text only.
+
 JSON and compact output preserve `client_msg_id` and `edited` metadata when
 present, including the exact edit timestamp and editing user ID.
 They also preserve SDK-decoded `attachments` and `files`
@@ -195,6 +203,9 @@ returns `next_until`; pass it as `--until`. Thread history returns `next_since`;
 pass it as `--since`. Keep the other filters and omit the old cursor. These
 boundaries come from the Slack page before local author filtering, so even an
 empty filtered page can have a continuation. Stop when `has_more=false`.
+When `next_inclusive=false` appears, omit `--inclusive` on the next request
+to avoid repeating the last message. Slack applies this setting to both bounds.
+If the other endpoint must be included, fetch it separately.
 
 With `--include-replies`, each parent with fetched replies has a separate
 `replies_pagination` object. Continue that thread with `--thread <parent-ts>`

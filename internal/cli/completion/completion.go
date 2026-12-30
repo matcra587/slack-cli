@@ -539,6 +539,18 @@ func extendLookupFlags(root *cobra.Command) {
 
 	messages := commandPath(root, "lookup", "messages")
 	cobracli.Extend(flag(messages, "query"), cobracli.FlagExtra{Placeholder: "QUERY", Terse: "search query"})
+	cobracli.Extend(flag(messages, "sort"), cobracli.FlagExtra{
+		Enum:        []string{"score", "timestamp"},
+		EnumDefault: "score",
+		Placeholder: "SORT",
+		Terse:       "sort matches",
+	})
+	cobracli.Extend(flag(messages, "sort-dir"), cobracli.FlagExtra{
+		Enum:        []string{"asc", "desc"},
+		EnumDefault: "desc",
+		Placeholder: "DIRECTION",
+		Terse:       "sort direction",
+	})
 	extendMaxItemsFlag(messages)
 	extendCursorFlag(messages)
 }

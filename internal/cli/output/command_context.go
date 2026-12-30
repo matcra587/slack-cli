@@ -332,16 +332,19 @@ func (c *CommandContext) WriteMessages(command string, messages []Message, pagin
 	return nil
 }
 
-func (c *CommandContext) WriteSearch(command string, matches []SearchMessage, full bool, pagination *Pagination) error {
+func (c *CommandContext) WriteSearch(command, query string, matches []SearchMessage, files []SearchFile, full bool, pagination *Pagination) error {
+	cell := c.searchCell(query)
 	if len(matches) > 0 {
-		if err := c.WriteSearchTable(matches, full); err != nil {
+		if err := c.writeSearchTable(matches, full, cell); err != nil {
 			return err
 		}
-		return c.writePaginationFooter(command, pagination)
 	}
-	event := c.ResultEvent(command)
-	c.FinishResult(event, command, pagination)
-	return nil
+	if len(files) > 0 {
+		if err := c.writeSearchFiles(files, cell); err != nil {
+			return err
+		}
+	}
+	return c.writePaginationFooter(command, pagination)
 }
 
 func (c *CommandContext) WriteChannels(command string, channels []Channel, pagination *Pagination) error {

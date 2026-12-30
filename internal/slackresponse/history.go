@@ -1,10 +1,24 @@
 package slackresponse
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
-// HistoryMetadata carries the visibility flag omitted by the SDK's history result.
+type EventMetadata struct {
+	EventType    string          `json:"event_type"`
+	EventPayload json.RawMessage `json:"event_payload,omitempty"`
+}
+
+type HistoryMessage struct {
+	Timestamp string         `json:"ts"`
+	Metadata  *EventMetadata `json:"metadata"`
+}
+
+// HistoryMetadata preserves the visibility flag and exact payload numbers across SDK decoding.
 type HistoryMetadata struct {
-	IsLimited *bool `json:"is_limited"`
+	Messages  []HistoryMessage `json:"messages"`
+	IsLimited *bool            `json:"is_limited"`
 }
 
 type historyKey struct{}

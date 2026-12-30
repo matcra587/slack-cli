@@ -121,6 +121,7 @@ type Pagination struct {
 	IsLimited     *bool   `json:"is_limited,omitempty"`
 	Cursor        *string `json:"cursor,omitempty"`
 	NextCursor    *string `json:"next_cursor,omitempty"`
+	NextInclusive *bool   `json:"next_inclusive,omitempty"`
 	NextSince     *string `json:"next_since,omitempty"`
 	NextUntil     *string `json:"next_until,omitempty"`
 	HasMore       bool    `json:"has_more"`
@@ -436,6 +437,9 @@ func AddPaginationFields(event *clog.Event, pagination *Pagination) *clog.Event 
 		}).
 		When(pagination.NextCursor != nil, func(e *clog.Event) {
 			e.Str("next_cursor", TerminalField(*pagination.NextCursor))
+		}).
+		When(pagination.NextInclusive != nil, func(e *clog.Event) {
+			e.Bool("next_inclusive", *pagination.NextInclusive)
 		}).
 		When(pagination.NextSince != nil, func(e *clog.Event) {
 			e.Str("next_since", TerminalField(*pagination.NextSince))

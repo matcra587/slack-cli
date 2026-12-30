@@ -1,8 +1,8 @@
 ---
 slug: search-msgs
 title: "Workspace message search workflow"
-description: "Workspace message search workflow"
-when_to_use: "Before following the search msgs workflow in slick."
+description: "Search Slack messages and files with Slick, sort by date or relevance and follow result pages."
+when_to_use: "You need to find a phrase, reference or file across the workspace."
 commands: ["slick lookup messages"]
 aliases: ["search_msgs"]
 ---
@@ -12,7 +12,7 @@ aliases: ["search_msgs"]
 Goal: Workspace-wide message search — the only way to find content without already knowing the channel.
 
 *   Looking for a known run ID, phrase, or user mention across the workspace? Use this.
-*   Inside one channel? Prefer → `read_history` (faster, cheaper, less rate-limited).
+*   For a known channel and timestamp, use `read_history` to retrieve the exact post.
 *   Need user identity, not message text? → `lookup_user`.
 
 ### Workflow checkpoints
@@ -31,6 +31,9 @@ Goal: Workspace-wide message search — the only way to find content without alr
 
 *   Search uses `search.messages` with a user token and `search:read`. The SDK retries HTTP 429 only with usable timing and within its retry limit. On a structured `rate_limit` error, wait for `retry_after_seconds` when supplied. If it is absent, stop or use bounded backoff before another read.
 *   Result snippets in plain output are display-only; for automation parse JSON fields.
+*   Use `--sort timestamp --sort-dir asc` for oldest first. The defaults are `score` and `desc`. Keep the same order on every page.
+*   Highlighting is automatic in styled terminals. There is no highlight flag. JSON and compact preserve message text and file names without added styling.
+*   Add `--include-files` to use `search.all` with the same user token and `search:read`. Repeat the flag on each page. The limit applies separately to messages and files.
 
 ## Save
 
@@ -38,6 +41,7 @@ Goal: Workspace-wide message search — the only way to find content without alr
 *   `data.matches[].channel.id` [string, required] — pass verbatim as `--channel` for downstream operations.
 *   `data.matches[].ts` [string, required] — message ts for `react` / `edit_msg` / `delete_msg`.
 *   `data.matches[].text` [string] — full text in JSON; plain output truncates and `--full` only affects human plain.
+*   With `--include-files`, `data.files[]` contains file metadata. `data.pagination.items_returned` counts both collections. Continue until both finish or the search reaches page 100.
 *   `data.pagination.has_more` / `.next_cursor` [bool / string] — continue while a next cursor is available; JSON also mirrors paging in `meta.pagination`.
 *   `data.truncated=true` means Slack’s 100-page limit was reached with more matches remaining. There is no next cursor; narrow the query. Current-page matches remain in the result.
 

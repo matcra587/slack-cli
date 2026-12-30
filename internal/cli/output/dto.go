@@ -5,29 +5,31 @@ import (
 
 	"github.com/matcra587/slack-cli/internal/blockkit"
 	"github.com/matcra587/slack-cli/internal/cli/cliutil"
+	"github.com/matcra587/slack-cli/internal/slackresponse"
 	slackgo "github.com/slack-go/slack"
 )
 
 type Message struct {
-	ClientMsgID             string               `json:"client_msg_id,omitempty"`
-	Type                    string               `json:"type,omitempty"`
-	Subtype                 *string              `json:"subtype,omitempty"`
-	User                    *string              `json:"user,omitempty"`
-	BotID                   *string              `json:"bot_id,omitempty"`
-	Text                    *string              `json:"text,omitempty"`
-	TS                      string               `json:"ts,omitempty"`
-	ThreadTS                *string              `json:"thread_ts,omitempty"`
-	Channel                 *string              `json:"channel,omitempty"`
-	SlackConversationFields                      // channel_name, channel_hr, channel_url
-	Permalink               *string              `json:"permalink,omitempty"`
-	ReplyCount              *int                 `json:"reply_count,omitempty"`
-	Replies                 []Message            `json:"replies,omitempty"`
-	RepliesPagination       *Pagination          `json:"replies_pagination,omitempty"`
-	Reactions               []ReactionSummary    `json:"reactions,omitempty"`
-	Blocks                  *slackgo.Blocks      `json:"blocks,omitempty"`
-	Attachments             []slackgo.Attachment `json:"attachments,omitempty"`
-	Files                   []slackgo.File       `json:"files,omitempty"`
-	Edited                  *slackgo.Edited      `json:"edited,omitempty"`
+	Metadata                *slackresponse.EventMetadata `json:"metadata,omitempty"`
+	ClientMsgID             string                       `json:"client_msg_id,omitempty"`
+	Type                    string                       `json:"type,omitempty"`
+	Subtype                 *string                      `json:"subtype,omitempty"`
+	User                    *string                      `json:"user,omitempty"`
+	BotID                   *string                      `json:"bot_id,omitempty"`
+	Text                    *string                      `json:"text,omitempty"`
+	TS                      string                       `json:"ts,omitempty"`
+	ThreadTS                *string                      `json:"thread_ts,omitempty"`
+	Channel                 *string                      `json:"channel,omitempty"`
+	SlackConversationFields                              // channel_name, channel_hr, channel_url
+	Permalink               *string                      `json:"permalink,omitempty"`
+	ReplyCount              *int                         `json:"reply_count,omitempty"`
+	Replies                 []Message                    `json:"replies,omitempty"`
+	RepliesPagination       *Pagination                  `json:"replies_pagination,omitempty"`
+	Reactions               []ReactionSummary            `json:"reactions,omitempty"`
+	Blocks                  *slackgo.Blocks              `json:"blocks,omitempty"`
+	Attachments             []slackgo.Attachment         `json:"attachments,omitempty"`
+	Files                   []slackgo.File               `json:"files,omitempty"`
+	Edited                  *slackgo.Edited              `json:"edited,omitempty"`
 }
 
 type ReactionSummary struct {
@@ -50,13 +52,23 @@ type Channel struct {
 	IsArchived *bool   `json:"is_archived,omitempty"`
 }
 
+type UserProfile struct {
+	DisplayName      string `json:"display_name,omitempty"`
+	RealName         string `json:"real_name,omitempty"`
+	Title            string `json:"title,omitempty"`
+	Pronouns         string `json:"pronouns,omitempty"`
+	StatusEmoji      string `json:"status_emoji,omitempty"`
+	StatusExpiration int    `json:"status_expiration,omitempty"`
+}
+
 type User struct {
-	ID         string  `json:"id,omitempty"`
-	Name       string  `json:"name,omitempty"`
-	Deleted    *bool   `json:"deleted,omitempty"`
-	Timezone   *string `json:"tz,omitempty"`
-	Presence   *string `json:"presence,omitempty"`
-	StatusText *string `json:"status_text,omitempty"`
+	Profile    *UserProfile `json:"profile,omitempty"`
+	ID         string       `json:"id,omitempty"`
+	Name       string       `json:"name,omitempty"`
+	Deleted    *bool        `json:"deleted,omitempty"`
+	Timezone   *string      `json:"tz,omitempty"`
+	Presence   *string      `json:"presence,omitempty"`
+	StatusText *string      `json:"status_text,omitempty"`
 }
 
 type SearchMessage struct {

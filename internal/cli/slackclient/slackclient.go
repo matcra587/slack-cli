@@ -50,6 +50,18 @@ func Client(cmd *cobra.Command, profile config.WorkspaceProfile, runtime *clirun
 	return New(cmd.Context(), cmd, runtime, token), nil
 }
 
+// UserByEmail resolves a single Slack user for lookups and direct messages.
+func UserByEmail(ctx context.Context, client *slackgo.Client, email string) (*slackgo.User, error) {
+	user, err := client.GetUserByEmailContext(ctx, email)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil || strings.TrimSpace(user.ID) == "" {
+		return nil, errors.New("slack returned no user ID")
+	}
+	return user, nil
+}
+
 // CLIError classifies credential-resolution failures without exposing provider
 // diagnostics, which may contain credentials or signed request URLs.
 func CLIError(ctx context.Context, err error) clioutput.CLIError {

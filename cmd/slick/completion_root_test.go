@@ -48,9 +48,20 @@ func TestRootUsesClibCompletionCommand(t *testing.T) {
 			t.Fatalf("completion script exposes hidden command candidate %q:\n%s", hidden, stdout)
 		}
 	}
-	if !strings.Contains(stdout, `-a messages -d "Search Slack messages"`) {
+	if !strings.Contains(stdout, `-a messages -d "Search Slack messages and files"`) {
 		t.Fatalf("completion script does not expose public lookup messages command:\n%s", stdout)
 	}
+}
+
+func TestCompletionGeneratorSearchOrder(t *testing.T) {
+	gen := clicompletion.Generator(NewRootCommand())
+	messages := completionSub(t, gen.Subs, "lookup", "messages")
+	assertCompletionSpec(t, messages.Specs, "sort", func(spec complete.Spec) bool {
+		return spec.HasArg && spec.ShortFlag == "s" && slices.Equal(spec.Values, []string{"score", "timestamp"})
+	})
+	assertCompletionSpec(t, messages.Specs, "sort-dir", func(spec complete.Spec) bool {
+		return spec.HasArg && spec.ShortFlag == "d" && slices.Equal(spec.Values, []string{"asc", "desc"})
+	})
 }
 
 func TestCompletionGeneratorAnnotatesCommonSlackFlags(t *testing.T) {

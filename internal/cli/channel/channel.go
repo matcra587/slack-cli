@@ -102,7 +102,7 @@ func (d InfoData) WritePlain(c *clioutput.CommandContext, command string, _ *cli
 func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	lookupCmd := &cobra.Command{
 		Use:   "lookup",
-		Short: "Look up Slack channels and users",
+		Short: "Find channels and users or search messages and files",
 	}
 	lookupCmd.AddCommand(newLookupChannelCommand(runtime))
 	lookupCmd.AddCommand(cliuser.NewLookupUserCommand(runtime))

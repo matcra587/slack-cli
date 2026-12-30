@@ -20,7 +20,12 @@ import (
 
 func terminal(t *testing.T, configPath, baseURL string, args ...string) *steep.Harness {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), buildSlackBinary(t), append(args, "--color=never")...)
+	return terminalCommand(t, configPath, baseURL, append(args, "--color=never")...)
+}
+
+func terminalCommand(t *testing.T, configPath, baseURL string, args ...string) *steep.Harness {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), buildSlackBinary(t), args...)
 	cmd.Dir = filepath.Dir(configPath)
 	cmd.Env = append(isolatedRuntimeEnv(t), "SLICK_CONFIG="+filepath.Base(configPath), "TERM=xterm-256color")
 	if baseURL != "" {
@@ -223,4 +228,51 @@ func TestTerminalWatchCancel(t *testing.T) {
 	h.KeyCtrlC()
 	checkWatch(t, h, 6, vt.ProgramIdle)
 	recordingCaption(h, "Watch canceled · exit 6 · idle")
+}
+
+func TestTerminalSearchHighlights(t *testing.T) {
+	const query = `in:builds "release notes" review -draft`
+	const messages = `"messages":{"matches":[{"ts":"1746284582.123456","text":"","blocks":[{"type":"rich_text","elements":[{"type":"rich_text_section","elements":[{"type":"text","text":"Review release notes for builds"}]}]}]}],"paging":{"page":1,"pages":1}}`
+	const files = `,"files":{"matches":[{"id":"F1","name":"review.txt","title":"Release Notes"}],"paging":{"page":1,"pages":1}}`
+	for _, tc := range []struct {
+		name, method, extra string
+		flags               []string
+		bold                bool
+	}{
+		{"default", "search.messages", "", nil, true},
+		{"combined", "search.all", files, []string{"--include-files", "--full", "--color=always"}, true},
+		{"plain", "search.all", files, []string{"--include-files", "--color=never"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
+				tc.method: func(testutil.SlackRequest) testutil.SlackResponse {
+					return testutil.JSONResponse(`{"ok":true,` + messages + tc.extra + `}`)
+				},
+			})
+			args := []string{"lookup", "messages", "--query", query, "--no-throttle"}
+			h := terminalCommand(t, writeStatusUserConfig(t), server.BaseURL(), append(args, tc.flags...)...)
+			if code := h.ExitStatus(); code != 0 {
+				t.Fatalf("search exited %d: %s", code, h.View())
+			}
+			requests := server.Requests(tc.method)
+			if len(requests) != 1 || requests[0].Form.Get("query") != query || requests[0].Form.Has("highlight") {
+				t.Fatalf("unexpected search request: %+v", requests)
+			}
+			plain := reel.TextStyle{NotAttrs: vt.AttrBold}
+			match := plain
+			if tc.bold {
+				match = reel.TextStyle{Attrs: vt.AttrBold}
+			}
+			h.Require("Review release notes for builds")
+			h.RequireFor(reel.Styled(reel.Contains("Review"), match))
+			h.RequireFor(reel.Styled(reel.Contains("release notes"), match))
+			h.RequireFor(reel.Styled(reel.Contains("for builds"), plain))
+			if tc.extra != "" {
+				h.Require("review.txt")
+				h.RequireFor(reel.Styled(reel.Contains("review"), match))
+				h.RequireFor(reel.Styled(reel.Contains(".txt"), plain))
+				h.RequireFor(reel.Styled(reel.Contains("Release Notes"), match))
+			}
+		})
+	}
 }

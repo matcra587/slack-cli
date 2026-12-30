@@ -14,7 +14,7 @@ Goal: Create, list, or cancel scheduled messages.
 ### action
 
 *   Create: scheduling is a modifier on `message send` — append `--schedule <when>` to any `send_msg` invocation.
-*   List: `slick message scheduled list` (optional `--channel` filter, `--limit`, `--cursor`).
+*   List: `slick message scheduled list` (optional `--channel`, `--since`, `--until`, `--limit`, `--cursor`).
 *   Cancel: `slick message scheduled delete` — requires exact `--channel` (raw ID) and `--scheduled-id` from a prior list or send.
 
 ### when (create only)
@@ -37,7 +37,8 @@ Goal: Create, list, or cancel scheduled messages.
 
 *   List (all): `slick message scheduled list --limit <n> --output=json`
 *   List (one channel): `slick message scheduled list --channel <id-or-alias> --limit <n> --output=json`
-*   Keep the same token and filters across pages. Omit `--channel` throughout for an unfiltered list.
+*   List (time range): `slick message scheduled list --since 2026-06-01T00:00:00Z --until 2026-06-02T00:00:00Z --output=json`
+*   Keep the same token and filters across pages. Omit `--channel`, `--since` and `--until` throughout for an unfiltered list.
 *   Next page for one channel: `slick message scheduled list --channel <id-or-alias> --cursor <meta.pagination.next_cursor> --limit <n> --output=json`
 *   Cancel: `slick message scheduled delete --channel <raw-channel-id> --scheduled-id <QID> --output=json`
 
@@ -45,6 +46,7 @@ Goal: Create, list, or cancel scheduled messages.
 
 *   Delete supports `--dry-run` and does not require `--force`. Slack cannot cancel a message within 60 seconds of its scheduled send time.
 *   List returns pending messages scheduled by the same token through the API; it excludes messages scheduled in the Slack UI. Listing needs authentication but has no required OAuth scope.
+*   List bounds accept RFC3339 with a zone or Unix seconds. Either bound can stand alone. When using both, `--since` must precede `--until` after rounding down to whole seconds.
 *   List `--limit` is a page size: 0 uses Slack’s default, positive values go to Slack, and negative values fail locally.
 *   Friendly metadata (`channel_name`, `channel_hr`, `channel_url`, `is_dm`, `channel_type`, `channel_user`) is best-effort and may be absent in error envelopes.
 

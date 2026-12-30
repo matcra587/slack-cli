@@ -32,6 +32,9 @@ func callLookup(ctx context.Context, client *slackgo.Client, method string) erro
 	case "users.lookupByEmail":
 		_, err := client.GetUserByEmailContext(ctx, "person@example.test")
 		return err
+	case "users.profile.get":
+		_, err := client.GetUserProfileContext(ctx, &slackgo.GetUserProfileParameters{UserID: "U1"})
+		return err
 	case "users.getPresence":
 		_, err := client.GetUserPresenceContext(ctx, "U1")
 		return err
@@ -53,6 +56,7 @@ func TestSDKLookupResponsesRequireAcknowledgementAndUsableData(t *testing.T) {
 		{"conversations.info", "channel", `{"id":"D1","user":"U1","is_im":true}`, false},
 		{"users.info", "user", `{"id":"W1","deleted":true}`, false},
 		{"users.lookupByEmail", "user", `{"id":"U1"}`, false},
+		{"users.profile.get", "profile", `{"title":"Reviewer"}`, false},
 		{"users.getPresence", "presence", `"away"`, false},
 		{"conversations.list", "channels", `[{"id":"C1"}]`, true},
 		{"users.list", "members", `[{"id":"U1"}]`, true},
@@ -78,6 +82,11 @@ func TestSDKLookupResponsesRequireAcknowledgementAndUsableData(t *testing.T) {
 				name, body string
 				valid      bool
 			}{"missing member ID", `{"ok":true,"` + tc.field + `":[{}]}`, false})
+		} else if tc.field == "profile" {
+			bodies = append(bodies, struct {
+				name, body string
+				valid      bool
+			}{"empty profile", `{"ok":true,"profile":{}}`, true})
 		} else if tc.field != "presence" {
 			bodies = append(bodies, struct {
 				name, body string

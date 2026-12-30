@@ -449,7 +449,14 @@ no required OAuth scope; slick does not require `chat:write` to read the list.
 ```sh
 slick message scheduled list --channel C1234567890 --limit 20 --output=json
 slick message scheduled list --cursor <next-cursor> --output=json
+slick message scheduled list --since 2026-06-01T00:00:00Z --until 2026-06-02T00:00:00Z
 ```
+
+Use `--since`, `--until` or both to filter by scheduled send time. Slick sends
+the bounds as `oldest` and `latest` in Unix seconds. RFC3339 timestamps need
+a zone (`Z` or a UTC offset). Slick rounds fractional seconds down before
+checking that `--since` is earlier than `--until`. Invalid bounds fail locally
+with exit 4. Keep the same channel and time filters when passing the next cursor.
 
 ### Flags
 
@@ -458,6 +465,8 @@ slick message scheduled list --cursor <next-cursor> --output=json
 | `-c`, `--channel` | `<CHANNEL>` | Channel ID, name, or alias |
 | `-C`, `--cursor` | `<CURSOR>` | Pagination cursor |
 | `-L`, `--limit` | `<N>` | Messages per page; 0 uses Slack’s default; negative values are rejected |
+| `-s`, `--since` | `<TIME>` | Earliest scheduled time, RFC3339 with zone or Unix seconds |
+| `-u`, `--until` | `<TIME>` | Latest scheduled time, RFC3339 with zone or Unix seconds |
 
 ### Output
 

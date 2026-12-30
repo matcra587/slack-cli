@@ -116,10 +116,10 @@ func (d *terminalHumanResult) WritePlain(c *clioutput.CommandContext, _ string, 
 	d.terminal, d.width = output.IsTTY(), output.Width()
 	d.colorsDisabled = output.ColorsDisabled()
 	if d.full {
-		return c.WriteSearch("lookup.messages", []clioutput.SearchMessage{
+		return c.WriteSearch("lookup.messages", "result", []clioutput.SearchMessage{
 			{TS: "1746284582.123456", Channel: clioutput.SearchChannel{ID: "C123", Name: "release"}, User: "U123", Text: "👋\nsecond line\n" + strings.Repeat("界", 150) + " first-end"},
 			{TS: "1746284582.123457", Channel: clioutput.SearchChannel{ID: "C456"}, User: "U456", Text: "another result second-end"},
-		}, true, nil)
+		}, nil, true, nil)
 	}
 	c.StdoutLogger().Info().Msg("Terminal result")
 	return c.WriteMessageTable([]clioutput.Message{{TS: "1746284582.123456", Text: new(strings.Repeat("Review ", 30))}})

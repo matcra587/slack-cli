@@ -51,14 +51,16 @@ func (d Data) WritePlain(c *clioutput.CommandContext, command string, pagination
 
 // ListOptions configures a history list request.
 type ListOptions struct {
-	MaxItems       int
-	Since          string
-	Until          string
-	User           string
-	Thread         string
-	Cursor         string
-	IncludeReplies bool
-	ReplyLimit     int
+	MaxItems        int
+	Since           string
+	Until           string
+	User            string
+	Thread          string
+	Cursor          string
+	IncludeReplies  bool
+	Inclusive       bool
+	IncludeMetadata bool
+	ReplyLimit      int
 }
 
 type result struct {
@@ -80,6 +82,7 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	var thread string
 	var cursor string
 	var includeReplies bool
+	var inclusive, includeMetadata bool
 	var replyLimit int
 	listCmd := &cobra.Command{
 		Use:          "list",
@@ -88,17 +91,17 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_ = includeReplies
-			_ = replyLimit
 			return runHistoryList(cmd, runtime, ListOptions{
-				MaxItems:       maxItems,
-				Since:          since,
-				Until:          until,
-				User:           user,
-				Thread:         thread,
-				Cursor:         cursor,
-				IncludeReplies: includeReplies,
-				ReplyLimit:     replyLimit,
+				MaxItems:        maxItems,
+				Since:           since,
+				Until:           until,
+				User:            user,
+				Thread:          thread,
+				Cursor:          cursor,
+				IncludeReplies:  includeReplies,
+				Inclusive:       inclusive,
+				IncludeMetadata: includeMetadata,
+				ReplyLimit:      replyLimit,
 			})
 		},
 	}
@@ -106,6 +109,8 @@ func NewCommand(runtime *cliruntime.RootRuntime) *cobra.Command {
 	listCmd.Flags().IntVarP(&maxItems, "max-items", "M", 0, "Maximum messages on one page (1-999; 1-1000 with --thread; 0 uses Slack's default)")
 	listCmd.Flags().StringVarP(&since, "since", "s", "", "Oldest Slack timestamp")
 	listCmd.Flags().StringVarP(&until, "until", "u", "", "Latest Slack timestamp")
+	listCmd.Flags().BoolVarP(&inclusive, "inclusive", "i", false, "Include messages exactly at --since or --until (requires a time bound)")
+	listCmd.Flags().BoolVarP(&includeMetadata, "include-metadata", "m", false, "Request message event metadata in JSON and compact output, including replies")
 	listCmd.Flags().StringVarP(&user, "user", "U", "", "Filter by user ID")
 	listCmd.Flags().StringVarP(&thread, "thread", "t", "", "Read replies for parent timestamp")
 	listCmd.Flags().StringVarP(&cursor, "cursor", "C", "", "Pagination cursor")
@@ -131,6 +136,9 @@ func runHistoryList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts Li
 	opts.Until = strings.TrimSpace(opts.Until)
 	opts.User = strings.TrimSpace(opts.User)
 	opts.Thread = strings.TrimSpace(opts.Thread)
+	if opts.Inclusive && opts.Since == "" && opts.Until == "" {
+		return clioutput.WriteCommandError(ctx, clioutput.ValidationCLIError("inclusive requires since or until"))
+	}
 	maxPage := 999
 	if opts.Thread != "" {
 		maxPage = 1000
@@ -172,11 +180,13 @@ func runHistoryList(cmd *cobra.Command, runtime *cliruntime.RootRuntime, opts Li
 func channelHistory(ctx context.Context, client *slackgo.Client, channel string, opts ListOptions) (result, error) {
 	historyCtx, metadata := slackresponse.WithHistoryMetadata(ctx)
 	resp, err := client.GetConversationHistoryContext(historyCtx, &slackgo.GetConversationHistoryParameters{
-		ChannelID: channel,
-		Cursor:    opts.Cursor,
-		Limit:     opts.MaxItems,
-		Oldest:    opts.Since,
-		Latest:    opts.Until,
+		ChannelID:          channel,
+		Cursor:             opts.Cursor,
+		Limit:              opts.MaxItems,
+		Oldest:             opts.Since,
+		Latest:             opts.Until,
+		Inclusive:          opts.Inclusive,
+		IncludeAllMetadata: opts.IncludeMetadata,
 	})
 	if err != nil {
 		return result{}, err
@@ -184,11 +194,10 @@ func channelHistory(ctx context.Context, client *slackgo.Client, channel string,
 	if !resp.Ok {
 		return result{}, errors.New("slack history response did not report success")
 	}
-	page, err := historyPage(resp.Messages, resp.HasMore, resp.ResponseMetaData.NextCursor, channel, opts)
+	page, err := historyPage(resp.Messages, resp.HasMore, resp.ResponseMetaData.NextCursor, channel, opts, metadata)
 	if err != nil {
 		return result{}, err
 	}
-	page.Pagination.IsLimited = metadata.IsLimited
 	messages := page.Messages
 	for i := range messages {
 		messages[i].Permalink = permalink(ctx, client, channel, messages[i].TS)
@@ -202,7 +211,7 @@ func channelHistory(ctx context.Context, client *slackgo.Client, channel string,
 			if opts.ReplyLimit > 0 {
 				replyLimitVal = opts.ReplyLimit + 1
 			}
-			thread, err := threadHistory(ctx, client, channel, ListOptions{Thread: messages[i].TS, MaxItems: replyLimitVal})
+			thread, err := threadHistory(ctx, client, channel, ListOptions{Thread: messages[i].TS, MaxItems: replyLimitVal, IncludeMetadata: opts.IncludeMetadata})
 			if err != nil {
 				return result{}, err
 			}
@@ -216,27 +225,40 @@ func channelHistory(ctx context.Context, client *slackgo.Client, channel string,
 }
 
 func threadHistory(ctx context.Context, client *slackgo.Client, channel string, opts ListOptions) (result, error) {
-	messages, hasMore, nextCursor, err := client.GetConversationRepliesContext(ctx, &slackgo.GetConversationRepliesParameters{
-		ChannelID: channel,
-		Timestamp: opts.Thread,
-		Cursor:    opts.Cursor,
-		Limit:     opts.MaxItems,
-		Oldest:    opts.Since,
-		Latest:    opts.Until,
+	historyCtx, metadata := slackresponse.WithHistoryMetadata(ctx)
+	messages, hasMore, nextCursor, err := client.GetConversationRepliesContext(historyCtx, &slackgo.GetConversationRepliesParameters{
+		ChannelID:          channel,
+		Timestamp:          opts.Thread,
+		Cursor:             opts.Cursor,
+		Limit:              opts.MaxItems,
+		Oldest:             opts.Since,
+		Latest:             opts.Until,
+		Inclusive:          opts.Inclusive,
+		IncludeAllMetadata: opts.IncludeMetadata,
 	})
 	if err != nil {
 		return result{}, err
 	}
-	return historyPage(messages, hasMore, nextCursor, channel, opts)
+	return historyPage(messages, hasMore, nextCursor, channel, opts, metadata)
 }
 
-func historyPage(raw []slackgo.Message, hasMore bool, nextCursor, channel string, opts ListOptions) (result, error) {
+func historyPage(raw []slackgo.Message, hasMore bool, nextCursor, channel string, opts ListOptions, metadata *slackresponse.HistoryMetadata) (result, error) {
 	if raw == nil {
 		return result{}, errors.New("slack history response is missing its messages array")
 	}
-	messages := filterMessagesByUser(cliMessagesFromSlack(raw, channel), opts.User)
+	messages := cliMessagesFromSlack(raw, channel)
+	if opts.IncludeMetadata {
+		if len(metadata.Messages) != len(messages) {
+			return result{}, errors.New("slack history metadata does not match the message page")
+		}
+		for i := range messages {
+			messages[i].Metadata = metadata.Messages[i].Metadata
+		}
+	}
+	messages = filterMessagesByUser(messages, opts.User)
 	pagination := &clioutput.Pagination{
-		Cursor: cliutil.StringPtr(opts.Cursor), NextCursor: cliutil.StringPtr(nextCursor),
+		IsLimited: metadata.IsLimited,
+		Cursor:    cliutil.StringPtr(opts.Cursor), NextCursor: cliutil.StringPtr(nextCursor),
 		HasMore: hasMore || nextCursor != "", MaxItems: cliutil.IntPtr(opts.MaxItems),
 		ItemsReturned: new(len(messages)),
 	}
@@ -245,6 +267,9 @@ func historyPage(raw []slackgo.Message, hasMore bool, nextCursor, channel string
 			return result{}, errors.New("slack history response has more messages without a continuation boundary")
 		}
 		boundary := raw[len(raw)-1].Timestamp
+		if opts.Inclusive {
+			pagination.NextInclusive = new(false)
+		}
 		if opts.Thread != "" {
 			if boundary == opts.Since {
 				return result{}, errors.New("slack thread history did not advance its time boundary")

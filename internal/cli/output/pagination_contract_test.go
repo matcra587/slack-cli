@@ -23,7 +23,7 @@ func TestHumanPaginationFooterWriteFailuresReturnIOAndKeepPriorRows(t *testing.T
 			return c.WriteMessages("history.list", []clioutput.Message{{TS: "1746284582.123456", Text: new("Review complete")}}, p)
 		}},
 		{"search", func(c *clioutput.CommandContext, p *clioutput.Pagination) error {
-			return c.WriteSearch("search.messages", []clioutput.SearchMessage{{TS: "1746284582.123456", Text: "Review complete"}}, false, p)
+			return c.WriteSearch("search.messages", "review", []clioutput.SearchMessage{{TS: "1746284582.123456", Text: "Review complete"}}, nil, false, p)
 		}},
 		{"channels", func(c *clioutput.CommandContext, p *clioutput.Pagination) error {
 			return c.WriteChannels("lookup.channel", []clioutput.Channel{{ID: "C1", Name: "Review complete"}}, p)

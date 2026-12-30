@@ -457,12 +457,9 @@ func resolveMessageUserIDs(ctx context.Context, client *slackgo.Client, users []
 			out = append(out, user)
 			continue
 		}
-		resolved, err := client.GetUserByEmailContext(ctx, user)
+		resolved, err := slackclient.UserByEmail(ctx, client, user)
 		if err != nil {
 			return nil, err
-		}
-		if resolved == nil || strings.TrimSpace(resolved.ID) == "" {
-			return nil, errors.New("slack returned no user ID")
 		}
 		out = append(out, resolved.ID)
 	}

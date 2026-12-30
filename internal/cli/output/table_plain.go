@@ -242,7 +242,7 @@ func (c *CommandContext) WriteMessageTable(messages []Message) error {
 	return c.WriteString(renderTable(c, columns, messages))
 }
 
-func (c *CommandContext) WriteSearchTable(matches []SearchMessage, full bool) error {
+func (c *CommandContext) writeSearchTable(matches []SearchMessage, full bool, cell func(string) table.Cell) error {
 	columns := []table.Column[SearchMessage]{
 		{Name: "ts", Header: "TS", Render: func(row SearchMessage, _ *table.RenderContext) table.Cell { return c.timestampCell(row.TS) }},
 		{Name: "channel", Header: "CHANNEL", Render: func(row SearchMessage, _ *table.RenderContext) table.Cell {
@@ -256,7 +256,7 @@ func (c *CommandContext) WriteSearchTable(matches []SearchMessage, full bool) er
 			if !full {
 				text = termansi.Truncate(text, 300, "...")
 			}
-			return table.TextCell(text)
+			return cell(text)
 		}},
 	}
 	if full {

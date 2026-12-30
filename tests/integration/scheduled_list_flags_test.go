@@ -12,7 +12,74 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/matcra587/slack-cli/internal/testutil"
 )
+
+func TestBinaryScheduledListRangeContinuation(t *testing.T) {
+	binary := buildSlackBinary(t)
+	for _, mode := range []string{"human", "json", "compact"} {
+		t.Run(mode, func(t *testing.T) {
+			const method = "chat.scheduledMessages.list"
+			server := testutil.NewSlackServer(t, map[string]testutil.SlackHandler{
+				method: func(req testutil.SlackRequest) testutil.SlackResponse {
+					if req.Form.Get("cursor") == "" {
+						return testutil.JSONResponse(`{"ok":true,"scheduled_messages":[{"id":"Q1","channel_id":"C123","post_at":1704067200,"text":"Review"}],"response_metadata":{"next_cursor":"page+/="}}`)
+					}
+					return testutil.JSONResponse(`{"ok":true,"scheduled_messages":[{"id":"Q2","channel_id":"C123","post_at":1704067201,"text":"Release"}],"response_metadata":{"next_cursor":""}}`)
+				},
+				"conversations.info": func(testutil.SlackRequest) testutil.SlackResponse {
+					return testutil.JSONResponse(`{"ok":true,"channel":{"id":"C123","name":"release"}}`)
+				},
+			})
+			for i, cursor := range []string{"", "page+/="} {
+				out, diag, err := runSlackBinary(t, binary, writePipeConfig(t), server.BaseURL(), "", "message", "scheduled", "list", "-s", "2024-01-01T00:00:00Z", "-u", "1704067202", "-C", cursor, "-L", "1", "--output="+mode, "--color=never", "--no-throttle")
+				if err != nil || diag != "" {
+					t.Fatalf("page %d failed: %v %s %s", i, err, out, diag)
+				}
+				requests := server.Requests(method)
+				if len(requests) != i+1 {
+					t.Fatalf("unexpected call count: %d", len(requests))
+				}
+				form := requests[i].Form
+				if form.Get("oldest") != "1704067200" || form.Get("latest") != "1704067202" || form.Get("cursor") != cursor || form.Get("limit") != "1" {
+					t.Fatalf("range changed: %v", form)
+				}
+				id := fmt.Sprintf("Q%d", i+1)
+				if mode == "human" {
+					if strings.Count(out, id) != 1 || strings.Contains(out, "has_more=true") != (i == 0) || strings.Contains(out, "next_cursor=page+/=") != (i == 0) {
+						t.Fatal(out)
+					}
+					continue
+				}
+				raw := []byte(out)
+				if mode == "json" {
+					var frame struct {
+						OK   bool
+						Data json.RawMessage
+					}
+					if json.Unmarshal(raw, &frame) != nil || !frame.OK {
+						t.Fatal(out)
+					}
+					raw = frame.Data
+				}
+				var data struct {
+					Messages []struct {
+						ID     string
+						PostAt int `json:"post_at"`
+					} `json:"scheduled_messages"`
+					Pagination struct {
+						More bool   `json:"has_more"`
+						Next string `json:"next_cursor"`
+					}
+				}
+				if json.Unmarshal(raw, &data) != nil || len(data.Messages) != 1 || data.Messages[0].ID != id || data.Messages[0].PostAt != 1704067200+i || data.Pagination.More != (i == 0) || (data.Pagination.Next == "page+/=") != (i == 0) {
+					t.Fatal(out)
+				}
+			}
+		})
+	}
+}
 
 func TestBinaryScheduledListRequestContract(t *testing.T) {
 	binary := buildSlackBinary(t)
@@ -22,9 +89,24 @@ func TestBinaryScheduledListRequestContract(t *testing.T) {
 				name                   string
 				args                   []string
 				channel, cursor, limit string
+				oldest, latest         string
 				code                   int
 			}{
 				{name: "removed optional arguments"},
+				{name: "epoch", args: []string{"-s", "0"}, oldest: "0"},
+				{name: "fractional RFC3339", args: []string{"-u", "2024-01-01T00:00:00.500Z"}, latest: "1704067200"},
+				{name: "same wire second", args: []string{"-s", "1704067200", "-u", "2024-01-01T00:00:00.500Z"}, code: 4},
+				{name: "since only", args: []string{"--since=1704067200"}, oldest: "1704067200"},
+				{name: "until only", args: []string{"--until=2024-01-01T00:00:00Z"}, latest: "1704067200"},
+				{name: "range and pagination", args: []string{"--since=2023-12-31T19:00:00-05:00", "--until=1704070800", "-c", "release", "-C", "NEXT +/=", "-L", "2"}, channel: "C_RELEASE", cursor: "NEXT +/=", limit: "2", oldest: "1704067200", latest: "1704070800"},
+				{name: "empty since", args: []string{"--since="}, code: 4},
+				{name: "blank until", args: []string{"--until=  "}, code: 4},
+				{name: "missing zone", args: []string{"--since=2024-01-01T00:00:00"}, code: 4},
+				{name: "duration", args: []string{"--until=1h"}, code: 4},
+				{name: "invalid time", args: []string{"--since=tomorrow"}, code: 4},
+				{name: "overflow", args: []string{"--until=9223372036854775808"}, code: 4},
+				{name: "equal", args: []string{"--since=1704067200", "--until=2024-01-01T00:00:00Z"}, code: 4},
+				{name: "reversed", args: []string{"--since=1704067201", "--until=1704067200"}, code: 4},
 				{name: "long aliases", args: []string{"--channel= release ", "--cursor=NEXT +/=", "--limit=1"}, channel: "C_RELEASE", cursor: "NEXT +/=", limit: "1"},
 				{name: "short flags", args: []string{"-c", "release", "-C", "NEXT +/=", "-L", "2"}, channel: "C_RELEASE", cursor: "NEXT +/=", limit: "2"},
 				{name: "zero omits limit", args: []string{"--limit=0"}},
@@ -58,8 +140,8 @@ func TestBinaryScheduledListRequestContract(t *testing.T) {
 							if (tc.channel == "" && r.PostForm.Has("channel")) || (tc.cursor == "" && r.PostForm.Has("cursor")) || (tc.limit == "" && r.PostForm.Has("limit")) {
 								t.Error("removed optional argument still sent")
 							}
-							if r.PostForm.Has("oldest") || r.PostForm.Has("latest") || r.PostForm.Has("team_id") {
-								t.Error("unrequested filter added")
+							if r.PostForm.Get("oldest") != tc.oldest || r.PostForm.Get("latest") != tc.latest || (tc.oldest == "" && r.PostForm.Has("oldest")) || (tc.latest == "" && r.PostForm.Has("latest")) || r.PostForm.Has("team_id") {
+								t.Error("unexpected time filters or team ID")
 							}
 							writeJSON(w, `{"ok":true,"scheduled_messages":[],"response_metadata":{"next_cursor":"NEXT2"}}`)
 						default:
@@ -81,6 +163,9 @@ func TestBinaryScheduledListRequestContract(t *testing.T) {
 						t.Fatalf("listing required an undocumented scope preflight or reached Slack for invalid input: lists=%d preflights=%d", lists.Load(), preflights.Load())
 					}
 					if mode == "human" {
+						if tc.code == 0 && (diagnostic != "" || !strings.Contains(out, "NEXT2")) {
+							t.Fatalf("missing continuation: %s %s", out, diagnostic)
+						}
 						if tc.code != 0 && (out != "" || diagnostic == "") {
 							t.Fatal("wrong human error streams")
 						}
@@ -103,6 +188,9 @@ func TestBinaryScheduledListRequestContract(t *testing.T) {
 							}
 							if json.Unmarshal(raw, &frame) != nil || frame.OK != (tc.code == 0) || frame.Meta.Command != "message.scheduled.list" || frame.Meta.Code != tc.code {
 								t.Fatal("invalid scheduled-list envelope")
+							}
+							if tc.code != 0 && (string(frame.Data) != "null" || !strings.Contains(out, "validation_error")) {
+								t.Fatalf("wrong validation result: %s", out)
 							}
 							if tc.code == 0 && frame.Meta.Pagination.Next != "NEXT2" {
 								t.Fatal("compatibility pagination missing")

@@ -19,6 +19,7 @@ func validSDKLookupResponse(method string, body []byte) bool {
 		Channels []lookupIdentity `json:"channels"`
 		Members  []lookupIdentity `json:"members"`
 		Users    []lookupIdentity `json:"users"`
+		Profile  *struct{}        `json:"profile"`
 		Presence *string          `json:"presence"`
 	}
 	if json.Unmarshal(body, &response) != nil {
@@ -31,6 +32,8 @@ func validSDKLookupResponse(method string, body []byte) bool {
 		return validLookupIdentity(response.User)
 	case "users.info.many":
 		return validLookupList(response.Users)
+	case "users.profile.get":
+		return response.Profile != nil
 	case "users.getPresence":
 		return response.Presence != nil && strings.TrimSpace(*response.Presence) != ""
 	case "conversations.list":

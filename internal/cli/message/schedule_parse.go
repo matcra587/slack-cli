@@ -37,14 +37,45 @@ func parseScheduleWhen(input string, now time.Time) (time.Time, error) {
 }
 
 func parseScheduleValue(value string, now time.Time) (time.Time, error) {
+	if parsed, err := parseScheduleInstant(value); err == nil {
+		return parsed, nil
+	}
+	if duration, err := time.ParseDuration(value); err == nil {
+		return now.Add(duration), nil
+	}
+	return time.Time{}, ErrScheduleUnparseable
+}
+
+func parseScheduleInstant(value string) (time.Time, error) {
 	if parsed, err := time.Parse(time.RFC3339, value); err == nil {
 		return parsed, nil
 	}
 	if unix, err := strconv.ParseInt(value, 10, 64); err == nil {
 		return time.Unix(unix, 0).UTC(), nil
 	}
-	if duration, err := time.ParseDuration(value); err == nil {
-		return now.Add(duration), nil
-	}
 	return time.Time{}, ErrScheduleUnparseable
+}
+
+// Compare the whole seconds Slack receives, including for fractional RFC3339 inputs.
+func scheduledListBounds(since, until string) (string, string, error) {
+	var oldest, latest time.Time
+	var err error
+	if since != "" {
+		oldest, err = parseScheduleInstant(strings.TrimSpace(since))
+		if err != nil {
+			return "", "", errors.New("--since must be RFC3339 with a zone or Unix seconds")
+		}
+		since = strconv.FormatInt(oldest.Unix(), 10)
+	}
+	if until != "" {
+		latest, err = parseScheduleInstant(strings.TrimSpace(until))
+		if err != nil {
+			return "", "", errors.New("--until must be RFC3339 with a zone or Unix seconds")
+		}
+		until = strconv.FormatInt(latest.Unix(), 10)
+	}
+	if since != "" && until != "" && oldest.Unix() >= latest.Unix() {
+		return "", "", errors.New("--since must be earlier than --until in whole Unix seconds")
+	}
+	return since, until, nil
 }

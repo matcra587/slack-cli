@@ -91,6 +91,8 @@
       "--max-items <n>",
       "--since <slack-ts>",
       "--until <slack-ts>",
+      "--inclusive requires --since or --until and includes both endpoints",
+      "--include-metadata requests message and reply event metadata",
       "--user <id>",
       "--thread <ts>"
     ],
@@ -101,7 +103,8 @@
       "--filter <text>"
     ],
     "lookup.user": [
-      "--user <id|alias> for one user",
+      "--user <id|alias> or --email <address> for one user",
+      "--profile for extended fields on one user (users.profile:read)",
       "--max-items <n>",
       "--filter <text>",
       "--presence",
@@ -121,6 +124,7 @@
       "optional --channel <id|alias>",
       "--cursor <cursor>",
       "--limit <n>",
+      "--since <time> and --until <time> accept zoned RFC3339 or Unix seconds. The lower bound must precede the upper bound in whole seconds.",
       "data.scheduled_messages[] rows include id/channel/post_at/text_preview plus best-effort channel_name/channel_hr/channel_url/channel_type/channel_user/is_dm metadata"
     ],
     "message.send": [
@@ -239,6 +243,11 @@
       "data.incident_count",
       "data.limit",
       "data.service when filtered"
+    ],
+    "history.list": [
+      "data.messages[] and nested replies[] include metadata.event_type and metadata.event_payload when requested and supplied",
+      "data.pagination.next_cursor continues with the same filters",
+      "data.pagination.next_until or next_since continues without a cursor. Omit --inclusive when next_inclusive=false"
     ],
     "human": [
       "human-readable text",
@@ -391,6 +400,7 @@
       "slick lookup channel --types im",
       "slick lookup user --user U123 --presence",
       "slick lookup user --user U123",
+      "slick lookup user --email alex@example.test --profile",
       "slick lookup messages --query 'deploy failed' --max-items 10"
     ],
     "manifest": [
@@ -405,6 +415,7 @@
       "slick message send --channel C123 --message 'Deploy later' --schedule 90m",
       "slick message send --user dev@example.com --message 'DM follow-up' --schedule 90m",
       "slick message scheduled list --channel C123",
+      "slick message scheduled list --since 2026-06-01T00:00:00Z --until 2026-06-02T00:00:00Z",
       "slick message scheduled delete --channel C123 --scheduled-id Q123 --dry-run"
     ],
     "react": [

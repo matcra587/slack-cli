@@ -95,12 +95,18 @@ description = "Format Go file(s) with gofumpt"
 raw_args = true
 run = "go tool gofumpt -w"
 
+# Keep the same Ruleguard cache key as the golangci-lint hook in hk.pkl.
+[vars]
+lint_cache = "{{ env.GOLANGCI_LINT_CACHE | default(value=xdg_cache_home ~ '/golangci-lint') }}/slick/{{ read_file(path=config_root ~ '/ruleguard/output.go') | hash }}"
+
 [tasks.lint]
 description = "Run golangci-lint"
+env = { GOLANGCI_LINT_CACHE = "{{ vars.lint_cache }}" }
 run = "go tool golangci-lint run"
 
 [tasks."lint:fix"]
 description = "Run golangci-lint with auto-fix"
+env = { GOLANGCI_LINT_CACHE = "{{ vars.lint_cache }}" }
 run = "go tool golangci-lint run --fix"
 
 [tasks.rumdl]

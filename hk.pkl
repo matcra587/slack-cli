@@ -45,12 +45,39 @@ local gofumpt = (Builtins.go_fumpt) {
     }
 }
 
+// golangci-lint's cache key omits external Ruleguard files.
+local rules = read("ruleguard/output.go").text
+local cacheHome = read?("env:XDG_CACHE_HOME") ?? read?("env:LOCALAPPDATA") ?? "\(read("env:HOME"))/.cache"
+local lintCache = read?("env:GOLANGCI_LINT_CACHE") ?? "\(cacheHome)/golangci-lint"
+
+local lintTest = new StepTest {
+    tmpdir = true
+    write {
+        ["go.mod"] = read("go.mod").text
+        ["go.sum"] = read("go.sum").text
+        [".golangci.yml"] = read(".golangci.yml").text
+        ["ruleguard/output.go"] = rules
+    }
+}
+
+local function reject(file: String, source: String, diagnostic: String) = (lintTest) {
+    write { [file] = source }
+    expect {
+        code = 1
+        stdout = diagnostic
+    }
+}
+
 local golangciLint = (Builtins.golangci_lint) {
+    glob = List("**/*.go", "go.mod", "go.sum", ".golangci.yml", "hk.pkl")
+    env {
+        ["GOLANGCI_LINT_CACHE"] = "\(lintCache)/slick/\(rules.sha256)"
+    }
     check_diff = null
     check_list_files = null
     check_first = true
-    check = "cd {{workspace}} && go tool golangci-lint run --fix=false ./..."
-    fix = "cd {{workspace}} && go tool golangci-lint run --fix ./..."
+    check = "cd {{workspace}} && go tool golangci-lint run --allow-serial-runners --fix=false ./..."
+    fix = "cd {{workspace}} && go tool golangci-lint run --allow-serial-runners --fix ./..."
     depends = List("gofumpt")
     // The upstream fixtures assume a standalone executable. Supply the
     // module's pinned tools when exercising our go-tool command overrides.
@@ -63,6 +90,56 @@ local golangciLint = (Builtins.golangci_lint) {
                 }
             }
         }
+        ["allow caller-owned output"] = (lintTest) {
+            write {
+                ["internal/cli/example/show.go"] = "package example\n\nimport \"io\"\n\nfunc Show(w io.Writer) error {\n\t_, err := io.WriteString(w, \"ok\")\n\treturn err\n}\n"
+            }
+        }
+        ["reject world-readable files"] = reject(
+            "save.go",
+            "package fixture\n\nimport \"os\"\n\nfunc Save() error { return os.WriteFile(\"out\", nil, 0o644) }\n",
+            "G306:"
+        )
+        ["require a reason for GoSec exceptions"] = reject(
+            "save.go",
+            "package fixture\n\nimport \"os\"\n\nfunc Save() error {\n\treturn os.WriteFile(\"out\", nil, 0o644) // #nosec G306\n}\n",
+            "G306:"
+        )
+        ["reject global logging"] = reject(
+            "internal/cli/example/log.go",
+            "package example\n\nimport \"log\"\n\nfunc Show() { log.Print(\"ok\") }\n",
+            "import 'log' is not allowed from list 'main'"
+        )
+        ["keep CLI dependencies out of the API"] = reject(
+            "api/client.go",
+            "package api\n\nimport \"github.com/spf13/cobra\"\n\ntype Command = cobra.Command\n",
+            "import 'github.com/spf13/cobra' is not allowed from list 'library'"
+        )
+        ["reject direct output in commands"] = reject(
+            "internal/cli/example/show.go",
+            "package example\n\nimport \"fmt\"\n\nfunc Show() { fmt.Println(\"ok\") }\n",
+            "ruleguard: use the caller's writer"
+        )
+        ["reject process streams in auth"] = reject(
+            "auth/reader.go",
+            "package auth\n\nimport process \"os\"\n\nfunc Input() *process.File { return process.Stdin }\n",
+            "ruleguard: use the caller's streams"
+        )
+        ["reject exits in commands"] = reject(
+            "internal/cli/example/exit.go",
+            "package example\n\nimport \"os\"\n\nfunc Stop() { os.Exit(1) }\n",
+            "ruleguard: return the error to main"
+        )
+        ["reject independent terminal detection"] = reject(
+            "internal/cli/output/footer.go",
+            "package output\n\nimport \"github.com/gechr/clog\"\n\nfunc Footer() *clog.Output { return clog.Stdout(clog.ColorAuto) }\n",
+            "ruleguard: use BuildBaseLoggers"
+        )
+        ["reject replacing the result writer"] = reject(
+            "internal/cli/example/reset.go",
+            "package example\n\nimport \"github.com/gechr/clog\"\n\nfunc Reset(l *clog.Logger) { l.SetOutputWriter(l.Output().Writer()) }\n",
+            "ruleguard: use BuildBaseLoggers"
+        )
     }
 }
 

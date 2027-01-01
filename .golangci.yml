@@ -30,34 +30,47 @@ linters:
 
     # Import governance and modernization
     - depguard
+    - gocritic
     - modernize
-    # gocritic intentionally not enabled: it produces ~57 findings requiring
-    # pointer-vs-value refactor decisions (hugeParam, rangeValCopy, builtinShadow,
-    # unnamedResult). Enable once those are addressed in a dedicated cleanup pass.
 
   settings:
     depguard:
       rules:
         main:
-          list-mode: lax
           files:
             - "$all"
-          allow:
-            - $gostd
-            - github.com/gechr/clog
           deny:
-            - pkg: "log"
-              desc: "use github.com/gechr/clog instead of the standard log package"
-            - pkg: "log/slog"
-              desc: "use github.com/gechr/clog instead of log/slog"
-            - pkg: "io/ioutil"
-              desc: "deprecated since Go 1.16; use io and os packages"
+            - pkg: log$
+              desc: "use the command logger or return an error to the caller"
+            - pkg: log/slog$
+              desc: "use the command logger or return an error to the caller"
+            - pkg: io/ioutil$
+              desc: "use the io and os packages"
+        library:
+          files:
+            - ${config-path}/api/**
+            - ${config-path}/auth/**
+            - '!$test'
+          deny:
+            - pkg: github.com/matcra587/slack-cli/internal/cli/
+              desc: "keep command behavior in the calling CLI"
+            - pkg: github.com/gechr/clog$
+              desc: "return errors to the caller for logging"
+            - pkg: github.com/spf13/cobra$
+              desc: "parse commands in the calling CLI"
+            - pkg: github.com/spf13/pflag$
+              desc: "parse flags in the calling CLI"
+            - pkg: flag$
+              desc: "parse flags in the calling CLI"
 
     gocritic:
-      enabled-tags:
-        - diagnostic
-        - performance
-        - style
+      disable-all: true
+      enabled-checks:
+        - ruleguard
+      settings:
+        ruleguard:
+          failOn: all
+          rules: ${config-path}/ruleguard/output.go
 
     gosec:
       # Use the full rule set. Standard G104 checks unhandled calls. Audit

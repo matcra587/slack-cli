@@ -103,6 +103,17 @@ mise run security
 mise run deps:update
 ```
 
+### Checking output and import rules
+
+`mise run lint` runs GoSec, Depguard and Ruleguard together. Keep command
+parsing and logging out of `api/` and `auth/`. Use the command context for
+results and diagnostics so each stream keeps its terminal settings and reports
+write failures. Only `cmd/slick/main.go` sets the process exit code for Slick.
+
+After changing `.golangci.yml` or `ruleguard/output.go`, run
+`mise exec -- hk test --step golangci-lint`. The fixtures check that valid
+code passes and each rejected example produces the expected diagnostic.
+
 ### Reviewing GoSec findings
 
 `mise run security` runs GoSec and govulncheck. Run `mise run security:gosec`

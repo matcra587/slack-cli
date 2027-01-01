@@ -267,7 +267,7 @@ func (c *CommandContext) slackConversationCellText(ref SlackConversationRef, tex
 	}
 	rendered := text
 	link := c.SlackConversationURL(ref)
-	if c.tableStyled() {
+	if c.StdoutStyled() {
 		if style := HashEntityStyle(c.Theme, "channel:"+ref.ID); style != nil {
 			if link != "" {
 				withUnderline := style.Underline(true)
@@ -290,7 +290,7 @@ func (c *CommandContext) slackConversationCellText(ref SlackConversationRef, tex
 
 func (c *CommandContext) slackTableANSI() *termansi.ANSI {
 	return termansi.New(
-		termansi.WithTerminal(c.tableStyled()),
+		termansi.WithTerminal(c.StdoutStyled()),
 		termansi.WithHyperlinkFallback(termansi.HyperlinkFallbackText),
 	)
 }

@@ -15,7 +15,7 @@ var (
 // Slack's highlight option can replace a file name with its title. Only
 // decorate visible text, leaving both the request and the result data intact.
 func (c *CommandContext) searchCell(query string) func(string) table.Cell {
-	if !c.IsTTY || !c.tableStyled() {
+	if !c.IsTTY || !c.StdoutStyled() {
 		return table.TextCell
 	}
 	pattern := searchPattern(query)

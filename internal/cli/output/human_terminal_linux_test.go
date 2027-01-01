@@ -10,17 +10,70 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/gechr/clog"
 	clioutput "github.com/matcra587/slack-cli/internal/cli/output"
+	"github.com/matcra587/slack-cli/internal/testutil"
 	"golang.org/x/sys/unix"
 )
 
 func TestHumanResultPreservesRealTerminalDetectionAndWidth(t *testing.T) {
-	t.Parallel()
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("CLICOLOR_FORCE", "")
+	t.Setenv("TTY_FORCE", "")
 	for _, mode := range []clog.ColorMode{clog.ColorNever, clog.ColorAlways, clog.ColorAuto} {
 		t.Run(fmt.Sprint(mode), func(t *testing.T) {
-			t.Parallel()
 			testHumanTerminal(t, mode, 52, false)
 		})
 	}
+}
+
+func TestHumanAutoColorFollowsTerminal(t *testing.T) {
+	t.Setenv("CLICOLOR_FORCE", "")
+	t.Setenv("TTY_FORCE", "")
+	t.Setenv("COLORTERM", "")
+	for _, term := range []string{"xterm-256color", "dumb"} {
+		t.Run(term, func(t *testing.T) {
+			t.Setenv("TERM", term)
+			stdout, readOut := testutil.NewTerminal(t)
+			stderr, readErr := testutil.NewTerminal(t)
+			outlog, errlog := clioutput.BuildBaseLoggers(stdout, stderr, clog.ColorAuto)
+			c := &clioutput.CommandContext{
+				Mode: clioutput.RenderModePlain, ColorMode: clog.ColorAuto, IsTTY: true,
+				Stdout: stdout, Stderr: stderr, StdoutLog: outlog, StderrLog: errlog,
+			}
+			if err := c.WriteResult("synthetic", healthyHumanResult{}); err != nil {
+				t.Fatal(err)
+			}
+			rows := []clioutput.Message{{TS: "1746284582.123456", Text: new("Review complete")}}
+			if err := c.WriteMessages("history.list", rows, &clioutput.Pagination{HasMore: true}); err != nil {
+				t.Fatal(err)
+			}
+			problem := clioutput.ValidationCLIError("Invalid input")
+			if code := c.WriteError(problem); code != problem.ExitCode {
+				t.Fatalf("error exit %d, want %d", code, problem.ExitCode)
+			}
+			out, diagnostic := readOut(), readErr()
+			_, noColor := os.LookupEnv("NO_COLOR")
+			wantColor := term != "dumb" && !noColor
+			checkLineColor(t, out, "Result ready", wantColor)
+			checkLineColor(t, out, "has_more", wantColor)
+			checkLineColor(t, diagnostic, "Invalid input", wantColor)
+			if !wantColor && (ansi.Strip(out) != out || c.HyperlinkText("Review") != "Review") {
+				t.Error("table or hyperlink added styling to a plain terminal")
+			}
+		})
+	}
+}
+
+func checkLineColor(t *testing.T, text, marker string, want bool) {
+	t.Helper()
+	for line := range strings.SplitSeq(text, "\n") {
+		if strings.Contains(ansi.Strip(line), marker) {
+			if strings.Contains(line, "\x1b[") != want {
+				t.Errorf("%s: want color=%t, got %q", marker, want, line)
+			}
+			return
+		}
+	}
+	t.Errorf("missing %q", marker)
 }
 
 func TestFullSearchPreservesTerminalText(t *testing.T) {
@@ -33,23 +86,7 @@ func TestFullSearchPreservesTerminalText(t *testing.T) {
 
 func testHumanTerminal(t *testing.T, mode clog.ColorMode, width uint16, full bool) {
 	t.Helper()
-	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|unix.O_NOCTTY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = master.Close() }()
-	if err := unix.IoctlSetPointerInt(int(master.Fd()), unix.TIOCSPTLCK, 0); err != nil {
-		t.Fatal(err)
-	}
-	number, err := unix.IoctlGetInt(int(master.Fd()), unix.TIOCGPTN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	slave, err := os.OpenFile(fmt.Sprintf("/dev/pts/%d", number), os.O_RDWR|unix.O_NOCTTY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = slave.Close() }()
+	slave, read := testutil.NewTerminal(t)
 	if err := unix.IoctlSetWinsize(int(slave.Fd()), unix.TIOCSWINSZ, &unix.Winsize{Row: 24, Col: width}); err != nil {
 		t.Fatal(err)
 	}
@@ -63,23 +100,13 @@ func testHumanTerminal(t *testing.T, mode clog.ColorMode, width uint16, full boo
 	if err := c.WriteResult("synthetic", result); err != nil {
 		t.Fatal(err)
 	}
-	if !result.terminal || result.width != int(width) || result.colorsDisabled != outlog.Output().ColorsDisabled() {
-		t.Fatal("result lost real terminal detection or configured width")
+	if !result.terminal || result.width != int(width) {
+		t.Fatalf("got terminal=%t width=%d, want a %d-column terminal", result.terminal, result.width, width)
 	}
-	if err := slave.Close(); err != nil {
-		t.Fatal(err)
+	if result.colorsDisabled != outlog.Output().ColorsDisabled() {
+		t.Errorf("wrapped colors disabled=%t, original=%t", result.colorsDisabled, outlog.Output().ColorsDisabled())
 	}
-	// Linux returns EIO after the slave closes; retain bytes read before it.
-	var captured bytes.Buffer
-	buf := make([]byte, 4096)
-	for {
-		n, readErr := master.Read(buf)
-		captured.Write(buf[:n])
-		if readErr != nil {
-			break
-		}
-	}
-	visible := ansi.Strip(captured.String())
+	visible := ansi.Strip(read())
 	for line := range strings.SplitSeq(visible, "\n") {
 		if !full && ansi.StringWidth(strings.TrimSuffix(line, "\r")) > int(width) {
 			t.Fatal("terminal table exceeded the actual terminal width")

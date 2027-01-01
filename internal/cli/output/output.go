@@ -237,8 +237,22 @@ var underlinedHyperlink = lipgloss.NewStyle().Underline(true)
 // style each escape byte individually).
 func HyperlinkText(text string) string { return underlinedHyperlink.Render(text) }
 
+// StdoutStyled follows the result logger's color decision for manually styled text.
+func (c *CommandContext) StdoutStyled() bool {
+	if c == nil || c.ColorMode == clog.ColorNever {
+		return false
+	}
+	if c.ColorMode == clog.ColorAlways {
+		return true
+	}
+	if c.StdoutLog != nil {
+		return !c.StdoutLog.Output().ColorsDisabled()
+	}
+	return c.IsTTY
+}
+
 func (c *CommandContext) HyperlinkText(text string) string {
-	if c == nil || c.ColorMode == clog.ColorNever || c.ColorMode == clog.ColorAuto && !c.IsTTY {
+	if !c.StdoutStyled() {
 		return text
 	}
 	return HyperlinkText(text)

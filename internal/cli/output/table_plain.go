@@ -2,7 +2,6 @@ package output
 
 import (
 	"image/color"
-	"os"
 	"strconv"
 	"strings"
 
@@ -11,7 +10,6 @@ import (
 	"github.com/gechr/clog"
 	"github.com/gechr/primer/table"
 	termansi "github.com/gechr/x/ansi"
-	"github.com/gechr/x/terminal"
 	"github.com/matcra587/slack-cli/internal/config"
 )
 
@@ -61,28 +59,19 @@ func (t slackTableTheme) EntityColors() []color.Color {
 }
 
 func (c *CommandContext) tableContext() *table.RenderContext {
-	styled := c.ColorMode == clog.ColorAlways || c.ColorMode == clog.ColorAuto && c.IsTTY
+	styled := c.StdoutStyled()
 	return table.NewRenderContext(
 		slackTableTheme{theme: c.Theme, styled: styled},
 		termansi.New(termansi.WithTerminal(styled), termansi.WithHyperlinkFallback(termansi.HyperlinkFallbackText)),
 	)
 }
 
-// tableStyled reports whether the current command context renders ANSI
-// styles for table cells.
-func (c *CommandContext) tableStyled() bool {
-	return c.ColorMode == clog.ColorAlways || c.ColorMode == clog.ColorAuto && c.IsTTY
-}
-
-// hashCell builds a table cell whose display text is hash-colored from
-// seed using the active theme's entity palette. Falls back to plain text
-// when styling is disabled or the seed/text is empty.
 func (c *CommandContext) hashCell(seed, text string) table.Cell {
 	text = terminalText(text)
 	if text == "" {
 		return table.TextCell("")
 	}
-	if !c.tableStyled() {
+	if !c.StdoutStyled() {
 		return table.TextCell(text)
 	}
 	style := HashEntityStyle(c.Theme, seed)
@@ -101,7 +90,7 @@ func (c *CommandContext) dottedHashCell(text string) table.Cell {
 	if text == "" {
 		return table.TextCell("")
 	}
-	if !c.tableStyled() {
+	if !c.StdoutStyled() {
 		return table.TextCell(text)
 	}
 	idx := strings.LastIndex(text, ".")
@@ -135,7 +124,7 @@ func (c *CommandContext) timestampCell(ts string) table.Cell {
 	if ts == "" {
 		return table.TextCell("")
 	}
-	if !c.tableStyled() {
+	if !c.StdoutStyled() {
 		return table.TextCell(ts)
 	}
 	style := clogFieldTimeStyle()
@@ -152,7 +141,7 @@ func (c *CommandContext) numberCell(value *int) table.Cell {
 		return table.TextCell("")
 	}
 	text := strconv.Itoa(*value)
-	if !c.tableStyled() {
+	if !c.StdoutStyled() {
 		return table.TextCell(text)
 	}
 	style := clogFieldNumberStyle()
@@ -180,7 +169,7 @@ func (c *CommandContext) boolStateCell(value *bool) table.Cell {
 		return table.TextCell("")
 	}
 	text := strconv.FormatBool(*value)
-	if !c.tableStyled() || c.Theme == nil {
+	if !c.StdoutStyled() || c.Theme == nil {
 		return table.TextCell(text)
 	}
 	style := c.Theme.Dim
@@ -201,7 +190,7 @@ func (c *CommandContext) dimWhenCell(value *bool) table.Cell {
 	if text == "" {
 		return table.TextCell("")
 	}
-	if !c.tableStyled() || c.Theme == nil || c.Theme.Dim == nil || value == nil || !*value {
+	if !c.StdoutStyled() || c.Theme == nil || c.Theme.Dim == nil || value == nil || !*value {
 		return table.TextCell(text)
 	}
 	return table.StyledCell(c.Theme.Dim.Render(text), text)
@@ -212,21 +201,10 @@ func (c *CommandContext) dimCell(text string) table.Cell {
 	if text == "" {
 		return table.TextCell("")
 	}
-	if !c.tableStyled() || c.Theme == nil || c.Theme.Dim == nil {
+	if !c.StdoutStyled() || c.Theme == nil || c.Theme.Dim == nil {
 		return table.TextCell(text)
 	}
 	return table.StyledCell(c.Theme.Dim.Render(text), text)
-}
-
-func (c *CommandContext) tableWidth() int {
-	dst := c.OutWriter()
-	if observed, ok := dst.(*plainResultWriter); ok {
-		dst = observed.dst
-	}
-	if f, ok := dst.(*os.File); ok {
-		return terminal.Width(f)
-	}
-	return 0
 }
 
 func (c *CommandContext) WriteMessageTable(messages []Message) error {
@@ -331,7 +309,7 @@ func (c *CommandContext) WriteUserTable(users []User) error {
 			if tz == "" {
 				return table.TextCell("")
 			}
-			if !c.tableStyled() {
+			if !c.StdoutStyled() {
 				return table.TextCell(tz)
 			}
 			return table.StyledCell(RenderTimezone(c.Theme, tz), tz)
@@ -422,7 +400,7 @@ func (c *CommandContext) reactionUsersCell(users []string) table.Cell {
 		return table.TextCell("")
 	}
 	plain := terminalText(strings.Join(users, ","))
-	if !c.tableStyled() {
+	if !c.StdoutStyled() {
 		return table.TextCell(plain)
 	}
 	rendered := make([]string, 0, len(users))
@@ -461,7 +439,7 @@ func (c *CommandContext) WriteConfigEntriesTable(entries []ConfigEntry) error {
 		}},
 		{Name: "description", Header: "DESCRIPTION", Flex: true, Render: func(row ConfigEntry, _ *table.RenderContext) table.Cell {
 			text := row.Description
-			if !c.tableStyled() || c.Theme == nil || c.Theme.Dim == nil || text == "" {
+			if !c.StdoutStyled() || c.Theme == nil || c.Theme.Dim == nil || text == "" {
 				return table.TextCell(text)
 			}
 			return table.StyledCell(c.Theme.Dim.Render(text), text)
@@ -476,12 +454,12 @@ func (c *CommandContext) WriteConfigEntriesTable(entries []ConfigEntry) error {
 func (c *CommandContext) configValueCell(value string) table.Cell {
 	if value == "" {
 		const marker = "(unset)"
-		if !c.tableStyled() || c.Theme == nil || c.Theme.Dim == nil {
+		if !c.StdoutStyled() || c.Theme == nil || c.Theme.Dim == nil {
 			return table.TextCell(marker)
 		}
 		return table.StyledCell(c.Theme.Dim.Render(marker), marker)
 	}
-	if c.tableStyled() && c.Theme != nil {
+	if c.StdoutStyled() && c.Theme != nil {
 		switch value {
 		case "true":
 			if c.Theme.Green != nil {

@@ -13,10 +13,8 @@ import (
 func (c *CommandContext) withPlainOutput(render func(*CommandContext) error) error {
 	destination := &plainResultWriter{dst: c.OutWriter()}
 	child := *c
-	child.Stdout = destination
-	child.StdoutLog = c.StdoutLogger().With().Logger()
-	mode := c.plainColorMode(c.StdoutLogger().Output())
-	child.StdoutLog.SetOutput(clog.NewOutput(destination, mode))
+	child.Stdout = destination.writer()
+	child.StdoutLog = c.plainLogger(c.StdoutLogger(), child.Stdout)
 	if err := render(&child); err != nil {
 		return err
 	}
@@ -46,11 +44,8 @@ func (w *plainResultWriter) Write(p []byte) (int, error) {
 }
 
 func (c *CommandContext) writePlainError(cliErr CLIError) int {
-	output := c.StderrLogger().Output()
-	destination := &plainResultWriter{dst: output.Writer()}
-	logger := c.StderrLogger().With().Logger()
-	mode := c.plainColorMode(output)
-	logger.SetOutput(clog.NewOutput(destination, mode))
+	destination := &plainResultWriter{dst: c.StderrLogger().Output().Writer()}
+	logger := c.plainLogger(c.StderrLogger(), destination.writer())
 	event := logger.Error().Str("type", cliErr.Type).Int("exit_code", cliErr.ExitCode)
 	if cliErr.RetryAfterSeconds != nil {
 		event = event.Str("retry_after_seconds", strconv.Itoa(*cliErr.RetryAfterSeconds))
@@ -85,23 +80,36 @@ func (w *plainResultWriter) Fd() uintptr {
 	return ^uintptr(0)
 }
 
-// Retain the original no-color decision. Real terminals keep automatic color
-// depth detection through Fd; explicitly colored nonterminal loggers stay colored.
-func (c *CommandContext) plainColorMode(output *clog.Output) clog.ColorMode {
+// Color profile detection requires a terminal file (Read, Write, Close and Fd).
+// Expose the underlying file's extra methods while keeping Write on the observer.
+func (w *plainResultWriter) writer() io.Writer {
+	if file, ok := w.dst.(io.ReadCloser); ok {
+		return struct {
+			*plainResultWriter
+			io.ReadCloser
+		}{w, file}
+	}
+	return w
+}
+
+func (c *CommandContext) plainLogger(source *clog.Logger, dst io.Writer) *clog.Logger {
+	output := source.Output()
+	mode := c.ColorMode
 	if output.ColorsDisabled() {
-		return clog.ColorNever
+		mode = clog.ColorNever
+	} else if mode == clog.ColorAuto && !output.IsTTY() {
+		mode = clog.ColorAlways
 	}
-	if c.ColorMode == clog.ColorAuto && !output.IsTTY() {
-		return clog.ColorAlways
-	}
-	return c.ColorMode
+	logger := source.With().Logger()
+	logger.SetOutput(clog.NewOutput(dst, mode))
+	return logger
 }
 
 // WriteToStdout captures failures from renderers whose callbacks cannot return
 // errors. It preserves terminal identity and stops after the first failure.
 func (c *CommandContext) WriteToStdout(render func(io.Writer)) error {
 	destination := &plainResultWriter{dst: c.OutWriter()}
-	render(destination)
+	render(destination.writer())
 	if destination.err != nil {
 		return c.outputFailure()
 	}

@@ -66,7 +66,7 @@ if [ "$(uname -s)" != Linux ]; then
   echo "Terminal tests require Linux" >&2
   exit 1
 fi
-go test -v -tags=integration -run '^TestTerminal' -count=1 ./tests/integration
+go test -v -tags=integration -run "^TestTerminal" -count=1 ./tests/integration
 """
 
 [tasks."test:record"]

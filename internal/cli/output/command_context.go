@@ -1,7 +1,6 @@
 package output
 
 import (
-	"bytes"
 	"io"
 	"maps"
 	"strings"
@@ -385,22 +384,14 @@ func (c *CommandContext) WriteScheduledMessages(command string, messages []Sched
 	return nil
 }
 
-// writePaginationFooter buffers the log rendering so destination failures are
-// reported through the same exit-8 path as the table itself.
 func (c *CommandContext) writePaginationFooter(command string, pagination *Pagination) error {
 	if pagination == nil {
 		return nil
 	}
-	var buffer bytes.Buffer
-	logger := c.StdoutLogger().With().Logger()
-	mode := c.ColorMode
-	if mode == clog.ColorAuto && c.IsTTY {
-		mode = clog.ColorAlways
-	}
-	logger.SetOutput(clog.NewOutput(&buffer, mode))
-	event := resultEvent(logger, command)
-	c.FinishResult(event, command, pagination)
-	return c.writeBytes(c.OutWriter(), buffer.Bytes())
+	return c.withPlainOutput(func(render *CommandContext) error {
+		render.FinishResult(render.ResultEvent(command), command, pagination)
+		return nil
+	})
 }
 
 func (c *CommandContext) WriteHealthIncidents(command string, incidents []HealthIncident, pagination *Pagination) error {

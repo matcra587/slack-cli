@@ -12,8 +12,8 @@ import (
 // spacing now that Primer no longer exposes its TTY padding option.
 func renderTable[T any](c *CommandContext, columns []table.Column[T], items []T) string {
 	ctx := c.tableContext()
-	rendered := table.NewRenderer(columns, ctx, table.WithTermWidth(c.tableWidth())).Render(items)
-	if !c.IsTTY || !c.tableStyled() || len(rendered.Rows) == 0 {
+	rendered := table.NewRenderer(columns, ctx, table.WithTermWidth(c.StdoutLogger().Output().Width())).Render(items)
+	if !c.IsTTY || !c.StdoutStyled() || len(rendered.Rows) == 0 {
 		return rendered.String()
 	}
 	header := make([]string, len(columns))

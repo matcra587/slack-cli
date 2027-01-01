@@ -135,7 +135,7 @@ func (d StatusData) WritePlain(c *clioutput.CommandContext, command string, _ *c
 			event = event.Str("validation_error", clioutput.TerminalField(workspace.ValidationError))
 		}
 		theme := c.Theme
-		if c.ColorMode == clog.ColorNever || c.ColorMode == clog.ColorAuto && !c.IsTTY {
+		if !c.StdoutStyled() {
 			theme = nil
 		}
 		event.Msg(authStatusMessage(theme, state))

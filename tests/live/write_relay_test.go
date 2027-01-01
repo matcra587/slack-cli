@@ -3,21 +3,27 @@ package live_test
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/matcra587/slack-cli/internal/blockkit"
 	"github.com/slack-go/slack"
 	"github.com/slack-go/slack/slackutilsx"
 )
 
-var writeBody = regexp.MustCompile(`^[a-zA-Z0-9 -]+$`)
+var (
+	writeBody = regexp.MustCompile(`^[a-zA-Z0-9 -]+$`)
+	editID    = regexp.MustCompile(`"block_id":"slick_edit_([0-9]{1,19})"`)
+)
 
 func validWriteText(method, runID, text string) bool {
 	body := text
@@ -35,6 +41,7 @@ func validWriteText(method, runID, text string) bool {
 type writeGuard struct {
 	method   string
 	expected url.Values
+	sections []slack.Block
 	response []byte
 }
 
@@ -43,6 +50,7 @@ func newWriteRelay(token, base string, plan livePlan, upstream *http.Client, met
 		return nil, errLiveSafety
 	}
 	expected := url.Values{"token": {token}, "channel": {plan.PublicChannel}}
+	var sections []slack.Block
 	switch method {
 	case "chat.postMessage", "chat.scheduleMessage":
 		if target != "" {
@@ -74,7 +82,6 @@ func newWriteRelay(token, base string, plan livePlan, upstream *http.Client, met
 		}
 		escaped := slackutilsx.EscapeMessage(text)
 		expected.Set("text", escaped)
-		var sections []slack.Block
 		for paragraph := range strings.SplitSeq(escaped, "\n\n") {
 			sections = append(sections, slack.NewSectionBlock(slack.NewTextBlockObject("mrkdwn", paragraph, false, true), nil, nil))
 		}
@@ -90,7 +97,7 @@ func newWriteRelay(token, base string, plan livePlan, upstream *http.Client, met
 	}
 	client := *upstream
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return startFaultRelay(token, "", base, plan, &client, &writeGuard{method: method, expected: expected})
+	return startFaultRelay(token, "", base, plan, &client, &writeGuard{method: method, expected: expected, sections: sections})
 }
 
 func (g *writeGuard) matches(values url.Values) bool {
@@ -102,7 +109,29 @@ func (g *writeGuard) matches(values url.Values) bool {
 		}
 		values.Del("post_at")
 	}
-	return values.Encode() == g.expected.Encode()
+	expected := g.expected
+	if g.method == "chat.update" {
+		match := editID.FindStringSubmatch(values.Get("blocks"))
+		if match == nil {
+			return false
+		}
+		nanos, err := strconv.ParseInt(match[1], 10, 64)
+		at := time.Unix(0, nanos)
+		if err != nil || time.Since(at).Abs() > time.Minute {
+			return false
+		}
+		blocks, err := blockkit.WithEditTime(slices.Clone(g.sections), at, nil)
+		if err != nil {
+			return false
+		}
+		data, err := json.Marshal(blocks)
+		if err != nil {
+			return false
+		}
+		expected = maps.Clone(g.expected)
+		expected.Set("blocks", string(data))
+	}
+	return values.Encode() == expected.Encode()
 }
 
 func (f *faultRelay) writeResponse() ([]byte, error) {
@@ -157,9 +186,31 @@ func TestWriteRelay(t *testing.T) {
 	const ts = "1746284582.000001"
 	for _, row := range []struct {
 		name, field, value string
+		edit               func([]slack.Block) []slack.Block
+		offset             time.Duration
 		duplicate, fail    bool
 	}{
-		{name: "success"},
+		{name: "rich_edit"},
+		{name: "missing context", edit: func(b []slack.Block) []slack.Block { return b[:1] }},
+		{name: "foreign section", edit: func(b []slack.Block) []slack.Block {
+			b[0] = slack.NewSectionBlock(blockkit.MarkdownText("foreign"), nil, nil)
+			return b
+		}},
+		{name: "stale", offset: -2 * time.Minute},
+		{name: "future", offset: 2 * time.Minute},
+		{name: "inconsistent", edit: func(b []slack.Block) []slack.Block {
+			b[1].(*slack.ContextBlock).BlockID = "slick_edit_" + strconv.FormatInt(time.Now().Add(-10*time.Second).UnixNano(), 10)
+			return b
+		}},
+		{name: "attribution", edit: func(b []slack.Block) []slack.Block {
+			footer := b[1].(*slack.ContextBlock)
+			footer.ContextElements.Elements = append([]slack.MixedElement{blockkit.MarkdownText("agent")}, footer.ContextElements.Elements...)
+			return b
+		}},
+		{name: "extra field", edit: func(b []slack.Block) []slack.Block {
+			b[0].(*slack.SectionBlock).BlockID = "extra"
+			return b
+		}},
 		{name: "foreign channel", field: "channel", value: "COTHER"},
 		{name: "wrong target", field: "ts", value: "1746284582.000002"},
 		{name: "extra attachment", field: "attachments", value: "[]"},
@@ -186,8 +237,19 @@ func TestWriteRelay(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer relay.server.Close()
-			values := url.Values{"token": {token}, "channel": {p.PublicChannel}, "ts": {ts}, "text": {p.RunID}}
-			values.Set("blocks", relay.guard.expected.Get("blocks"))
+			section := slack.NewSectionBlock(blockkit.MarkdownText(p.RunID), nil, nil)
+			blocks, err := blockkit.WithEditTime([]slack.Block{section}, time.Now().Add(row.offset), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if row.edit != nil {
+				blocks = row.edit(blocks)
+			}
+			data, err := json.Marshal(blocks)
+			if err != nil {
+				t.Fatal(err)
+			}
+			values := url.Values{"token": {token}, "channel": {p.PublicChannel}, "ts": {ts}, "text": {p.RunID}, "blocks": {string(data)}}
 			if row.field == "blocks" && row.value == "" {
 				values.Del("blocks")
 			} else if row.field != "" {
@@ -207,7 +269,7 @@ func TestWriteRelay(t *testing.T) {
 			relay.server.Close()
 			payload, err := relay.writeResponse()
 			want := int32(1)
-			if row.field != "" {
+			if row.field != "" || row.edit != nil || row.offset != 0 {
 				want = 0
 			}
 			success := want == 1 && !row.duplicate && !row.fail

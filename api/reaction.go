@@ -71,6 +71,9 @@ func WatchReaction(ctx context.Context, client *slackgo.Client, opts ReactionWat
 			if opts.User != "" && !slices.Contains(reaction.Users, opts.User) {
 				continue
 			}
+			if err := ctx.Err(); err != nil {
+				return ReactionMatch{}, err
+			}
 			return ReactionMatch{
 				Channel: opts.Channel, Timestamp: opts.Timestamp, Emoji: opts.Emoji,
 				Count: reaction.Count, Users: slices.Clone(reaction.Users),

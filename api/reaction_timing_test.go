@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/matcra587/slack-cli/api"
+	"github.com/matcra587/slack-cli/internal/testutil/slackfixture"
 	slackgo "github.com/slack-go/slack"
 )
 
@@ -70,6 +71,24 @@ func TestWatchReactionPollingIntervalAndMatchGuards(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+func TestWatchReactionRejectsMatchAfterCancellation(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	calls := 0
+	client := reactionTimingClient(func(r *http.Request) (*http.Response, error) {
+		calls++
+		cancel()
+		return reactionClockResponse(r, slackfixture.ReactionsEyes), nil
+	})
+	match, err := api.WatchReaction(ctx, client, api.ReactionWatchOptions{
+		Channel: "C123", Timestamp: "1746284582.000001", Emoji: "eyes",
+	})
+	if !errors.Is(err, context.Canceled) || match.Emoji != "" || calls != 1 {
+		t.Fatalf("late match after cancellation: emoji=%q calls=%d err=%v", match.Emoji, calls, err)
 	}
 }
 

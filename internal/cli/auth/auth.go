@@ -810,7 +810,7 @@ func completeOAuthLogin(reqCtx context.Context, ctx *clioutput.CommandContext, r
 
 	resultCh := make(chan oauthCallbackResult, 1)
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: oauthCallbackHandler(state, redirectURL.Path, resultCh)}
-	defer func() { _ = server.Close() }()
+	defer shutdownOAuthCallbackServer(reqCtx, server)
 	go func() {
 		if serveErr := server.Serve(listener); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
 			sendOAuthCallbackResult(resultCh, oauthCallbackResult{Err: serveErr})
@@ -1112,6 +1112,15 @@ func isLoopbackHost(host string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+func shutdownOAuthCallbackServer(ctx context.Context, server *http.Server) {
+	// The login result can arrive before net/http flushes the browser's response.
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if err := server.Shutdown(ctx); err != nil {
+		_ = server.Close()
+	}
 }
 
 func oauthCallbackHandler(state, expectedPath string, resultCh chan<- oauthCallbackResult) http.Handler {

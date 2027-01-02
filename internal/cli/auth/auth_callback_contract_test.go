@@ -1,11 +1,100 @@
 package auth
 
 import (
+	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 )
+
+func TestOAuthCallbackCompletesDuringShutdown(t *testing.T) {
+	for _, tt := range []struct {
+		name, query, title string
+		status             int
+	}{
+		{"approved", "code=accepted", "Authorisation successful", http.StatusOK},
+		{"denied", "error=denied", "Slack OAuth failed", http.StatusBadRequest},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				results := make(chan oauthCallbackResult, 1)
+				callback := oauthCallbackHandler("expected", "/callback", results)
+				release := make(chan struct{})
+				server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					callback.ServeHTTP(w, r)
+					<-release
+				}))
+				client := server.Client()
+				var wg sync.WaitGroup
+				wg.Go(func() {
+					resp, err := client.Get(server.URL + "/callback?state=expected&" + tt.query)
+					if err != nil {
+						t.Errorf("browser callback failed: %v", err)
+						return
+					}
+					defer func() { _ = resp.Body.Close() }()
+					body, err := io.ReadAll(resp.Body)
+					if err != nil || resp.StatusCode != tt.status || !strings.Contains(string(body), tt.title) || !strings.HasSuffix(string(body), "</html>") {
+						t.Errorf("incomplete callback response: status=%d, bytes=%d, err=%v", resp.StatusCode, len(body), err)
+					}
+				})
+				<-results
+				wg.Go(func() { shutdownOAuthCallbackServer(t.Context(), server.Config) })
+				// Hold net/http's final response flush until shutdown is in progress.
+				synctest.Wait()
+				close(release)
+				wg.Wait()
+			})
+		})
+	}
+}
+
+func TestOAuthCallbackShutdownBoundsStalledRequests(t *testing.T) {
+	for _, tt := range []struct {
+		name           string
+		deadline, want time.Duration
+	}{
+		{"caller canceled", 2 * time.Second, 0},
+		{"caller deadline", 100 * time.Millisecond, 100 * time.Millisecond},
+		{"shutdown limit", 2 * time.Second, time.Second},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				entered := make(chan struct{})
+				server := httptest.NewTestServer(t, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+					close(entered)
+					<-r.Context().Done()
+				}))
+				client := server.Client()
+				var wg sync.WaitGroup
+				wg.Go(func() {
+					resp, err := client.Get(server.URL)
+					if err == nil {
+						_ = resp.Body.Close()
+						t.Error("stalled request completed successfully")
+					}
+				})
+				<-entered
+				start := time.Now()
+				ctx, cancel := context.WithTimeout(t.Context(), tt.deadline)
+				defer cancel()
+				if tt.want == 0 {
+					cancel()
+				}
+				shutdownOAuthCallbackServer(ctx, server.Config)
+				wg.Wait()
+				if elapsed := time.Since(start); elapsed != tt.want {
+					t.Errorf("shutdown took %v, want %v", elapsed, tt.want)
+				}
+			})
+		})
+	}
+}
 
 func TestOAuthCallbackRejectsInvalidRequestsAndRecovers(t *testing.T) {
 	for _, tt := range []struct {

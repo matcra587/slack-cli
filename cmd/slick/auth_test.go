@@ -2,12 +2,14 @@ package main
 
 import (
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -1149,7 +1151,9 @@ func oauthTestCallbackOpener(t *testing.T, code string) func(string) error {
 			t.Errorf("authorize URL missing redirect_uri or state: %s", authorizeURL)
 			return nil
 		}
-		go func() {
+		var browser sync.WaitGroup
+		t.Cleanup(browser.Wait)
+		browser.Go(func() {
 			target, err := url.Parse(redirectURI)
 			if err != nil {
 				t.Errorf("parse redirect URI: %v", err)
@@ -1159,13 +1163,18 @@ func oauthTestCallbackOpener(t *testing.T, code string) func(string) error {
 			query.Set("code", code)
 			query.Set("state", state)
 			target.RawQuery = query.Encode()
-			resp, err := http.Get(target.String())
+			client := &http.Client{Timeout: 3 * time.Second}
+			resp, err := client.Get(target.String())
 			if err != nil {
-				t.Errorf("send OAuth callback: %v", err)
+				t.Error("browser did not receive the OAuth callback response")
 				return
 			}
-			_ = resp.Body.Close()
-		}()
+			defer func() { _ = resp.Body.Close() }()
+			body, err := io.ReadAll(resp.Body)
+			if err != nil || resp.StatusCode != http.StatusOK || !strings.HasSuffix(string(body), "</html>") {
+				t.Errorf("incomplete OAuth callback: status=%d, bytes=%d, err=%v", resp.StatusCode, len(body), err)
+			}
+		})
 		return nil
 	}
 }
